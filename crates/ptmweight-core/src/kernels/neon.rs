@@ -45,6 +45,42 @@ pub fn axpy(dst: &mut [f64], a: f64, x: &[f64]) {
 }
 
 #[target_feature(enable = "neon")]
+pub fn vmul(dst: &mut [f64], a: &[f64], x: &[f64]) {
+    for ((d, w), v) in dst
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(a.as_chunks::<2>().0)
+        .zip(x.as_chunks::<2>().0)
+    {
+        // SAFETY: the chunks hold 2 f64.
+        unsafe {
+            vst1q_f64(
+                d.as_mut_ptr(),
+                vmulq_f64(vld1q_f64(w.as_ptr()), vld1q_f64(v.as_ptr())),
+            )
+        };
+    }
+}
+
+#[target_feature(enable = "neon")]
+pub fn vaxpy(dst: &mut [f64], a: &[f64], x: &[f64]) {
+    for ((d, w), v) in dst
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(a.as_chunks::<2>().0)
+        .zip(x.as_chunks::<2>().0)
+    {
+        // SAFETY: the chunks hold 2 f64. vmulq then vaddq: two roundings, as the scalar reference.
+        unsafe {
+            let p = vmulq_f64(vld1q_f64(w.as_ptr()), vld1q_f64(v.as_ptr()));
+            vst1q_f64(d.as_mut_ptr(), vaddq_f64(vld1q_f64(d.as_ptr()), p));
+        }
+    }
+}
+
+#[target_feature(enable = "neon")]
 pub fn dot4(a: &[f64], b: &[f64]) -> f64 {
     let (mut lo, mut hi) = (vdupq_n_f64(0.0), vdupq_n_f64(0.0));
     for (ca, cb) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0) {

@@ -104,6 +104,16 @@ impl Kernel {
     pub fn axpy(self, dst: &mut [f64], a: f64, x: &[f64]) {
         dispatch!(self, axpy(dst, a, x))
     }
+    /// dst = a ⊙ x (a per-t weight row)
+    #[inline]
+    pub fn vmul(self, dst: &mut [f64], a: &[f64], x: &[f64]) {
+        dispatch!(self, vmul(dst, a, x))
+    }
+    /// dst += a ⊙ x
+    #[inline]
+    pub fn vaxpy(self, dst: &mut [f64], a: &[f64], x: &[f64]) {
+        dispatch!(self, vaxpy(dst, a, x))
+    }
     /// Σₜ a·b in the 4-accumulator order
     #[inline]
     pub fn dot4(self, a: &[f64], b: &[f64]) -> f64 {

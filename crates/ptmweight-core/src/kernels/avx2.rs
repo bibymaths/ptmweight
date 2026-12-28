@@ -50,6 +50,45 @@ pub fn axpy(dst: &mut [f64], a: f64, x: &[f64]) {
 }
 
 #[target_feature(enable = "avx2")]
+pub fn vmul(dst: &mut [f64], a: &[f64], x: &[f64]) {
+    for ((d, w), v) in dst
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(a.as_chunks::<4>().0)
+        .zip(x.as_chunks::<4>().0)
+    {
+        // SAFETY: the chunks hold 4 f64.
+        unsafe {
+            _mm256_storeu_pd(
+                d.as_mut_ptr(),
+                _mm256_mul_pd(_mm256_loadu_pd(w.as_ptr()), _mm256_loadu_pd(v.as_ptr())),
+            )
+        };
+    }
+}
+
+#[target_feature(enable = "avx2")]
+pub fn vaxpy(dst: &mut [f64], a: &[f64], x: &[f64]) {
+    for ((d, w), v) in dst
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(a.as_chunks::<4>().0)
+        .zip(x.as_chunks::<4>().0)
+    {
+        // SAFETY: the chunks hold 4 f64. mul then add: two roundings, as the scalar reference.
+        unsafe {
+            let p = _mm256_mul_pd(_mm256_loadu_pd(w.as_ptr()), _mm256_loadu_pd(v.as_ptr()));
+            _mm256_storeu_pd(
+                d.as_mut_ptr(),
+                _mm256_add_pd(_mm256_loadu_pd(d.as_ptr()), p),
+            );
+        }
+    }
+}
+
+#[target_feature(enable = "avx2")]
 pub fn dot4(a: &[f64], b: &[f64]) -> f64 {
     let mut acc = _mm256_setzero_pd();
     for (ca, cb) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0) {

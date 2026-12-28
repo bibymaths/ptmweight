@@ -11,7 +11,7 @@ tests passing is not validation.
 | A1 | PCHIP vs SciPy 1.18.1 (2000 random cases, 41834 values, all bit-equal) | pass | `gates/results/a1_pchip.json` | `.ref-env/bin/python -I gates/a1_pchip.py` |
 | A2 | gradient vs num-dual, 144 loss × transform × penalty settings, 8226 entries (2809 at kinks) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |
 | A2 | gradient vs central differences (h = 1e-6), ≤ 1e-6 relative or ≤ 1e-9 absolute (owner amendment 1) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |
-| A3 | same optimum (static) | not run (waits for the task 2 inputs) | | |
+| A3 | same optimum (static, defaults, Pinto2023): kinopt F 1.2295536789961525 vs 1.229553678996152 (rel +3.6e-16), ŷ 1.4e-11; tfopt F 31.310498205291967 vs 31.31049820529403 (rel −6.6e-14), ŷ 2.1e-8; selected start accepted (KKT pass), constraints ≤ 3e-12. Selected start id differs (27 vs 28, 49 vs 12; info: near-equal optima) | pass | `gates/results/a3_static.json` | `.ref-env/bin/python -I gates/a3_static.py` |
 | A4 | avx2 = scalar, bit for bit (proptest 256 cases × 2: every kernel output, objective, gradient; T ∈ 1..40, all losses, transforms, penalties), Xeon E5-2687W v4 | pass | `gates/results/a4_native.txt` | `cargo test -p ptmweight-core --release --test kernels` |
 | A4 | simd128 = scalar under Node 26.2 (1404 settings × T ∈ 1..40) | pass | `gates/results/a4_wasm.txt` | CLAUDE.md "wasm kernel tests" |
 | A4 | neon = scalar | not run (no aarch64 machine or emulator here; `cargo check`/`clippy` for aarch64 pass) | | `cargo test -p ptmweight-core --release --test kernels` on aarch64 |

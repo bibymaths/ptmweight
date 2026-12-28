@@ -1,0 +1,56 @@
+{
+ "gate": "A3",
+ "study": "Pinto2023",
+ "status": "pass",
+ "failures": [],
+ "results": [
+  {
+   "preset": "kinopt",
+   "F_py": 1.229553678996152,
+   "F_rust": 1.2295536789961525,
+   "relative_difference": 3.611791965135118e-16,
+   "rust_lower_reported": false,
+   "selected_start_rust": 27,
+   "selected_start_py": 28,
+   "accepted_starts_rust": 64,
+   "n_starts": 64,
+   "max_residual": 2.220446049250313e-16,
+   "kkt_stationarity": 5.559165017210432e-09,
+   "max_prediction_difference": 1.354338863279736e-11,
+   "max_abs_y": 2.555000000000006,
+   "kernel": "avx2",
+   "wall_s_info": 0.09565161517821252,
+   "warning": null,
+   "checks": {
+    "objective": true,
+    "accepted": true,
+    "constraints": true,
+    "prediction": true
+   }
+  },
+  {
+   "preset": "tfopt",
+   "F_py": 31.31049820529403,
+   "F_rust": 31.310498205291967,
+   "relative_difference": -6.592442681202962e-14,
+   "rust_lower_reported": false,
+   "selected_start_rust": 49,
+   "selected_start_py": 12,
+   "accepted_starts_rust": 56,
+   "n_starts": 64,
+   "max_residual": 2.964739564959018e-12,
+   "kkt_stationarity": 1.0854180735087682e-10,
+   "max_prediction_difference": 2.0586067517314177e-08,
+   "max_abs_y": 52.88572847114912,
+   "kernel": "avx2",
+   "wall_s_info": 0.2505496870726347,
+   "warning": null,
+   "checks": {
+    "objective": true,
+    "accepted": true,
+    "constraints": true,
+    "prediction": true
+   }
+  }
+ ]
+}

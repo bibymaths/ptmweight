@@ -2,10 +2,15 @@
 //! with the Barzilai–Borwein step clipped to [1e-30, 1e30] and the non-monotone line search with memory M = 10, in
 //! proximal form for an L1 term h (the line-search decrease is Δ = ∇fᵀd + h(x + d) − h(x), Tseng and Yun 2009).
 //!
+//! Every entry of Θ lies in one block whose entries sum to 1, so the prox-projection of x − σg and the products gᵀd,
+//! sᵀy (d and s sum to 0 per block) are unchanged when g is shifted by a constant per block. SPG uses g centred on its
+//! block means: the uncentred products cancel the blocks' O(1) multipliers against the round-off of Σd and lose the
+//! decrease when the steps are small (large λ).
+//!
 //! Stop when ‖P(x − ∇f) − x‖∞ ≤ SPG_PG_TOL = 1e-9·max(1, ‖∇Φ‖∞) (ACCEPTANCE A9), P the prox-projection with unit
 //! step and ∇Φ = ∇f + c·sign(x) on the L1 entries (sign(0) = 1, JAX's |·|′); never accept anything else: a run that
 //! reaches `SPG_MAXITER` or whose line search fails returns with that status.
-use crate::smooth::objective::{SmoothObjective, SmoothWorkspace};
+use crate::smooth::objective::{Domain, SmoothObjective, SmoothWorkspace};
 
 /// ACCEPTANCE A9: the projected-gradient tolerance is this times max(1, ‖∇Φ‖∞).
 pub const SPG_PG_TOL: f64 = 1e-9;
@@ -54,17 +59,19 @@ pub struct SpgResult {
     pub status: SpgStatus,
 }
 
-/// ‖P(x − g) − x‖∞ and SPG_PG_TOL·max(1, ‖g + c·sign(x)‖∞), with `buf` and `out` as scratch.
+/// ‖P(x − g) − x‖∞ and SPG_PG_TOL·max(1, ‖g + c·sign(x)‖∞), with `buf` and `out` as scratch. P(x − g) is taken
+/// with g centred per block (`Domain::center`), which leaves it unchanged in exact arithmetic.
 pub fn pg_test(
-    so: &SmoothObjective,
+    so: &Domain,
     x: &[f64],
     g: &[f64],
     buf: &mut [f64],
     out: &mut [f64],
     sw: &mut SmoothWorkspace,
 ) -> (f64, f64) {
+    so.center(g, out);
     for i in 0..x.len() {
-        buf[i] = x[i] - g[i];
+        buf[i] = x[i] - out[i];
     }
     so.prox(buf, 1.0, out, sw);
     let c = so.l1_weights();
@@ -80,7 +87,7 @@ pub fn pg_test(
 /// Minimise Φ = f + h over the blocks of `so` from `x0` (projected first). `value(x, grad)` returns Φ(x) and, with
 /// `grad`, writes ∇f (the smooth part).
 pub fn spg<F>(
-    so: &SmoothObjective,
+    so: &Domain,
     x0: &[f64],
     mut value: F,
     max_iter: usize,
@@ -93,8 +100,10 @@ where
     let mut x = vec![0.0; n];
     so.prox(x0, 0.0, &mut x, sw);
     let (mut g, mut gn, mut xn) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+    let (mut gc, mut gnc) = (vec![0.0; n], vec![0.0; n]);
     let (mut buf, mut p) = (vec![0.0; n], vec![0.0; n]);
     let mut f = value(&x, Some(&mut g), sw);
+    so.center(&g, &mut gc);
     let mut evaluations = 1;
     let mut hist = [f64::NEG_INFINITY; MEMORY];
     hist[0] = f;
@@ -127,13 +136,13 @@ where
         }
         // d = P_σ(x − σ g) − x
         for i in 0..n {
-            buf[i] = x[i] - sigma * g[i];
+            buf[i] = x[i] - sigma * gc[i];
         }
         so.prox(&buf, sigma, &mut p, sw);
         let mut gd = 0.0;
         for i in 0..n {
             p[i] -= x[i];
-            gd += g[i] * p[i];
+            gd += gc[i] * p[i];
         }
         for i in 0..n {
             buf[i] = x[i] + p[i];
@@ -162,9 +171,10 @@ where
                 lam / 2.0
             };
         };
+        so.center(&gn, &mut gnc);
         let (mut sts, mut sty) = (0.0, 0.0);
         for i in 0..n {
-            let (s, y) = (xn[i] - x[i], gn[i] - g[i]);
+            let (s, y) = (xn[i] - x[i], gnc[i] - gc[i]);
             sts += s * s;
             sty += s * y;
         }
@@ -175,6 +185,7 @@ where
         };
         std::mem::swap(&mut x, &mut xn);
         std::mem::swap(&mut g, &mut gn);
+        std::mem::swap(&mut gc, &mut gnc);
         f = fnew;
         h_x = so.h(&x);
         it += 1;
@@ -186,7 +197,7 @@ impl SmoothObjective {
     /// SPG on Φ_λ from x0.
     pub fn solve(&self, x0: &[f64], lam: (f64, f64), sw: &mut SmoothWorkspace) -> SpgResult {
         spg(
-            self,
+            self.domain(),
             x0,
             |x, g, sw| self.eval(x, lam, g, sw).phi,
             SPG_MAXITER,

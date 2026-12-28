@@ -69,7 +69,13 @@ impl FrontSettings {
 
     /// TFOpt: `jitter_scale`, `seed`, SLSQP at `tol`, `maxiter`.
     pub fn tfopt(cfg: &TfoptConfig) -> Self {
-        Self::new(&cfg.weight_time, cfg.jitter_scale, cfg.seed, cfg.tol, cfg.maxiter)
+        Self::new(
+            &cfg.weight_time,
+            cfg.jitter_scale,
+            cfg.seed,
+            cfg.tol,
+            cfg.maxiter,
+        )
     }
 }
 
@@ -185,7 +191,13 @@ impl SmoothObjective {
         a + b
     }
 
-    fn start_from(&self, id: usize, res: crate::smooth::spg::SpgResult, lam: (f64, f64), sw: &mut SmoothWorkspace) -> SmoothStart {
+    fn start_from(
+        &self,
+        id: usize,
+        res: crate::smooth::spg::SpgResult,
+        lam: (f64, f64),
+        sw: &mut SmoothWorkspace,
+    ) -> SmoothStart {
         let value = self.eval(&res.x, lam, None, sw);
         SmoothStart {
             start_id: id,
@@ -206,11 +218,17 @@ impl SmoothObjective {
         let mut g = vec![0.0; n];
         self.eval(x, lam, Some(&mut g), sw);
         let (mut a, mut b) = (vec![0.0; n], vec![0.0; n]);
-        pg_test(self, x, &g, &mut a, &mut b, sw)
+        pg_test(self.domain(), x, &g, &mut a, &mut b, sw)
     }
 }
 
-fn perturbed(so: &SmoothObjective, x: &[f64], s: &FrontSettings, point: usize, start: usize) -> Vec<f64> {
+fn perturbed(
+    so: &SmoothObjective,
+    x: &[f64],
+    s: &FrontSettings,
+    point: usize,
+    start: usize,
+) -> Vec<f64> {
     let mut r = SplitMix::new(s.seed, [STREAM_SMOOTH, point as u64, start as u64, 0]);
     let (lo, hi) = (so.lower(), so.upper());
     x.iter()
@@ -219,10 +237,21 @@ fn perturbed(so: &SmoothObjective, x: &[f64], s: &FrontSettings, point: usize, s
         .collect()
 }
 
-fn run_starts(so: &SmoothObjective, x0s: &[Vec<f64>], lam: (f64, f64), max_iter: usize) -> Vec<SmoothStart> {
+fn run_starts(
+    so: &SmoothObjective,
+    x0s: &[Vec<f64>],
+    lam: (f64, f64),
+    max_iter: usize,
+) -> Vec<SmoothStart> {
     let one = |(i, x0): (usize, &Vec<f64>)| {
         let mut sw = so.workspace();
-        let r = spg(so, x0, |x, g, sw| so.eval(x, lam, g, sw).phi, max_iter, &mut sw);
+        let r = spg(
+            so.domain(),
+            x0,
+            |x, g, sw| so.eval(x, lam, g, sw).phi,
+            max_iter,
+            &mut sw,
+        );
         so.start_from(i, r, lam, &mut sw)
     };
     #[cfg(feature = "native")]
@@ -243,7 +272,12 @@ fn select(starts: &[SmoothStart]) -> usize {
         starts
             .iter()
             .filter(|s| !pass || s.kkt_passed)
-            .min_by(|a, b| a.value.phi.total_cmp(&b.value.phi).then(a.start_id.cmp(&b.start_id)))
+            .min_by(|a, b| {
+                a.value
+                    .phi
+                    .total_cmp(&b.value.phi)
+                    .then(a.start_id.cmp(&b.start_id))
+            })
             .map(|s| s.start_id)
     };
     best(true).or_else(|| best(false)).unwrap()
@@ -271,7 +305,12 @@ fn point(lam: (f64, f64), source: Source, starts: Vec<SmoothStart>, selected: us
 
 /// Spec §6 steps 1–4 from the static solution θ (our static layout); `static_kkt` is its KKT verdict, which the
 /// λ = ∞ point carries.
-pub fn front(so: &SmoothObjective, theta_static: &[f64], static_kkt: bool, s: &FrontSettings) -> Front {
+pub fn front(
+    so: &SmoothObjective,
+    theta_static: &[f64],
+    static_kkt: bool,
+    s: &FrontSettings,
+) -> Front {
     let mut sw = so.workspace();
     let x_inf = so.tile(theta_static);
     let v_inf = so.eval(&x_inf, (0.0, 0.0), None, &mut sw);
@@ -297,10 +336,10 @@ pub fn front(so: &SmoothObjective, theta_static: &[f64], static_kkt: bool, s: &F
     }];
     let mut grid = s.lambda_grid.clone();
     grid.sort_by(|a, b| b.total_cmp(a));
-    let mut path = Vec::new();
+    let mut path: Vec<FrontPoint> = Vec::new();
     for (i, g) in grid.iter().enumerate() {
         let lam = so.lam(g * f_static);
-        let warm = path.last().map_or(&points[0], |p: &FrontPoint| p).theta.clone();
+        let warm = path.last().map_or(&points[0], |p| p).theta.clone();
         let x0s: Vec<Vec<f64>> = std::iter::once(warm.clone())
             .chain((1..=s.starts).map(|k| perturbed(so, &warm, s, i, k)))
             .collect();
@@ -320,14 +359,21 @@ pub fn front(so: &SmoothObjective, theta_static: &[f64], static_kkt: bool, s: &F
 
 /// ε-constraint solves between two path points whose ε differ by more than the factor `gap`: ε on a geometric grid
 /// of ratio ≤ gap, each by an augmented Lagrangian with SPG inside, warm-started from the previous solution.
-fn gap_fill(so: &SmoothObjective, a: &FrontPoint, b: &FrontPoint, s: &FrontSettings) -> Vec<FrontPoint> {
+fn gap_fill(
+    so: &SmoothObjective,
+    a: &FrontPoint,
+    b: &FrontPoint,
+    s: &FrontSettings,
+) -> Vec<FrontPoint> {
     let (lo, hi) = if a.eps() <= b.eps() { (a, b) } else { (b, a) };
     let (e_lo, e_hi) = (lo.eps(), hi.eps());
     if !(e_lo > 0.0 && e_hi / e_lo > s.gap) {
         return Vec::new();
     }
     let ratio = e_hi / e_lo;
-    let n_fill = ((ratio.ln() / s.gap.ln()).ceil() as usize).saturating_sub(1).max(1);
+    let n_fill = ((ratio.ln() / s.gap.ln()).ceil() as usize)
+        .saturating_sub(1)
+        .max(1);
     let mut out = Vec::new();
     let mut x = lo.theta.clone();
     let mut sw = so.workspace();
@@ -363,7 +409,14 @@ fn augmented_lagrangian(
     sw: &mut SmoothWorkspace,
 ) -> (SmoothStart, (GapFill, f64)) {
     let mu0 = mu0.max(0.0);
-    let (mut mu, mut rho) = (mu0, if mu0 > 0.0 { 0.1 * mu0 / eps } else { 1.0 / eps });
+    let (mut mu, mut rho) = (
+        mu0,
+        if mu0 > 0.0 {
+            0.1 * mu0 / eps
+        } else {
+            1.0 / eps
+        },
+    );
     let mut x = x0.to_vec();
     let mut v_prev = f64::INFINITY;
     let mut converged = false;
@@ -373,7 +426,7 @@ fn augmented_lagrangian(
         outer += 1;
         let (m, r) = (mu, rho);
         let res = spg(
-            so,
+            so.domain(),
             &x,
             |x, g, sw| {
                 let c = so.f_var(x) - eps;
@@ -426,7 +479,11 @@ impl CostFunction for EpsProblem<'_> {
     type Output = f64;
     type Error = Infallible;
     fn cost(&self, x: &Vec<f64>) -> Result<f64, Infallible> {
-        Ok(self.so.eval(x, (0.0, 0.0), None, &mut self.sw.borrow_mut()).fit / self.f0)
+        Ok(self
+            .so
+            .eval(x, (0.0, 0.0), None, &mut self.sw.borrow_mut())
+            .fit
+            / self.f0)
     }
 }
 
@@ -437,7 +494,10 @@ impl Gradient for EpsProblem<'_> {
     }
     fn cost_and_gradient(&self, x: &Vec<f64>) -> Result<(f64, Vec<f64>), Infallible> {
         let mut g = vec![0.0; x.len()];
-        let f = self.so.eval(x, (0.0, 0.0), Some(&mut g), &mut self.sw.borrow_mut()).fit;
+        let f = self
+            .so
+            .eval(x, (0.0, 0.0), Some(&mut g), &mut self.sw.borrow_mut())
+            .fit;
         for (gi, (&c, &xi)) in g.iter_mut().zip(self.so.l1_weights().iter().zip(x)) {
             *gi = (*gi + c * if xi >= 0.0 { 1.0 } else { -1.0 }) / self.f0;
         }
@@ -449,7 +509,10 @@ impl NonlinearInequalityValues for EpsProblem<'_> {
     type Param = Vec<f64>;
     type Values = Vec<f64>;
     type Error = Infallible;
-    fn nonlinear_inequalities(&self, x: &Vec<f64>) -> Result<Vec<f64>, ConstraintSolveError<Infallible>> {
+    fn nonlinear_inequalities(
+        &self,
+        x: &Vec<f64>,
+    ) -> Result<Vec<f64>, ConstraintSolveError<Infallible>> {
         Ok(vec![(self.so.f_var(x) - self.eps) / self.eps])
     }
 }
@@ -458,9 +521,13 @@ impl ConstraintJacobian for EpsProblem<'_> {
     type Param = Vec<f64>;
     type Jacobian = DenseMatrix<f64>;
     type Error = Infallible;
-    fn constraint_jacobian(&self, x: &Vec<f64>) -> Result<DenseMatrix<f64>, ConstraintSolveError<Infallible>> {
+    fn constraint_jacobian(
+        &self,
+        x: &Vec<f64>,
+    ) -> Result<DenseMatrix<f64>, ConstraintSolveError<Infallible>> {
         let mut g = vec![0.0; x.len()];
-        self.so.variation(x, (1.0 / self.eps, 1.0 / self.eps), Some(&mut g));
+        self.so
+            .variation(x, (1.0 / self.eps, 1.0 / self.eps), Some(&mut g));
         Ok(DenseMatrix::from_row_slice(1, x.len(), &g))
     }
 }
@@ -483,7 +550,10 @@ pub fn polish(so: &SmoothObjective, p: &FrontPoint, s: &FrontSettings) -> Option
         }
     }
     let set = ConstraintSet::new()
-        .with_bounds(BoxBounds::new(Some(so.lower().to_vec()), Some(so.upper().to_vec())))
+        .with_bounds(BoxBounds::new(
+            Some(so.lower().to_vec()),
+            Some(so.upper().to_vec()),
+        ))
         .with_linear_equalities(LinearBlock::new(
             DenseMatrix::from_row_slice(blocks.len(), n, &a),
             vec![1.0; blocks.len()],

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use ptmweight_core::config::{KinoptConfig, TfoptConfig};
 use ptmweight_core::inputs::{kinopt, tfopt};
 use ptmweight_core::presets::{kinopt_fit, tfopt_fit, StaticFit};
-use ptmweight_core::smooth::front::{front, polish, Front, FrontSettings};
+use ptmweight_core::smooth::front::{front, polish, FrontSettings};
 use ptmweight_core::smooth::objective::SmoothObjective;
 use ptmweight_core::solve::solve_static;
 
@@ -26,7 +26,12 @@ pub struct Case {
     pub settings: FrontSettings,
 }
 
-fn finish(name: String, fit: StaticFit, wt: &ptmweight_core::config::WeightTimeConfig, settings: FrontSettings) -> Case {
+fn finish(
+    name: String,
+    fit: StaticFit,
+    wt: &ptmweight_core::config::WeightTimeConfig,
+    settings: FrontSettings,
+) -> Case {
     let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
     let best = sol.selected();
     let so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, wt).unwrap();
@@ -44,10 +49,17 @@ pub fn kinopt_case(extra: &str) -> Case {
     let text = format!(
         "time_unit = \"min\"\nvalue_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n{extra}"
     );
-    let cfg = KinoptConfig::from_toml_table(&text.parse().unwrap()).unwrap().0;
+    let cfg = KinoptConfig::from_toml_table(&text.parse().unwrap())
+        .unwrap()
+        .0;
     let inputs = kinopt::read_files(&cfg, &fixtures().join("kinopt/smooth_files")).unwrap();
     let fit = kinopt_fit(&cfg, inputs.layer, inputs.alpha_prior.as_deref()).unwrap();
-    finish(format!("kinopt {extra}"), fit, &cfg.weight_time, FrontSettings::kinopt(&cfg))
+    finish(
+        format!("kinopt {extra}"),
+        fit,
+        &cfg.weight_time,
+        FrontSettings::kinopt(&cfg),
+    )
 }
 
 pub fn tfopt_case(extra: &str) -> Case {
@@ -55,48 +67,17 @@ pub fn tfopt_case(extra: &str) -> Case {
         "input1 = \"input1.csv\"\ninput3 = \"input3.csv\"\nnetwork = \"network\"\ntime_unit = \"min\"\n\
          value_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n{extra}"
     );
-    let cfg = TfoptConfig::from_toml_table(&text.parse().unwrap()).unwrap().0;
-    let inputs = tfopt::read_files(&cfg, &fixtures().join("tfopt/example_files/data")).unwrap();
+    let cfg = TfoptConfig::from_toml_table(&text.parse().unwrap())
+        .unwrap()
+        .0;
+    let inputs = tfopt::read_files(&cfg, &fixtures().join("tfopt/smooth_files")).unwrap();
     let fit = tfopt_fit(&cfg, inputs.layer).unwrap();
-    finish(format!("tfopt {extra}"), fit, &cfg.weight_time, FrontSettings::tfopt(&cfg))
-}
-
-fn summary(c: &Case, f: &Front) {
-    eprintln!("{}: n_vars {} F_static {:e}", c.name, c.so.n_vars(), f.f_static);
-    for p in &f.points {
-        let it: Vec<String> = p
-            .starts
-            .iter()
-            .map(|s| format!("{}:{}/{:.1e}", s.status.as_str(), s.iterations, s.pg / s.pg_tol))
-            .collect();
-        eprintln!(
-            "  {:?} lam {:e} eps {:e} fit {:e} kkt {} {:?}",
-            p.source,
-            p.lambda_alpha,
-            p.eps(),
-            p.fit,
-            p.kkt_passed,
-            it
-        );
-    }
-}
-
-#[test]
-fn explore() {
-    let which = std::env::var("EXPLORE").unwrap_or_default();
-    for c in gate_cases().into_iter().filter(|c| which.is_empty() || c.name.contains(&which)) {
-        let t0 = std::time::Instant::now();
-        let f = front(&c.so, &c.theta, c.kkt, &c.settings);
-        eprintln!("front {:.2}s", t0.elapsed().as_secs_f64());
-        summary(&c, &f);
-        let t0 = std::time::Instant::now();
-        for p in &f.points {
-            if let Some(pl) = polish(&c.so, p, &c.settings) {
-                eprintln!("   polish lam {:e} mu {:e} rel {:e} conv {} nit {}", p.lambda_alpha, pl.mu, pl.mu_rel_err, pl.converged, pl.nit);
-            }
-        }
-        eprintln!("polish {:.2}s", t0.elapsed().as_secs_f64());
-    }
+    finish(
+        format!("tfopt {extra}"),
+        fit,
+        &cfg.weight_time,
+        FrontSettings::tfopt(&cfg),
+    )
 }
 
 /// The fixture cases of gates A7 and A9: both presets, both `weight_time_vary`, both metrics, TFOpt's default loss 5
@@ -108,14 +89,20 @@ fn gate_cases() -> Vec<Case> {
         kinopt_case("loss_type = \"base\"\nweight_time_metric = \"linear\""),
         tfopt_case(""),
         tfopt_case("weight_time_vary = \"alpha_beta\""),
-        tfopt_case("loss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\""),
+        tfopt_case(
+            "loss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\"",
+        ),
     ]
 }
 
 fn cpu() -> String {
     std::fs::read_to_string("/proc/cpuinfo")
         .ok()
-        .and_then(|s| s.lines().find(|l| l.starts_with("model name")).map(|l| l[l.find(':').unwrap() + 2..].to_string()))
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("model name"))
+                .map(|l| l[l.find(':').unwrap() + 2..].to_string())
+        })
         .unwrap_or_default()
 }
 
@@ -139,10 +126,16 @@ fn gates_a7_a9() {
         let mut ws = c.fit.objective.workspace();
         let f_static = c.fit.objective.value(&c.theta, &mut ws);
         let t = c.so.n_times();
-        let mut tile_ok = p0.theta.iter().zip(&tiled).all(|(a, b)| a.to_bits() == b.to_bits());
+        let mut tile_ok = p0
+            .theta
+            .iter()
+            .zip(&tiled)
+            .all(|(a, b)| a.to_bits() == b.to_bits());
         for (p, v) in c.theta.iter().enumerate() {
             for m in 0..t {
-                let i = if p >= c.so.objective().layer().n_alpha() && c.so.vary() == ptmweight_core::smooth::objective::Vary::Alpha {
+                let i = if p >= c.so.objective().layer().n_alpha()
+                    && c.so.vary() == ptmweight_core::smooth::objective::Vary::Alpha
+                {
                     c.so.index(p, None)
                 } else {
                     c.so.index(p, Some(m))
@@ -192,17 +185,23 @@ fn gates_a7_a9() {
         }));
     }
     let hw = cpu();
-    write("a7_smooth.json", &serde_json::json!({
-        "gate": "A7", "status": if a7_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
-        "rule": "the lambda = inf point equals the static solution tiled over t bit for bit; F_alpha = F_beta = 0",
-        "cases": a7, "failures": a7_fail,
-    }));
-    write("a9_smooth_kkt.json", &serde_json::json!({
-        "gate": "A9", "status": if a9_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
-        "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= 1e-9 max(1, ||grad Phi||_inf); \
-                 polished points: |mu_SLSQP - lambda| <= 1e-4 lambda",
-        "cases": a9, "failures": a9_fail,
-    }));
+    write(
+        "a7_smooth.json",
+        &serde_json::json!({
+            "gate": "A7", "status": if a7_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
+            "rule": "the lambda = inf point equals the static solution tiled over t bit for bit; F_alpha = F_beta = 0",
+            "cases": a7, "failures": a7_fail,
+        }),
+    );
+    write(
+        "a9_smooth_kkt.json",
+        &serde_json::json!({
+            "gate": "A9", "status": if a9_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
+            "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= 1e-9 max(1, ||grad Phi||_inf); \
+                     polished points: |mu_SLSQP - lambda| <= 1e-4 lambda",
+            "cases": a9, "failures": a9_fail,
+        }),
+    );
     assert!(a7_fail.is_empty(), "A7 fails: {a7_fail:?}");
     assert!(a9_fail.is_empty(), "A9 fails: {a9_fail:?}");
 }

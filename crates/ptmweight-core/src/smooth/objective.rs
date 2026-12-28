@@ -56,6 +56,12 @@ pub struct SmoothObjective {
     dtau: Vec<f64>,
     n_alpha: usize,
     n_beta: usize,
+    domain: Domain,
+}
+
+/// A feasible set of sum-to-1 blocks with bounds and an L1 weight per entry (Θ's: `SmoothObjective::domain`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Domain {
     blocks: Vec<Block>,
     lower: Vec<f64>,
     upper: Vec<f64>,
@@ -124,10 +130,7 @@ impl SmoothObjective {
             dtau,
             n_alpha,
             n_beta,
-            blocks: Vec::new(),
-            lower: Vec::new(),
-            upper: Vec::new(),
-            l1: Vec::new(),
+            domain: Domain::default(),
             obj,
         };
         let n = s.n_vars();
@@ -168,7 +171,12 @@ impl SmoothObjective {
                 });
             }
         }
-        (s.lower, s.upper, s.l1, s.blocks) = (lower, upper, l1, blocks);
+        s.domain = Domain {
+            blocks,
+            lower,
+            upper,
+            l1,
+        };
         Ok(s)
     }
 
@@ -214,7 +222,6 @@ impl SmoothObjective {
         }
     }
 
-    /// The entry of Θ that holds parameter `p` at time index `m`, shared β included.
     fn at(&self, p: usize, m: usize) -> usize {
         if p >= self.n_alpha && self.vary == Vary::Alpha {
             self.index(p, None)
@@ -241,60 +248,34 @@ impl SmoothObjective {
         }
     }
 
-    /// The projection blocks (α ∪ {b} per target and t; β per regulator and t, or once when shared).
+    /// Θ's feasible set: α ∪ {b} per target and t; β per regulator and t, or once when shared.
+    pub fn domain(&self) -> &Domain {
+        &self.domain
+    }
+
     pub fn blocks(&self) -> &[Block] {
-        &self.blocks
+        &self.domain.blocks
     }
 
     pub fn lower(&self) -> &[f64] {
-        &self.lower
+        &self.domain.lower
     }
 
     pub fn upper(&self) -> &[f64] {
-        &self.upper
+        &self.domain.upper
     }
 
     /// The L1 weight of each entry of Θ (TFOpt loss 5: s·λ₁ on β, divided by T when β varies; else 0).
     pub fn l1_weights(&self) -> &[f64] {
-        &self.l1
+        &self.domain.l1
     }
 
-    pub fn has_l1(&self) -> bool {
-        self.l1.iter().any(|&c| c > 0.0)
-    }
-
-    /// h(x) = Σ cᵢ |xᵢ|, the part of F_fit the proximal step takes.
     pub fn h(&self, x: &[f64]) -> f64 {
-        let mut s = 0.0;
-        for b in &self.blocks {
-            if b.c > 0.0 {
-                for &i in &b.idx {
-                    s += b.c * x[i].abs();
-                }
-            }
-        }
-        s
+        self.domain.h(x)
     }
 
-    /// out = argmin ½‖y − v‖² + step·h(y) over the blocks (the projection when there is no L1 term).
     pub fn prox(&self, v: &[f64], step: f64, out: &mut [f64], ws: &mut SmoothWorkspace) {
-        for b in &self.blocks {
-            ws.vbuf.clear();
-            ws.vbuf.extend(b.idx.iter().map(|&i| v[i]));
-            ws.xbuf.clear();
-            ws.xbuf.resize(b.idx.len(), 0.0);
-            prox_project_with(
-                &ws.vbuf,
-                b.lo,
-                b.hi,
-                step * b.c,
-                &mut ws.xbuf,
-                &mut ws.scratch,
-            );
-            for (&i, &y) in b.idx.iter().zip(&ws.xbuf) {
-                out[i] = y;
-            }
-        }
+        self.domain.prox(v, step, out, ws)
     }
 
     pub fn workspace(&self) -> SmoothWorkspace {
@@ -506,4 +487,71 @@ impl SmoothObjective {
 /// The penalty terms in the order the static objective adds them.
 fn term_list(p: &Terms) -> [Option<f64>; 4] {
     [p.tf_reg, p.alpha_prior, p.alpha_uniform, p.beta_uniform]
+}
+
+impl Domain {
+    pub fn blocks(&self) -> &[Block] {
+        &self.blocks
+    }
+
+    pub fn lower(&self) -> &[f64] {
+        &self.lower
+    }
+
+    pub fn upper(&self) -> &[f64] {
+        &self.upper
+    }
+
+    /// The L1 weight of each entry.
+    pub fn l1_weights(&self) -> &[f64] {
+        &self.l1
+    }
+
+    /// h(x) = Σ cᵢ |xᵢ|, the part of F_fit the proximal step takes.
+    pub fn h(&self, x: &[f64]) -> f64 {
+        let mut s = 0.0;
+        for b in &self.blocks {
+            if b.c > 0.0 {
+                for &i in &b.idx {
+                    s += b.c * x[i].abs();
+                }
+            }
+        }
+        s
+    }
+
+    /// out = g minus its mean over each block (every entry of Θ is in one block).
+    pub fn center(&self, g: &[f64], out: &mut [f64]) {
+        for b in &self.blocks {
+            let mut m = 0.0;
+            for &i in &b.idx {
+                m += g[i];
+            }
+            m /= b.idx.len() as f64;
+            for &i in &b.idx {
+                out[i] = g[i] - m;
+            }
+        }
+    }
+
+    /// out = argmin ½‖y − v‖² + step·h(y) over the blocks (the projection when there is no L1 term).
+    pub fn prox(&self, v: &[f64], step: f64, out: &mut [f64], ws: &mut SmoothWorkspace) {
+        for b in &self.blocks {
+            ws.vbuf.clear();
+            ws.vbuf.extend(b.idx.iter().map(|&i| v[i]));
+            ws.xbuf.clear();
+            ws.xbuf.resize(b.idx.len(), 0.0);
+            prox_project_with(
+                &ws.vbuf,
+                b.lo,
+                b.hi,
+                step * b.c,
+                &mut ws.xbuf,
+                &mut ws.scratch,
+            );
+            for (&i, &y) in b.idx.iter().zip(&ws.xbuf) {
+                out[i] = y;
+            }
+        }
+    }
 }

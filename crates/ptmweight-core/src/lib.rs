@@ -13,6 +13,7 @@ pub mod config;
 pub mod inputs;
 pub mod kernels;
 pub mod objective;
+pub mod out;
 pub mod pchip;
 pub mod presets;
 pub mod problem;

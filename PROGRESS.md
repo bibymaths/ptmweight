@@ -111,6 +111,13 @@ Next: task 8 (plots).
 - R28 (task 7a, float operations): sums follow pandas and NumPy (pairwise `np.sum` from -0.0; groupby sums by
   `np.add.reduceat` when sorted without NaN, else the Kahan kernel; NumPy's linear quantile with its lerp branch).
   Cost if a later pandas or NumPy changes these paths: last-bit differences.
+- R29 (task 8, plot scope; owner's decision 2026-12-28): ptmweight draws every static matplotlib chart of KinOpt
+  and TFOpt (charton SVG, PDF by svg2pdf, PNG by resvg with `--png`, the embedded Inter subset). Not drawn: KinOpt's
+  t-SNE plots (scikit-learn's stochastic t-SNE), TFOpt's PCA.png (2-component PCA and clustering), the Plotly
+  HTML files (`sankey.html`, the per-target `model_fit` HTML) and both `report.html`. Charts are redrawn in
+  ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
+  format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
+  one-line entries in place (same byte offsets), so the files are a function of the data.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 

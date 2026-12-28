@@ -16,6 +16,8 @@ pub mod kernels;
 pub mod objective;
 pub mod out;
 pub mod pchip;
+#[cfg(feature = "plots")]
+pub mod plots;
 pub mod presets;
 pub mod problem;
 pub mod rng;

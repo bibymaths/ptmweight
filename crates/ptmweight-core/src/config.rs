@@ -292,6 +292,13 @@ impl TfoptLoss {
         TfoptLoss::ElasticNet,
         TfoptLoss::Tikhonov,
     ];
+    /// The loss of a `loss_type` code, 0..6.
+    pub fn from_code(code: i64) -> Option<Self> {
+        usize::try_from(code)
+            .ok()
+            .and_then(|i| Self::ALL.get(i))
+            .copied()
+    }
     pub fn code(self) -> i64 {
         self as i64
     }

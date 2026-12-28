@@ -3,7 +3,8 @@
 ## Now
 Task 1 (model and config): `config` (both `RunConfig`s, smooth settings, §0 refusals) and `problem` (padded rows,
 CSR) done with tests.
-Task 2 (inputs) next.
+Task 2 (inputs): 2a kinopt and 2b tfopt running in parallel (worktrees). PCHIP done (A1-pchip pass).
+Task 3 (objective, scalar): objective + analytic gradient done; A2 num-dual pass; A1 waits for task 2.
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -15,6 +16,8 @@ Task 2 (inputs) next.
   message of its own there).
 - R4 (task 1): tfopt `allow_nonsmooth` is read and recorded but has no effect: it only applies to TFOpt's JAXopt
   methods, which are out of scope (§0).
+- R6 (task 3): the reductions over targets of the loss sum are sequential; Python's JAX order differs (A1 is a
+  tolerance, not bits).
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 
@@ -38,4 +41,5 @@ Task 2 (inputs) next.
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-(none)
+- A2 central differences: ACCEPTANCE gives "≤ 1e-6 relative" without a floor; 17 tiny entries miss it by
+  round-off. Accept an absolute floor (1e-9 used), or another rule?

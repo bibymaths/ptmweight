@@ -1,0 +1,15 @@
+{
+  "entries": 8226,
+  "failures": [],
+  "fd_entries_passing_only_by_the_floor": 17,
+  "fd_floor_entries_max_abs_error": 5.283428833324777e-10,
+  "fd_floor_entries_max_abs_gradient": 0.00021731647136143117,
+  "gate": "A2",
+  "kink_entries": 2809,
+  "max_relative_vs_central_differences": 0.00014611890618688683,
+  "max_relative_vs_num_dual": 9.680777580578288e-13,
+  "n_failures": 0,
+  "rule": "num-dual: |g - g_dual| <= max(1e-12 |g_dual|, 1e-14); central differences h = 1e-6: |g - g_fd| <= max(1e-6 |g_fd|, 1e-9)",
+  "settings": 144,
+  "status": "pass"
+}

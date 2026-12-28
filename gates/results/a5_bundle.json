@@ -1,0 +1,34 @@
+{
+ "gate": "A5",
+ "part": "bundle tables, threads",
+ "status": "pass",
+ "command": ".ref-env/bin/python -I gates/a5_bundle.py",
+ "excluded_columns": [
+  "runtime_s"
+ ],
+ "hardware": "Intel Xeon E5-2687W v4, 48 logical CPUs",
+ "results": [
+  {
+   "case": "kinopt fixture files",
+   "threads": [
+    1,
+    2,
+    48
+   ],
+   "files_compared": 33,
+   "pass": true,
+   "differences": []
+  },
+  {
+   "case": "tfopt fixture files",
+   "threads": [
+    1,
+    2,
+    48
+   ],
+   "files_compared": 33,
+   "pass": true,
+   "differences": []
+  }
+ ]
+}

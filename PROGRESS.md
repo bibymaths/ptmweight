@@ -17,7 +17,10 @@ Task 7 (analyses): done. KinOpt's 16 and TFOpt's 12 analysis tables are in the b
 `gates/analysis_kinopt.py` pass (16/16 tables, max rel diff 0, all 4 cases, ties stable: R25);
 `gates/analysis_tfopt.py` pass (all 4 cases; `reconstruction_max_error`, a residual, also within 1e-12 absolute:
 owner's decision, as one target is 2.2e-16 in TFOpt's glibc softplus vs 0 in ours).
-Next: task 8 (plots).
+Task 8 (plots): done for both presets behind the `plots` feature (R29, R31, R33): KinOpt 188 and TFOpt 92
+figure names on Pinto2023, identical to the references' PNG lists minus t-SNE / PCA; goldens per kind;
+inherited mistakes corrected (R32). PNG output waits for the CLI's `--png` (task 10).
+Next: task 9 (smooth mode; 9b-9c in progress).
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -118,6 +121,45 @@ Next: task 8 (plots).
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R34 (owner amendment to spec §6, 2026-12-29): the smooth solve adds the common-shift step (including the L1
+  prox for varying β) and the λ-relative stop at polished points. Why: A9 failed at large λ (plain SPG pinned
+  near 1/λ, ~1e8 iterations to close) and at small λ (multiplier resolution SPG_PG_TOL/‖∇F_var‖ > 1e-4·λ).
+  Measured before (experiment 89d7cee, `gates/results/experiment_a9.json`, Xeon E5-2687W v4): shift step 2→0,
+  1→0, 1→0, 4→1 failing path points (kinopt default, alpha_beta, tfopt loss 0, tfopt default), tfopt alpha_beta
+  4→4 without the L1 prox; tightened stop reached at all 7 small-λ points (≤ 2865 iterations), every multiplier
+  then within 1e-4·λ. Multiobjective alternatives (Pascoletti-Serafini, Hillermeier, Fliege-Svaiter) assessed
+  and rejected: same stiffness, or no per-point λ/ε/μ.
+- R33 (task 8a, KinOpt plots): (a) `norm.ppf` is Wichura's AS241 on libm (no stats crate in spec §8; within
+  1e-14 of scipy at the points tested). (b) Corrected (R32): a protein-series β (no psite) is labelled `β_<kinase>`
+  and is in its kinase's PCA group and in the distribution, box and CDF plots; KinOpt loses it (its label is NaN
+  in pandas, so groupby drops it). (c) Corrected (R32): Goodness_of_Fit's bands are 1.96 / 2.576 × the sample
+  standard deviation of fitted − observed; KinOpt uses the spread of the observed values. (d) ▼ is a diamond
+  (charton has no down triangle). (e) adjustText not ported: labels beside their points. (f) Ties in stable order
+  (as R25). (g) Okabe-Ito and viridis colours, KinOpt's groupings kept. (h) A constant violin is a line at its
+  mean. (i) Legends shown or hidden as in KinOpt. (j) Constraint bars on a log axis floored at 1e-13; "sum_k",
+  "sum_j" and "mean" for Σ and x̄ (no glyphs in the Inter subset). (k) Lines clipped to the axes (Liang-Barsky).
+  Pinto2023: 188 figure names, the reference's PNG list minus t-SNE, identical. Figure values are not checked
+  against matplotlib (no gate). Cost if wrong: layout only, except (b) and (c), which are deliberate.
+  (l) The shared multistart plot's y ticks are ours (`common::value_ticks`): when they need more than 6
+  significant digits the first is an offset named in the axis title, as matplotlib's offset notation (charton
+  drew no labels on Pinto2023, where the 64 objectives agree to 10 digits); the "best" label starts at its
+  anchor.
+- R32 (owner, 2026-12-28): "ptmweight will be correct, and correct predated mistakes." Mistakes inherited from
+  KinOpt/TFOpt are corrected, each recorded here with what the tool did. Where a correction would change a static
+  result that rule 4 and the gates (A0-A3, A6) hold equal to the tools (equations, objective, defaults, reported
+  values), it is listed for the owner before it is made.
+- R31 (task 8b, TFOpt plots): (a) `β₀` is written `β0` (the embedded Inter subset has no U+2080). (b) Plotter
+  figures read `TfoptReport`'s sheets, not the xlsx read back (same values). (c) Goodness_of_Fit: every finite point outside the 95% band is labelled with its own target, and the band and
+  range use the finite pairs (TFOpt tests only the first n flattened points, labelled with the n target names,
+  and one missing value removes its lines): corrected by the owner's policy R32.
+  (d) charton legends come only from encoded channels: the y = x and ±95/99% lines are labelled at their ends;
+  alpha_distribution's legend shows colour, not marker shape. (e) Ties in pandas' `sort_values` keep sheet order
+  (as R25). (f) `sns.barplot` with a repeated PSite draws the mean without seaborn's bootstrapped (random) CI bar.
+  (g) tab10/Dark2/named colours become Okabe-Ito. (h) Residual_Heatmap and KLD grow 14 px per target (640-4000 px)
+  where TFOpt uses 12 in. (i) charton orders categories by first appearance (first at the bottom): the heatmap
+  feeds rows reversed and KLD adds an invisible all-rows layer to keep matplotlib's order (the goldens catch a
+  charton change). Pinto2023: 92 plot stems, the reference's PNG list minus PCA.png, identical. Cost if wrong:
+  layout and labels only, except (c).
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 
@@ -141,6 +183,7 @@ Next: task 8 (plots).
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
+- (resolved 2026-12-28: correct it, R32) TFOpt's Goodness_of_Fit labels outliers wrongly.
 - (resolved 2026-12-28: owner chose the floor; `reconstruction_max_error` also passes within 1e-12 absolute)
   `gates/analysis_tfopt.py`, softplus case: `reconstruction_max_error` of one target is 2.2e-16
   in TFOpt's analysis of our run and 0 in ours (TFOpt's glibc softplus is one ulp from our libm softplus, which

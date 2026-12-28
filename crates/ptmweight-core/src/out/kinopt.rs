@@ -801,6 +801,8 @@ pub fn write_results(
     };
     let report = kinopt_report(cfg, inputs, fit, sol, &meta);
     report.write(dir, &cfg.out_file)?;
+    #[cfg(feature = "plots")]
+    write_plots(dir, cfg, &inputs.layer.times, &report, PLOT_FORMATS)?;
     let run = dir
         .file_name()
         .map_or("kinopt".into(), |n| n.to_string_lossy().to_string());
@@ -828,6 +830,31 @@ pub fn write_results(
         std::fs::write(dir.join(format!("{run}.kinopt.zip")), zip).map_err(|e| e.to_string())?;
     }
     Ok(warnings)
+}
+
+/// The formats `write_results` draws the figures in. PNG is the CLI's `--png` (task 10).
+#[cfg(feature = "plots")]
+pub const PLOT_FORMATS: &[crate::plots::PlotFormat] =
+    &[crate::plots::PlotFormat::Pdf, crate::plots::PlotFormat::Svg];
+
+/// KinOpt's figures (`plots::kinopt`) into `dir` at their paths. KinOpt's bundle holds no figure.
+#[cfg(feature = "plots")]
+pub fn write_plots(
+    dir: &std::path::Path,
+    cfg: &KinoptConfig,
+    times: &[f64],
+    report: &KinoptReport,
+    fmts: &[crate::plots::PlotFormat],
+) -> Result<(), String> {
+    let sheets = crate::plots::kinopt::Sheets::from_report(report, times)?;
+    for (rel, bytes) in crate::plots::kinopt::kinopt_plots(cfg, &sheets, fmts)?.files {
+        let p = dir.join(&rel);
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
+    Ok(())
 }
 
 impl KinoptReport {

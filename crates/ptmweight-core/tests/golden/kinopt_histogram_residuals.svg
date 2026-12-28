@@ -1,0 +1,180 @@
+<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg" class="charton" role="img" aria-roledescription="chart" aria-labelledby="charton-b612065c-title">
+<title id="charton-b612065c-title">GA</title>
+<defs><clipPath id="charton-b612065c-clip-0"><rect x="72.2" y="43.6" width="434.4" height="526.2" /></clipPath>
+<clipPath id="charton-b612065c-clip-1"><rect x="506.6" y="0" width="133.4" height="640" /></clipPath>
+</defs>
+<g class="charton-background">
+<rect x="0" y="0" width="640" height="640" fill="#ffffff" />
+</g>
+<g class="charton-title">
+<text x="289.4" y="26.8" font-size="18" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle">GA</text>
+</g>
+<g class="charton-grid">
+<line x1="117.096" y1="43.6" x2="117.096" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="186.611" y1="43.6" x2="186.611" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="256.127" y1="43.6" x2="256.127" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="325.642" y1="43.6" x2="325.642" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="395.157" y1="43.6" x2="395.157" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="464.672" y1="43.6" x2="464.672" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="545.882" x2="506.6" y2="545.882" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="498.045" x2="506.6" y2="498.045" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="450.209" x2="506.6" y2="450.209" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="402.373" x2="506.6" y2="402.373" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="354.536" x2="506.6" y2="354.536" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="306.7" x2="506.6" y2="306.7" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="258.864" x2="506.6" y2="258.864" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="211.027" x2="506.6" y2="211.027" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="163.191" x2="506.6" y2="163.191" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="115.355" x2="506.6" y2="115.355" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="67.518" x2="506.6" y2="67.518" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<g class="charton-frame">
+<line x1="72.2" y1="43.6" x2="506.6" y2="43.6" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="506.6" y1="43.6" x2="506.6" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="506.6" y1="569.8" x2="72.2" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="569.8" x2="72.2" y2="43.6" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+</g>
+</g>
+<g class="charton-plot" clip-path="url(#charton-b612065c-clip-0)">
+<g class="charton-mark charton-mark-0 charton-mark-polygon" data-layer="0" data-mark="polygon">
+<g class="charton-series" data-series="r0">
+<path d="M 222.22 545.882 L 235.451 545.882 L 235.451 67.518 L 222.22 67.518 Z" fill="#000000" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 222.22 545.882 L 235.451 545.882 L 235.451 67.518 L 222.22 67.518 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r1">
+<path d="M 248.683 545.882 L 261.915 545.882 L 261.915 306.7 L 248.683 306.7 Z" fill="#000000" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 248.683 545.882 L 261.915 545.882 L 261.915 306.7 L 248.683 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r2">
+<path d="M 288.378 545.882 L 301.61 545.882 L 301.61 306.7 L 288.378 306.7 Z" fill="#000000" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 288.378 545.882 L 301.61 545.882 L 301.61 306.7 L 288.378 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r3">
+<path d="M 314.842 545.882 L 328.074 545.882 L 328.074 67.518 L 314.842 67.518 Z" fill="#000000" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 314.842 545.882 L 328.074 545.882 L 328.074 67.518 L 314.842 67.518 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r4">
+<path d="M 433.928 545.882 L 447.159 545.882 L 447.159 306.7 L 433.928 306.7 Z" fill="#000000" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 433.928 545.882 L 447.159 545.882 L 447.159 306.7 L 433.928 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r5">
+<path d="M 473.623 545.882 L 486.855 545.882 L 486.855 306.7 L 473.623 306.7 Z" fill="#000000" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 473.623 545.882 L 486.855 545.882 L 486.855 306.7 L 473.623 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r6">
+<path d="M 91.945 545.882 L 106.679 545.882 L 106.679 67.518 L 91.945 67.518 Z" fill="#e69f00" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 91.945 545.882 L 106.679 545.882 L 106.679 67.518 L 91.945 67.518 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r7">
+<path d="M 136.146 545.882 L 150.879 545.882 L 150.879 306.7 L 136.146 306.7 Z" fill="#e69f00" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 136.146 545.882 L 150.879 545.882 L 150.879 306.7 L 136.146 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r8">
+<path d="M 224.547 545.882 L 239.28 545.882 L 239.28 306.7 L 224.547 306.7 Z" fill="#e69f00" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 224.547 545.882 L 239.28 545.882 L 239.28 306.7 L 224.547 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r9">
+<path d="M 254.014 545.882 L 268.747 545.882 L 268.747 306.7 L 254.014 306.7 Z" fill="#e69f00" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 254.014 545.882 L 268.747 545.882 L 268.747 306.7 L 254.014 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r10">
+<path d="M 283.481 545.882 L 298.214 545.882 L 298.214 306.7 L 283.481 306.7 Z" fill="#e69f00" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 283.481 545.882 L 298.214 545.882 L 298.214 306.7 L 283.481 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r11">
+<path d="M 312.948 545.882 L 327.681 545.882 L 327.681 306.7 L 312.948 306.7 Z" fill="#e69f00" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 312.948 545.882 L 327.681 545.882 L 327.681 306.7 L 312.948 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="r12">
+<path d="M 371.881 545.882 L 386.615 545.882 L 386.615 306.7 L 371.881 306.7 Z" fill="#e69f00" fill-opacity="0.8" fill-rule="evenodd" />
+<path d="M 371.881 545.882 L 386.615 545.882 L 386.615 306.7 L 371.881 306.7 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g class="charton-mark charton-mark-1 charton-mark-path" data-layer="1" data-mark="path">
+<g class="charton-series" data-series="S_1">
+<path d="M 222.22 468.991 L 223.549 468.203 L 224.879 467.428 L 226.209 466.667 L 227.539 465.92 L 228.869 465.187 L 230.198 464.469 L 231.528 463.767 L 232.858 463.08 L 234.188 462.409 L 235.518 461.754 L 236.848 461.116 L 238.177 460.494 L 239.507 459.89 L 240.837 459.303 L 242.167 458.733 L 243.497 458.182 L 244.827 457.649 L 246.156 457.134 L 247.486 456.638 L 248.816 456.161 L 250.146 455.702 L 251.476 455.263 L 252.805 454.844 L 254.135 454.444 L 255.465 454.063 L 256.795 453.703 L 258.125 453.362 L 259.455 453.042 L 260.784 452.741 L 262.114 452.461 L 263.444 452.202 L 264.774 451.962 L 266.104 451.743 L 267.434 451.545 L 268.763 451.367 L 270.093 451.209 L 271.423 451.073 L 272.753 450.956 L 274.083 450.86 L 275.413 450.785 L 276.742 450.73 L 278.072 450.695 L 279.402 450.681 L 280.732 450.687 L 282.062 450.713 L 283.391 450.759 L 284.721 450.825 L 286.051 450.91 L 287.381 451.015 L 288.711 451.14 L 290.041 451.284 L 291.37 451.447 L 292.7 451.629 L 294.03 451.83 L 295.36 452.049 L 296.69 452.286 L 298.02 452.541 L 299.349 452.814 L 300.679 453.105 L 302.009 453.413 L 303.339 453.737 L 304.669 454.078 L 305.998 454.436 L 307.328 454.809 L 308.658 455.198 L 309.988 455.602 L 311.318 456.02 L 312.648 456.454 L 313.977 456.901 L 315.307 457.362 L 316.637 457.836 L 317.967 458.323 L 319.297 458.822 L 320.627 459.333 L 321.956 459.856 L 323.286 460.389 L 324.616 460.933 L 325.946 461.487 L 327.276 462.05 L 328.605 462.622 L 329.935 463.203 L 331.265 463.792 L 332.595 464.388 L 333.925 464.991 L 335.255 465.6 L 336.584 466.215 L 337.914 466.836 L 339.244 467.461 L 340.574 468.09 L 341.904 468.723 L 343.234 469.359 L 344.563 469.997 L 345.893 470.637 L 347.223 471.279 L 348.553 471.922 L 349.883 472.565 L 351.212 473.208 L 352.542 473.85 L 353.872 474.49 L 355.202 475.13 L 356.532 475.766 L 357.862 476.4 L 359.191 477.031 L 360.521 477.658 L 361.851 478.281 L 363.181 478.899 L 364.511 479.513 L 365.841 480.12 L 367.17 480.722 L 368.5 481.317 L 369.83 481.906 L 371.16 482.488 L 372.49 483.062 L 373.819 483.629 L 375.149 484.187 L 376.479 484.737 L 377.809 485.279 L 379.139 485.812 L 380.469 486.335 L 381.798 486.85 L 383.128 487.355 L 384.458 487.85 L 385.788 488.335 L 387.118 488.811 L 388.448 489.276 L 389.777 489.732 L 391.107 490.177 L 392.437 490.612 L 393.767 491.037 L 395.097 491.452 L 396.427 491.856 L 397.756 492.251 L 399.086 492.635 L 400.416 493.009 L 401.746 493.374 L 403.076 493.729 L 404.405 494.074 L 405.735 494.41 L 407.065 494.736 L 408.395 495.054 L 409.725 495.362 L 411.055 495.663 L 412.384 495.955 L 413.714 496.239 L 415.044 496.515 L 416.374 496.783 L 417.704 497.045 L 419.034 497.3 L 420.363 497.548 L 421.693 497.79 L 423.023 498.027 L 424.353 498.258 L 425.683 498.484 L 427.012 498.705 L 428.342 498.922 L 429.672 499.135 L 431.002 499.344 L 432.332 499.551 L 433.662 499.754 L 434.991 499.956 L 436.321 500.155 L 437.651 500.353 L 438.981 500.55 L 440.311 500.746 L 441.641 500.941 L 442.97 501.137 L 444.3 501.333 L 445.63 501.529 L 446.96 501.727 L 448.29 501.926 L 449.619 502.127 L 450.949 502.331 L 452.279 502.536 L 453.609 502.745 L 454.939 502.956 L 456.269 503.171 L 457.598 503.39 L 458.928 503.613 L 460.258 503.84 L 461.588 504.071 L 462.918 504.307 L 464.248 504.548 L 465.577 504.794 L 466.907 505.046 L 468.237 505.302 L 469.567 505.565 L 470.897 505.833 L 472.226 506.107 L 473.556 506.387 L 474.886 506.673 L 476.216 506.966 L 477.546 507.264 L 478.876 507.569 L 480.205 507.88 L 481.535 508.197 L 482.865 508.521 L 484.195 508.851 L 485.525 509.187 L 486.855 509.53" fill="none" stroke="#000000" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-series" data-series="T_5">
+<path d="M 91.945 486.422 L 93.426 485.884 L 94.907 485.358 L 96.388 484.845 L 97.868 484.345 L 99.349 483.857 L 100.83 483.383 L 102.311 482.921 L 103.791 482.472 L 105.272 482.036 L 106.753 481.613 L 108.234 481.203 L 109.714 480.805 L 111.195 480.421 L 112.676 480.048 L 114.157 479.689 L 115.637 479.341 L 117.118 479.006 L 118.599 478.682 L 120.08 478.37 L 121.56 478.07 L 123.041 477.781 L 124.522 477.502 L 126.003 477.234 L 127.483 476.976 L 128.964 476.728 L 130.445 476.49 L 131.926 476.261 L 133.406 476.041 L 134.887 475.829 L 136.368 475.625 L 137.849 475.429 L 139.329 475.24 L 140.81 475.058 L 142.291 474.882 L 143.772 474.712 L 145.252 474.547 L 146.733 474.388 L 148.214 474.233 L 149.695 474.083 L 151.175 473.936 L 152.656 473.793 L 154.137 473.652 L 155.618 473.514 L 157.098 473.378 L 158.579 473.244 L 160.06 473.111 L 161.541 472.979 L 163.021 472.847 L 164.502 472.716 L 165.983 472.584 L 167.464 472.452 L 168.944 472.319 L 170.425 472.184 L 171.906 472.049 L 173.387 471.911 L 174.867 471.772 L 176.348 471.631 L 177.829 471.487 L 179.31 471.34 L 180.79 471.191 L 182.271 471.039 L 183.752 470.884 L 185.233 470.726 L 186.714 470.564 L 188.194 470.4 L 189.675 470.232 L 191.156 470.061 L 192.637 469.886 L 194.117 469.708 L 195.598 469.527 L 197.079 469.343 L 198.56 469.156 L 200.04 468.966 L 201.521 468.774 L 203.002 468.578 L 204.483 468.381 L 205.963 468.181 L 207.444 467.979 L 208.925 467.776 L 210.406 467.571 L 211.886 467.365 L 213.367 467.158 L 214.848 466.951 L 216.329 466.743 L 217.809 466.536 L 219.29 466.329 L 220.771 466.122 L 222.252 465.917 L 223.732 465.714 L 225.213 465.513 L 226.694 465.314 L 228.175 465.118 L 229.655 464.925 L 231.136 464.735 L 232.617 464.55 L 234.098 464.37 L 235.578 464.194 L 237.059 464.023 L 238.54 463.859 L 240.021 463.7 L 241.501 463.548 L 242.982 463.404 L 244.463 463.266 L 245.944 463.137 L 247.424 463.016 L 248.905 462.903 L 250.386 462.799 L 251.867 462.705 L 253.347 462.621 L 254.828 462.547 L 256.309 462.483 L 257.79 462.43 L 259.27 462.388 L 260.751 462.358 L 262.232 462.339 L 263.713 462.332 L 265.193 462.338 L 266.674 462.356 L 268.155 462.386 L 269.636 462.43 L 271.116 462.487 L 272.597 462.556 L 274.078 462.64 L 275.559 462.737 L 277.039 462.848 L 278.52 462.972 L 280.001 463.11 L 281.482 463.263 L 282.962 463.429 L 284.443 463.61 L 285.924 463.804 L 287.405 464.013 L 288.885 464.236 L 290.366 464.473 L 291.847 464.724 L 293.328 464.989 L 294.808 465.267 L 296.289 465.56 L 297.77 465.866 L 299.251 466.186 L 300.731 466.519 L 302.212 466.866 L 303.693 467.226 L 305.174 467.599 L 306.654 467.984 L 308.135 468.383 L 309.616 468.794 L 311.097 469.217 L 312.577 469.651 L 314.058 470.098 L 315.539 470.557 L 317.02 471.026 L 318.5 471.507 L 319.981 471.998 L 321.462 472.5 L 322.943 473.013 L 324.423 473.535 L 325.904 474.067 L 327.385 474.609 L 328.866 475.16 L 330.346 475.719 L 331.827 476.287 L 333.308 476.864 L 334.789 477.449 L 336.269 478.041 L 337.75 478.641 L 339.231 479.248 L 340.712 479.862 L 342.192 480.482 L 343.673 481.109 L 345.154 481.742 L 346.635 482.38 L 348.115 483.024 L 349.596 483.673 L 351.077 484.327 L 352.558 484.986 L 354.038 485.649 L 355.519 486.316 L 357 486.986 L 358.481 487.661 L 359.961 488.338 L 361.442 489.019 L 362.923 489.702 L 364.404 490.388 L 365.884 491.076 L 367.365 491.766 L 368.846 492.458 L 370.327 493.151 L 371.807 493.846 L 373.288 494.541 L 374.769 495.238 L 376.25 495.935 L 377.73 496.632 L 379.211 497.33 L 380.692 498.027 L 382.173 498.724 L 383.653 499.421 L 385.134 500.117 L 386.615 500.812" fill="none" stroke="#e69f00" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+</g>
+<g class="charton-axis charton-axis-x" data-axis="x">
+<g class="charton-axis-line">
+<path d="M 72.2 569.8 L 506.6 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 117.096 569.8 L 117.096 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 186.611 569.8 L 186.611 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 256.127 569.8 L 256.127 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 325.642 569.8 L 325.642 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 395.157 569.8 L 395.157 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 464.672 569.8 L 464.672 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="117.096" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="-0.2">-0.2</text>
+<text x="186.611" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="-0.1">-0.1</text>
+<text x="256.127" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.0">0.0</text>
+<text x="325.642" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.1">0.1</text>
+<text x="395.157" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.2">0.2</text>
+<text x="464.672" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.3">0.3</text>
+</g>
+<g class="charton-axis-title">
+<text x="289.4" y="601.8" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="hanging">Residuals</text>
+</g>
+</g>
+<g class="charton-axis charton-axis-y" data-axis="y">
+<g class="charton-axis-line">
+<path d="M 72.2 43.6 L 72.2 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 72.2 545.882 L 66.2 545.882" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 498.045 L 66.2 498.045" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 450.209 L 66.2 450.209" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 402.373 L 66.2 402.373" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 354.536 L 66.2 354.536" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 306.7 L 66.2 306.7" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 258.864 L 66.2 258.864" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 211.027 L 66.2 211.027" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 163.191 L 66.2 163.191" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 115.355 L 66.2 115.355" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 67.518 L 66.2 67.518" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="63.2" y="545.882" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.0">0.0</text>
+<text x="63.2" y="498.045" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.2">0.2</text>
+<text x="63.2" y="450.209" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.4">0.4</text>
+<text x="63.2" y="402.373" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.6">0.6</text>
+<text x="63.2" y="354.536" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.8">0.8</text>
+<text x="63.2" y="306.7" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.0">1.0</text>
+<text x="63.2" y="258.864" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.2">1.2</text>
+<text x="63.2" y="211.027" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.4">1.4</text>
+<text x="63.2" y="163.191" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.6">1.6</text>
+<text x="63.2" y="115.355" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.8">1.8</text>
+<text x="63.2" y="67.518" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="2.0">2.0</text>
+</g>
+<g class="charton-axis-title">
+<text x="27.5" y="306.7" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle" transform="rotate(-90 27.5 306.7)">Frequency</text>
+</g>
+</g>
+<g class="charton-legend" data-series="c" clip-path="url(#charton-b612065c-clip-1)">
+<g class="charton-legend-title">
+<text x="521.6" y="49.6" font-size="13.2" font-family="Inter, sans-serif" fill="#333333" font-weight="bold" dominant-baseline="central">Residue_Position</text>
+</g>
+<g class="charton-legend-entry">
+<g class="charton-legend-swatch">
+<circle cx="530.6" cy="72.8" r="5" fill="#000000" />
+</g>
+<g class="charton-legend-label">
+<text x="547.6" y="72.8" font-size="12" font-family="Inter, sans-serif" fill="#333333" dominant-baseline="central">S_1</text>
+</g>
+</g>
+<g class="charton-legend-entry">
+<g class="charton-legend-swatch">
+<circle cx="530.6" cy="93.8" r="5" fill="#e69f00" />
+</g>
+<g class="charton-legend-label">
+<text x="547.6" y="93.8" font-size="12" font-family="Inter, sans-serif" fill="#333333" dominant-baseline="central">T_5</text>
+</g>
+</g>
+</g>
+</svg>

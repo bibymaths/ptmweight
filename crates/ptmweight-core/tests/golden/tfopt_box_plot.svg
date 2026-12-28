@@ -1,0 +1,67 @@
+<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg" class="charton" role="img" aria-roledescription="chart" aria-labelledby="charton-6856a293-title">
+<title id="charton-6856a293-title">Distribution of Alpha Values</title>
+<defs><clipPath id="charton-6856a293-clip-0"><rect x="72.2" y="43.6" width="555" height="526.2" /></clipPath>
+</defs>
+<g class="charton-background">
+<rect x="0" y="0" width="640" height="640" fill="#ffffff" />
+</g>
+<g class="charton-title">
+<text x="349.7" y="26.8" font-size="18" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle">Distribution of Alpha Values</text>
+</g>
+<g class="charton-plot" clip-path="url(#charton-6856a293-clip-0)">
+<g class="charton-mark charton-mark-0 charton-mark-boxplot" data-layer="0" data-mark="boxplot">
+<rect x="210.95" y="67.518" width="277.5" height="358.773" fill="#009e73" stroke="#222222" />
+<line x1="349.7" y1="545.882" x2="349.7" y2="426.291" fill="none" stroke="#222222" />
+<line x1="349.7" y1="67.518" x2="349.7" y2="67.518" fill="none" stroke="#222222" />
+<line x1="210.95" y1="306.7" x2="488.45" y2="306.7" fill="none" stroke="#222222" stroke-width="2" />
+</g>
+</g>
+<g class="charton-axis charton-axis-x" data-axis="x">
+<g class="charton-axis-line">
+<path d="M 72.2 569.8 L 627.2 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 349.7 569.8 L 349.7 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="349.7" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value=""></text>
+</g>
+<g class="charton-axis-title">
+<text x="349.7" y="601.8" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="hanging">mRNA</text>
+</g>
+</g>
+<g class="charton-axis charton-axis-y" data-axis="y">
+<g class="charton-axis-line">
+<path d="M 72.2 43.6 L 72.2 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 72.2 545.882 L 66.2 545.882" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 498.045 L 66.2 498.045" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 450.209 L 66.2 450.209" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 402.373 L 66.2 402.373" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 354.536 L 66.2 354.536" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 306.7 L 66.2 306.7" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 258.864 L 66.2 258.864" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 211.027 L 66.2 211.027" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 163.191 L 66.2 163.191" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 115.355 L 66.2 115.355" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 67.518 L 66.2 67.518" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="63.2" y="545.882" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.0">0.0</text>
+<text x="63.2" y="498.045" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.1">0.1</text>
+<text x="63.2" y="450.209" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.2">0.2</text>
+<text x="63.2" y="402.373" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.3">0.3</text>
+<text x="63.2" y="354.536" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.4">0.4</text>
+<text x="63.2" y="306.7" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.5">0.5</text>
+<text x="63.2" y="258.864" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.6">0.6</text>
+<text x="63.2" y="211.027" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.7">0.7</text>
+<text x="63.2" y="163.191" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.8">0.8</text>
+<text x="63.2" y="115.355" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.9">0.9</text>
+<text x="63.2" y="67.518" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.0">1.0</text>
+</g>
+<g class="charton-axis-title">
+<text x="27.5" y="306.7" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle" transform="rotate(-90 27.5 306.7)">Alpha Value</text>
+</g>
+</g>
+</svg>

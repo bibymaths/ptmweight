@@ -1,0 +1,132 @@
+<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg" class="charton" role="img" aria-roledescription="chart" aria-labelledby="charton-5110be0d-title">
+<title id="charton-5110be0d-title">GA</title>
+<defs><clipPath id="charton-5110be0d-clip-0"><rect x="76.1" y="43.6" width="551.1" height="526.2" /></clipPath>
+</defs>
+<g class="charton-background">
+<rect x="0" y="0" width="640" height="640" fill="#ffffff" />
+</g>
+<g class="charton-title">
+<text x="351.65" y="26.8" font-size="18" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle">GA</text>
+</g>
+<g class="charton-plot" clip-path="url(#charton-5110be0d-clip-0)">
+<g class="charton-mark charton-mark-0 charton-mark-polygon" data-layer="0" data-mark="polygon">
+<g class="charton-series" data-series="S_1">
+<path d="M 134.55 104.838 L 234.75 63.787 L 301.55 61.432 L 368.35 43.6 L 435.15 43.6 L 501.95 43.6 L 602.15 43.6 L 602.15 569.8 L 501.95 569.8 L 435.15 569.8 L 368.35 569.8 L 301.55 551.968 L 234.75 549.613 L 134.55 508.562 Z" fill="#000000" fill-opacity="0.25" fill-rule="evenodd" />
+</g>
+<g class="charton-series" data-series="T_5">
+<path d="M 134.55 104.838 L 234.75 98.51 L 301.55 72.811 L 368.35 70.271 L 435.15 65.374 L 501.95 64.999 L 602.15 54.128 L 602.15 559.272 L 501.95 548.401 L 435.15 548.026 L 368.35 543.129 L 301.55 540.589 L 234.75 514.89 L 134.55 508.562 Z" fill="#e69f00" fill-opacity="0.25" fill-rule="evenodd" />
+</g>
+</g>
+<g class="charton-mark charton-mark-1 charton-mark-rule" data-layer="1" data-mark="rule">
+<line x1="101.15" y1="306.7" x2="101.15" y2="43.6" fill="none" stroke="#000000" />
+<line x1="167.95" y1="306.7" x2="167.95" y2="182.166" fill="none" stroke="#000000" />
+<line x1="234.75" y1="306.7" x2="234.75" y2="337.946" fill="none" stroke="#000000" />
+<line x1="301.55" y1="306.7" x2="301.55" y2="394.887" fill="none" stroke="#000000" />
+<line x1="368.35" y1="306.7" x2="368.35" y2="357.304" fill="none" stroke="#000000" />
+<line x1="435.15" y1="306.7" x2="435.15" y2="321.269" fill="none" stroke="#000000" />
+<line x1="501.95" y1="306.7" x2="501.95" y2="334.267" fill="none" stroke="#000000" />
+<line x1="568.75" y1="306.7" x2="568.75" y2="350.612" fill="none" stroke="#000000" />
+<line x1="101.15" y1="306.7" x2="101.15" y2="43.6" fill="none" stroke="#e69f00" />
+<line x1="167.95" y1="306.7" x2="167.95" y2="259.752" fill="none" stroke="#e69f00" />
+<line x1="234.75" y1="306.7" x2="234.75" y2="404.935" fill="none" stroke="#e69f00" />
+<line x1="301.55" y1="306.7" x2="301.55" y2="338.55" fill="none" stroke="#e69f00" />
+<line x1="368.35" y1="306.7" x2="368.35" y2="262.119" fill="none" stroke="#e69f00" />
+<line x1="435.15" y1="306.7" x2="435.15" y2="319.101" fill="none" stroke="#e69f00" />
+<line x1="501.95" y1="306.7" x2="501.95" y2="374.256" fill="none" stroke="#e69f00" />
+<line x1="568.75" y1="306.7" x2="568.75" y2="319.738" fill="none" stroke="#e69f00" />
+</g>
+<g class="charton-mark charton-mark-2 charton-mark-path" data-layer="2" data-mark="path">
+<g class="charton-series" data-series="0">
+<path d="M -66698.852 306.7 L 66901.148 306.7" fill="none" stroke="#222222" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+</g>
+<g class="charton-mark charton-mark-3 charton-mark-point" data-layer="3" data-mark="point">
+<g class="charton-series" data-series="S_1">
+<g fill="#000000">
+<circle cx="101.15" cy="43.6" r="4" />
+<circle cx="167.95" cy="182.166" r="4" />
+<circle cx="234.75" cy="337.946" r="4" />
+<circle cx="301.55" cy="394.887" r="4" />
+<circle cx="368.35" cy="357.304" r="4" />
+<circle cx="435.15" cy="321.269" r="4" />
+<circle cx="501.95" cy="334.267" r="4" />
+<circle cx="568.75" cy="350.612" r="4" />
+</g>
+</g>
+<g class="charton-series" data-series="T_5">
+<g fill="#e69f00">
+<circle cx="101.15" cy="43.6" r="4" />
+<circle cx="167.95" cy="259.752" r="4" />
+<circle cx="234.75" cy="404.935" r="4" />
+<circle cx="301.55" cy="338.55" r="4" />
+<circle cx="368.35" cy="262.119" r="4" />
+<circle cx="435.15" cy="319.101" r="4" />
+<circle cx="501.95" cy="374.256" r="4" />
+<circle cx="568.75" cy="319.738" r="4" />
+</g>
+</g>
+</g>
+</g>
+<g class="charton-axis charton-axis-x" data-axis="x">
+<g class="charton-axis-line">
+<path d="M 76.1 569.8 L 627.2 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 101.15 569.8 L 101.15 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 167.95 569.8 L 167.95 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 234.75 569.8 L 234.75 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 301.55 569.8 L 301.55 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 368.35 569.8 L 368.35 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 435.15 569.8 L 435.15 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 501.95 569.8 L 501.95 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 568.75 569.8 L 568.75 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="101.15" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0">0</text>
+<text x="167.95" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="1">1</text>
+<text x="234.75" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="2">2</text>
+<text x="301.55" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="3">3</text>
+<text x="368.35" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="4">4</text>
+<text x="435.15" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="5">5</text>
+<text x="501.95" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="6">6</text>
+<text x="568.75" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="7">7</text>
+</g>
+<g class="charton-axis-title">
+<text x="351.65" y="601.8" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="hanging">Lags</text>
+</g>
+</g>
+<g class="charton-axis charton-axis-y" data-axis="y">
+<g class="charton-axis-line">
+<path d="M 76.1 43.6 L 76.1 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 76.1 569.8 L 70.1 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 517.18 L 70.1 517.18" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 464.56 L 70.1 464.56" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 411.94 L 70.1 411.94" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 359.32 L 70.1 359.32" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 306.7 L 70.1 306.7" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 254.08 L 70.1 254.08" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 201.46 L 70.1 201.46" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 148.84 L 70.1 148.84" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 96.22 L 70.1 96.22" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 43.6 L 70.1 43.6" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="67.1" y="569.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-1.0">-1.0</text>
+<text x="67.1" y="517.18" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-0.8">-0.8</text>
+<text x="67.1" y="464.56" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-0.6">-0.6</text>
+<text x="67.1" y="411.94" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-0.4">-0.4</text>
+<text x="67.1" y="359.32" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-0.2">-0.2</text>
+<text x="67.1" y="306.7" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.0">0.0</text>
+<text x="67.1" y="254.08" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.2">0.2</text>
+<text x="67.1" y="201.46" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.4">0.4</text>
+<text x="67.1" y="148.84" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.6">0.6</text>
+<text x="67.1" y="96.22" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.8">0.8</text>
+<text x="67.1" y="43.6" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.0">1.0</text>
+</g>
+<g class="charton-axis-title">
+<text x="27.5" y="306.7" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle" transform="rotate(-90 27.5 306.7)">Autocorrelation</text>
+</g>
+</g>
+</svg>

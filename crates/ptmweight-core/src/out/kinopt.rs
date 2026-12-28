@@ -785,16 +785,20 @@ pub fn kinopt_report(
     }
 }
 
-/// A whole run's results into `dir`, as `kinopt.api.run` leaves them: the files of `KinoptReport::write`, the
-/// network exports (spec §5) and, with `bundle` (default), `<dir name>.kinopt.zip`. Returns the export warnings.
+/// A whole run's results into `dir`, as `kinopt.api.run` leaves them: the files of `KinoptReport::write`, with
+/// `plots` (feature `plots`) KinOpt's figures, the network exports (spec §5) and, with `bundle` (default),
+/// `<dir name>.kinopt.zip`. Returns the export warnings.
 pub fn write_results(
     dir: &std::path::Path,
     cfg: &KinoptConfig,
     inputs: &KinoptInputs,
     fit: &StaticFit,
     sol: &Solution,
-    created_utc: &str,
+    opts: &crate::out::WriteOptions,
 ) -> Result<Vec<crate::warning::Warning>, String> {
+    use crate::progress::{emit, ProgressEvent, Stage};
+    let created_utc = opts.created_utc;
+    emit(opts.progress, ProgressEvent::Stage(Stage::Results));
     let meta = RunMeta {
         created_utc: created_utc.into(),
         results_dir: Some(dir.display().to_string()),
@@ -802,7 +806,17 @@ pub fn write_results(
     let report = kinopt_report(cfg, inputs, fit, sol, &meta);
     report.write(dir, &cfg.out_file)?;
     #[cfg(feature = "plots")]
-    write_plots(dir, cfg, &inputs.layer.times, &report, PLOT_FORMATS)?;
+    if cfg.plots {
+        emit(opts.progress, ProgressEvent::Stage(Stage::Plots));
+        write_plots(
+            dir,
+            cfg,
+            &inputs.layer.times,
+            &report,
+            &crate::out::plot_formats(opts.png),
+        )?;
+    }
+    emit(opts.progress, ProgressEvent::Stage(Stage::Exports));
     let run = dir
         .file_name()
         .map_or("kinopt".into(), |n| n.to_string_lossy().to_string());
@@ -817,6 +831,7 @@ pub fn write_results(
     );
     let warnings = crate::out::network::write_exports(dir, &run, &net)?;
     if cfg.bundle {
+        emit(opts.progress, ProgressEvent::Stage(Stage::Bundle));
         let zip = crate::out::kinopt_bundle::kinopt_bundle(
             cfg,
             inputs,
@@ -831,11 +846,6 @@ pub fn write_results(
     }
     Ok(warnings)
 }
-
-/// The formats `write_results` draws the figures in. PNG is the CLI's `--png` (task 10).
-#[cfg(feature = "plots")]
-pub const PLOT_FORMATS: &[crate::plots::PlotFormat] =
-    &[crate::plots::PlotFormat::Pdf, crate::plots::PlotFormat::Svg];
 
 /// KinOpt's figures (`plots::kinopt`) into `dir` at their paths. KinOpt's bundle holds no figure.
 #[cfg(feature = "plots")]

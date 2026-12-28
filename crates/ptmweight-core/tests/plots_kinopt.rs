@@ -209,7 +209,7 @@ fn write_results_writes_the_figures() {
         &inputs,
         &fit,
         &sol,
-        "2026-12-28T00:00:00Z",
+        &ptmweight_core::out::WriteOptions::at("2026-12-28T00:00:00Z"),
     )
     .unwrap();
     let report = ptmweight_core::out::kinopt::kinopt_report(

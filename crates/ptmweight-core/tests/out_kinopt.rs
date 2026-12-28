@@ -326,7 +326,7 @@ fn bundle_lists_every_file_with_its_sha256() {
         &inputs,
         &fit,
         &sol,
-        "2026-12-28T00:00:00Z",
+        &ptmweight_core::out::WriteOptions::at("2026-12-28T00:00:00Z"),
     )
     .unwrap();
     let run = dir.file_name().unwrap().to_string_lossy().to_string();

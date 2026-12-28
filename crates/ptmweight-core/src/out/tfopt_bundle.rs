@@ -992,7 +992,7 @@ before sharing"}));
             "producer",
             json!({"tfopt_version": version, "git_commit": rc["git"]["commit"], "git_branch": rc["git"]["branch"],
                 "git_dirty": rc["git"]["dirty"], "repository": "https://github.com/bibymaths/ptmweight",
-                "bundle_writer_version": version}),
+                "bundle_writer_version": version, "kernel": fit.objective.kernel().as_str()}),
         ),
         ("workflows", json!(["local"])),
         (

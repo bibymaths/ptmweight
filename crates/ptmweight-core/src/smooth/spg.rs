@@ -10,7 +10,7 @@
 //! Stop when ‖P(x − ∇f) − x‖∞ ≤ SPG_PG_TOL = 1e-9·max(1, ‖∇Φ‖∞) (ACCEPTANCE A9), P the prox-projection with unit
 //! step and ∇Φ = ∇f + c·sign(x) on the L1 entries (sign(0) = 1, JAX's |·|′); never accept anything else: a run that
 //! reaches `SPG_MAXITER` or whose line search fails returns with that status.
-use crate::smooth::objective::{Domain, SmoothObjective, SmoothWorkspace};
+use crate::smooth::objective::{Domain, SmoothWorkspace};
 
 /// ACCEPTANCE A9: the projected-gradient tolerance is this times max(1, ‖∇Φ‖∞).
 pub const SPG_PG_TOL: f64 = 1e-9;
@@ -27,7 +27,7 @@ const MAX_BACKTRACK: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpgStatus {
-    /// The projected-gradient test passed.
+    /// The stop test passed (the A9 test, or the λ-relative stop where it is tighter).
     Converged,
     /// `SPG_MAXITER` iterations without passing it.
     MaxIter,
@@ -52,8 +52,10 @@ pub struct SpgResult {
     pub phi: f64,
     /// ‖P(x − ∇f) − x‖∞ at x.
     pub pg: f64,
-    /// SPG_PG_TOL·max(1, ‖∇Φ‖∞) at x.
+    /// SPG_PG_TOL·max(1, ‖∇Φ‖∞) at x (the A9 test is pg ≤ tol).
     pub tol: f64,
+    /// The stop SPG used at x: tol, or less at polished points (λ-relative stop, R34).
+    pub stop_tol: f64,
     pub iterations: usize,
     pub evaluations: usize,
     pub status: SpgStatus,
@@ -99,13 +101,16 @@ where
     spg_tol(so, x0, value, max_iter, None, sw)
 }
 
-/// `spg` with the stop tol = min(SPG_PG_TOL·max(1, ‖∇Φ‖∞), `tol_abs`) (EXPERIMENT: tighter stops).
+/// A stop tolerance as a function of x (the λ-relative stop at polished points, R34).
+pub type Stop<'a> = Option<&'a dyn Fn(&[f64]) -> f64>;
+
+/// `spg` stopping at pg ≤ min(tol, stop(x)) when `stop` is given (the λ-relative stop at polished points, R34).
 pub fn spg_tol<F>(
     so: &Domain,
     x0: &[f64],
     mut value: F,
     max_iter: usize,
-    tol_abs: Option<f64>,
+    stop: Stop,
     sw: &mut SmoothWorkspace,
 ) -> SpgResult
 where
@@ -127,7 +132,7 @@ where
     let mut it = 0;
     loop {
         let (pg, tol) = pg_test(so, &x, &g, &mut buf, &mut p, sw);
-        let tol = tol_abs.map_or(tol, |t| t.min(tol));
+        let stop_tol = stop.map_or(tol, |st| st(&x).min(tol));
         macro_rules! done {
             ($status:expr) => {
                 SpgResult {
@@ -135,13 +140,14 @@ where
                     phi: f,
                     pg,
                     tol,
+                    stop_tol,
                     iterations: it,
                     evaluations,
                     status: $status,
                 }
             };
         }
-        if pg <= tol {
+        if pg <= stop_tol {
             return done!(SpgStatus::Converged);
         }
         if it >= max_iter {
@@ -206,18 +212,5 @@ where
         h_x = so.h(&x);
         it += 1;
         hist[it % MEMORY] = f;
-    }
-}
-
-impl SmoothObjective {
-    /// SPG on Φ_λ from x0.
-    pub fn solve(&self, x0: &[f64], lam: (f64, f64), sw: &mut SmoothWorkspace) -> SpgResult {
-        spg(
-            self.domain(),
-            x0,
-            |x, g, sw| self.eval(x, lam, g, sw).phi,
-            SPG_MAXITER,
-            sw,
-        )
     }
 }

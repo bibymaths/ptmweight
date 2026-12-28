@@ -17,7 +17,7 @@
 use crate::config::{FitMode, WeightTimeConfig};
 use crate::kernels::ops;
 use crate::objective::{Objective, Terms, Workspace};
-use crate::smooth::project::{check_block, project_box_sum, prox_project_with, Scratch};
+use crate::smooth::project::{check_block, prox_project_with, prox_shift, Scratch};
 use crate::solve::Geometry;
 
 /// `weight_time_vary`.
@@ -36,8 +36,18 @@ pub struct Block {
     pub lo: f64,
     pub hi: f64,
     pub c: f64,
-    /// EXPERIMENT (common-shift step): per-coordinate bounds and the target sum `sum` instead of lo, hi and 1.
-    pub coord: Option<(Vec<f64>, Vec<f64>, f64)>,
+    /// A block of the common-shift step (`smooth::shift`) instead of lo, hi, Σ = 1 and c|x|.
+    pub coord: Option<Coord>,
+}
+
+/// The common-shift block of one time-varying group: Σd = `sum` (0), per-coordinate bounds, and the L1 term
+/// c Σᵢ Σₜ |dᵢ − kinksᵢₜ| (kinksᵢₜ = −θᵢ(t), row-major; empty when c = 0).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Coord {
+    pub lo: Vec<f64>,
+    pub hi: Vec<f64>,
+    pub sum: f64,
+    pub kinks: Vec<f64>,
 }
 
 /// The parts of Φ at a point.
@@ -493,13 +503,13 @@ fn term_list(p: &Terms) -> [Option<f64>; 4] {
 }
 
 impl Domain {
-    /// EXPERIMENT: a domain from blocks (lower, upper, l1 per entry filled from them; `n` entries).
+    /// A domain of `n` entries from its blocks (lower, upper and the L1 weight of each entry taken from them).
     pub fn from_blocks(n: usize, blocks: Vec<Block>) -> Domain {
         let (mut lower, mut upper, mut l1) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
         for b in &blocks {
             for (k, &i) in b.idx.iter().enumerate() {
                 (lower[i], upper[i], l1[i]) = match &b.coord {
-                    Some((lo, hi, _)) => (lo[k], hi[k], 0.0),
+                    Some(cd) => (cd.lo[k], cd.hi[k], 0.0),
                     None => (b.lo, b.hi, b.c),
                 };
             }
@@ -534,8 +544,20 @@ impl Domain {
         let mut s = 0.0;
         for b in &self.blocks {
             if b.c > 0.0 {
-                for &i in &b.idx {
-                    s += b.c * x[i].abs();
+                match &b.coord {
+                    None => {
+                        for &i in &b.idx {
+                            s += b.c * x[i].abs();
+                        }
+                    }
+                    Some(cd) => {
+                        let t = cd.kinks.len() / b.idx.len();
+                        for (k, &i) in b.idx.iter().enumerate() {
+                            for &kt in &cd.kinks[k * t..(k + 1) * t] {
+                                s += b.c * (x[i] - kt).abs();
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -563,9 +585,16 @@ impl Domain {
             ws.vbuf.extend(b.idx.iter().map(|&i| v[i]));
             ws.xbuf.clear();
             ws.xbuf.resize(b.idx.len(), 0.0);
-            if let Some((lo, hi, sum)) = &b.coord {
-                debug_assert!(b.c == 0.0);
-                project_box_sum(&ws.vbuf, lo, hi, *sum, &mut ws.xbuf);
+            if let Some(cd) = &b.coord {
+                prox_shift(
+                    &ws.vbuf,
+                    &cd.lo,
+                    &cd.hi,
+                    cd.sum,
+                    &cd.kinks,
+                    step * b.c,
+                    &mut ws.xbuf,
+                );
                 for (&i, &y) in b.idx.iter().zip(&ws.xbuf) {
                     out[i] = y;
                 }

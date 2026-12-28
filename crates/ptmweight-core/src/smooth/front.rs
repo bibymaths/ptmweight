@@ -7,7 +7,8 @@
 use crate::config::{KinoptConfig, TfoptConfig, WeightTimeConfig};
 use crate::rng::SplitMix;
 use crate::smooth::objective::{SmoothObjective, SmoothValue, SmoothWorkspace, Vary};
-use crate::smooth::spg::{pg_test, spg, SpgStatus, SPG_MAXITER};
+use crate::smooth::shift::smooth_solve;
+use crate::smooth::spg::{pg_test, SpgStatus, Stop, SPG_MAXITER};
 use basin::{
     BoxBounds, ConstraintJacobian, ConstraintSet, ConstraintSolveError, CostFunction, DenseMatrix,
     Executor, Gradient, LinearBlock, NonlinearInequalityValues, Slsqp, State,
@@ -201,7 +202,7 @@ impl SmoothObjective {
         let value = self.eval(&res.x, lam, None, sw);
         SmoothStart {
             start_id: id,
-            kkt_passed: res.status == SpgStatus::Converged,
+            kkt_passed: res.pg <= res.tol,
             value,
             pg: res.pg,
             pg_tol: res.tol,
@@ -210,6 +211,13 @@ impl SmoothObjective {
             status: res.status,
             theta: res.x,
         }
+    }
+
+    /// The λ-relative stop of points the polish will check (spec §6, R34): 1e-5·λ·‖∇(F_α + F_β)‖∞ at x.
+    pub fn polish_stop(&self, lam: f64, x: &[f64]) -> f64 {
+        let mut g = vec![0.0; x.len()];
+        self.variation(x, (1.0, 1.0), Some(&mut g));
+        1e-5 * lam * g.iter().fold(0.0f64, |a, v| a.max(v.abs()))
     }
 
     /// The projected-gradient test of Φ_λ at x: (‖P(x − ∇Φ) − x‖∞, its tolerance).
@@ -237,19 +245,27 @@ fn perturbed(
         .collect()
 }
 
+/// Whether the polish will run at a point of this λ (`polish`'s size and λ conditions; ε is checked there).
+fn polished(so: &SmoothObjective, lam: f64, s: &FrontSettings) -> bool {
+    lam.is_finite() && lam > 0.0 && so.n_vars() <= s.polish_max_vars
+}
+
 fn run_starts(
     so: &SmoothObjective,
     x0s: &[Vec<f64>],
     lam: (f64, f64),
-    max_iter: usize,
+    s: &FrontSettings,
 ) -> Vec<SmoothStart> {
+    let polish = polished(so, lam.0, s);
+    let stop_at = |x: &[f64]| so.polish_stop(lam.0, x);
     let one = |(i, x0): (usize, &Vec<f64>)| {
         let mut sw = so.workspace();
-        let r = spg(
-            so.domain(),
+        let r = smooth_solve(
+            so,
             x0,
             |x, g, sw| so.eval(x, lam, g, sw).phi,
-            max_iter,
+            s.max_iter,
+            polish.then_some(&stop_at as &dyn Fn(&[f64]) -> f64),
             &mut sw,
         );
         so.start_from(i, r, lam, &mut sw)
@@ -343,7 +359,7 @@ pub fn front(
         let x0s: Vec<Vec<f64>> = std::iter::once(warm.clone())
             .chain((1..=s.starts).map(|k| perturbed(so, &warm, s, i, k)))
             .collect();
-        let starts = run_starts(so, &x0s, lam, s.max_iter);
+        let starts = run_starts(so, &x0s, lam, s);
         let sel = select(&starts);
         path.push(point(lam, Source::Path, starts, sel));
     }
@@ -382,7 +398,7 @@ fn gap_fill(
         let eps = e_lo * ratio.powf(f);
         // μ₀ interpolated in log λ between the neighbours (the lower-ε point has the larger λ)
         let mu0 = (lo.lambda_alpha.ln() + f * (hi.lambda_alpha.ln() - lo.lambda_alpha.ln())).exp();
-        let (st, gf) = augmented_lagrangian(so, &x, eps, mu0, s.max_iter, &mut sw);
+        let (st, gf) = augmented_lagrangian(so, &x, eps, mu0, s, &mut sw);
         x = st.theta.clone();
         let lam = so.lam(gf.1);
         let mut p = point(lam, Source::GapFill, vec![st], 0);
@@ -405,7 +421,7 @@ fn augmented_lagrangian(
     x0: &[f64],
     eps: f64,
     mu0: f64,
-    max_iter: usize,
+    s: &FrontSettings,
     sw: &mut SmoothWorkspace,
 ) -> (SmoothStart, (GapFill, f64)) {
     let mu0 = mu0.max(0.0);
@@ -425,8 +441,11 @@ fn augmented_lagrangian(
     while outer < AL_MAX_OUTER {
         outer += 1;
         let (m, r) = (mu, rho);
-        let res = spg(
-            so.domain(),
+        // the λ-relative stop with the multiplier estimate of this inner run
+        let stop = |x: &[f64]| so.polish_stop(m, x);
+        let stop: Stop = polished(so, m, s).then_some(&stop);
+        let res = smooth_solve(
+            so,
             &x,
             |x, g, sw| {
                 let c = so.f_var(x) - eps;
@@ -434,7 +453,8 @@ fn augmented_lagrangian(
                 let v = so.eval(x, so.lam(w), g, sw);
                 v.fit + (w * w - m * m) / (2.0 * r)
             },
-            max_iter,
+            s.max_iter,
+            stop,
             sw,
         );
         x = res.x.clone();

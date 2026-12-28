@@ -1,6 +1,14 @@
 {
   "gate": "A10",
   "cases": 2895,
+  "shift_prox": {
+    "cases": 2736,
+    "failures": 0,
+    "max_sum_error": 2.220446049250313e-16,
+    "max_idempotence_error": 0.0,
+    "max_diff_vs_bisection": 2.4424906541753444e-15,
+    "note": "prox_shift (R34): sum s, per-coordinate bounds, w sum_t |x - k_t|; reference: nested bisection"
+  },
   "failures": 0,
   "max_sum_error": 1.1102230246251565e-16,
   "max_idempotence_error": 1.1102230246251565e-16,

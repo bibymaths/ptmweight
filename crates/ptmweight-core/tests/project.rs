@@ -2,13 +2,15 @@
 //! measured with a compensated sum) and exactly within bounds; idempotent; equal to an independent bisection on τ
 //! within 1e-12 (ACCEPTANCE amendment 2; the distance to basin SLSQP is recorded). With an L1 weight c the SLSQP
 //! form is the split x = p − n, p, n ≥ 0, min ½‖p − n − v‖² + cΣ(p + n).
+//! The common-shift prox (R34, `prox_shift`: Σx = s, per-coordinate bounds, w Σᵢ Σₜ |xᵢ − kᵢₜ|) is checked the same
+//! way against a nested bisection (outer on τ, inner on the scalar subgradient), with the same tolerances.
 #![cfg(not(target_arch = "wasm32"))]
 use basin::{
     BoxBounds, Constrained, ConstraintSet, CostFunction, DenseMatrix, Executor, Gradient,
     LinearBlock, Slsqp, State,
 };
 use proptest::prelude::*;
-use ptmweight_core::smooth::project::{check_block, prox_project};
+use ptmweight_core::smooth::project::{check_block, prox_project, prox_shift};
 use std::convert::Infallible;
 
 fn neumaier(v: &[f64]) -> f64 {
@@ -202,6 +204,125 @@ fn bisection(v: &[f64], lo: f64, hi: f64, c: f64) -> Vec<f64> {
     x(0.5 * (a + b))
 }
 
+/// The reference of `prox_shift`: τ by 200 bisection steps on Σxᵢ(τ) = s, each xᵢ(τ) = clip(dᵢ, loᵢ, hiᵢ) with dᵢ the
+/// root of d − u + w Σₜ sgn(d − kᵢₜ) ∋ 0 by 200 bisection steps (u = vᵢ − τ).
+fn shift_bisection(v: &[f64], lo: &[f64], hi: &[f64], sum: f64, k: &[f64], w: f64) -> Vec<f64> {
+    let n = v.len();
+    let t = k.len().checked_div(n).unwrap_or(0);
+    let scalar = |i: usize, u: f64| -> f64 {
+        let kt = &k[i * t..(i + 1) * t];
+        // φ(d) = d − u + w Σ sgn(d − k) is non-decreasing; the root of its subdifferential
+        let phi = |d: f64| {
+            d - u
+                + w * kt
+                    .iter()
+                    .map(|&q| (d - q).signum() * ((d != q) as u8 as f64))
+                    .sum::<f64>()
+        };
+        let (mut a, mut b) = (u - w * t as f64 - 1.0, u + w * t as f64 + 1.0);
+        for _ in 0..200 {
+            let m = 0.5 * (a + b);
+            if phi(m) > 0.0 {
+                b = m
+            } else {
+                a = m
+            }
+        }
+        (0.5 * (a + b)).clamp(lo[i], hi[i])
+    };
+    let x = |tau: f64| -> Vec<f64> { (0..n).map(|i| scalar(i, v[i] - tau)).collect() };
+    let span = v
+        .iter()
+        .chain(k)
+        .chain(lo)
+        .chain(hi)
+        .fold(0.0f64, |m, z| m.max(z.abs()));
+    let (mut a, mut b) = (
+        -2.0 * span - w * t as f64 - 1.0,
+        2.0 * span + w * t as f64 + 1.0,
+    );
+    for _ in 0..200 {
+        let m = 0.5 * (a + b);
+        if x(m).iter().sum::<f64>() > sum {
+            a = m
+        } else {
+            b = m
+        }
+    }
+    x(0.5 * (a + b))
+}
+
+/// A shift-prox case from a seed: n coordinates, t kinks each, Σx = 0 (the shift's), bounds lo ≤ 0 ≤ hi (the
+/// shift's) or general (any per-coordinate bounds, moved together so that Σlo ≤ 0 ≤ Σhi). The sum target is 0 as in
+/// use: a measured sum is rounded to ulp(s), so the absolute 1e-15 rule is only meaningful for |s| < 8.
+fn shift_case(
+    seed: u64,
+    n: usize,
+    t: usize,
+    general: bool,
+) -> (Vec<f64>, Vec<f64>, Vec<f64>, f64, Vec<f64>) {
+    let r = vector(seed, 3 * n + n * t);
+    let v = r[..n].to_vec();
+    let (lo, hi): (Vec<f64>, Vec<f64>) = if general {
+        let (lo, hi): (Vec<f64>, Vec<f64>) = (0..n)
+            .map(|i| (r[n + i] / 2.0, r[n + i] / 2.0 + (r[2 * n + i].abs() / 2.0)))
+            .unzip();
+        let mid = (lo.iter().sum::<f64>() + hi.iter().sum::<f64>()) / (2 * n) as f64;
+        (
+            lo.iter().map(|l| l - mid).collect(),
+            hi.iter().map(|h| h - mid).collect(),
+        )
+    } else {
+        (0..n)
+            .map(|i| (-r[n + i].abs() / 2.0, r[2 * n + i].abs() / 2.0))
+            .unzip()
+    };
+    let k: Vec<f64> = r[3 * n..3 * n + n * t].iter().map(|z| z / 4.0).collect();
+    (v, lo, hi, 0.0, k)
+}
+
+/// (sum error, idempotence error, max diff to the reference); Err if a check fails.
+fn check_shift(
+    v: &[f64],
+    lo: &[f64],
+    hi: &[f64],
+    sum: f64,
+    k: &[f64],
+    w: f64,
+) -> Result<(f64, f64, f64), String> {
+    let n = v.len();
+    let mut x = vec![0.0; n];
+    prox_shift(v, lo, hi, sum, k, w, &mut x);
+    let sum_err = (neumaier(&x) - sum).abs();
+    if sum_err > 1e-15 {
+        return Err(format!("sum {sum_err}"));
+    }
+    if !(0..n).all(|i| x[i] >= lo[i] && x[i] <= hi[i]) {
+        return Err(format!("bounds {x:?}"));
+    }
+    // idempotence of the projection (w = 0)
+    let mut y = vec![0.0; n];
+    prox_shift(&x, lo, hi, sum, k, 0.0, &mut y);
+    let idem = x
+        .iter()
+        .zip(&y)
+        .fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+    if w == 0.0 && idem > 1e-15 {
+        return Err(format!("idempotent {idem}"));
+    }
+    let b = shift_bisection(v, lo, hi, sum, k, w);
+    let d = x
+        .iter()
+        .zip(&b)
+        .fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+    if d > 1e-12 {
+        return Err(format!(
+            "bisection {d}: v {v:?} lo {lo:?} hi {hi:?} sum {sum} k {k:?} w {w}\nx {x:?}\nb {b:?}"
+        ));
+    }
+    Ok((sum_err, if w == 0.0 { idem } else { 0.0 }, d))
+}
+
 fn vector(seed: u64, n: usize) -> Vec<f64> {
     let mut s = seed | 1;
     (0..n)
@@ -225,6 +346,14 @@ fn bounds() -> impl Strategy<Value = (f64, f64)> {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(2000))]
+    #[test]
+    fn shift_prox_is_exact(n in 1usize..20, t in 1usize..9, w in prop_oneof![Just(0.0), 0.0..0.5f64],
+                           general in any::<bool>(), seed in any::<u64>()) {
+        let (v, lo, hi, sum, k) = shift_case(seed, n, t, general);
+        let r = check_shift(&v, &lo, &hi, sum, &k, w);
+        prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+
     #[test]
     fn projection_is_exact((lo, hi) in bounds(), n in 1usize..40, c in prop_oneof![Just(0.0), 0.0..0.5f64],
                            seed in any::<u64>()) {
@@ -276,8 +405,41 @@ fn gate_a10() {
             }
         }
     }
+    // the common-shift prox (R34): shift bounds and general bounds, n < 20, T ∈ 1..8, w ∈ {0, 0.05, 0.4}
+    let (mut s_cases, mut s_sum, mut s_idem, mut s_diff, mut s_fail) =
+        (0, 0.0f64, 0.0f64, 0.0f64, Vec::new());
+    for general in [false, true] {
+        for n in 1..20usize {
+            for t in 1..9usize {
+                for (wi, w) in [0.0, 0.05, 0.4].into_iter().enumerate() {
+                    for rep in 0..3u64 {
+                        let seed = 1 << 60
+                            | (general as u64) << 50
+                            | (n as u64) << 30
+                            | (t as u64) << 20
+                            | (wi as u64) << 8
+                            | rep;
+                        let (v, lo, hi, sum, k) = shift_case(seed, n, t, general);
+                        s_cases += 1;
+                        match check_shift(&v, &lo, &hi, sum, &k, w) {
+                            Ok((a, b, c)) => {
+                                s_sum = s_sum.max(a);
+                                s_idem = s_idem.max(b);
+                                s_diff = s_diff.max(c);
+                            }
+                            Err(e) => s_fail.push(format!("shift w={w}: {e}")),
+                        }
+                    }
+                }
+            }
+        }
+    }
+    failures.extend(s_fail.iter().cloned());
     let out = serde_json::json!({
-        "gate": "A10", "cases": cases, "failures": failures.len(),
+        "gate": "A10", "cases": cases,
+        "shift_prox": {"cases": s_cases, "failures": s_fail.len(), "max_sum_error": s_sum,
+            "max_idempotence_error": s_idem, "max_diff_vs_bisection": s_diff,
+            "note": "prox_shift (R34): sum s, per-coordinate bounds, w sum_t |x - k_t|; reference: nested bisection"}, "failures": failures.len(),
         "max_sum_error": sum, "max_idempotence_error": idem, "max_diff": diff,
         "projection_c0_max_diff_vs_bisection": qp,
         "projection_c0_max_diff_vs_slsqp_info": qp_slsqp,

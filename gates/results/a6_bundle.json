@@ -238,7 +238,7 @@
     "tables/beta_bound_pressure.parquet": "equal",
     "tables/constraint_checks.parquet": "equal",
     "tables/contributions.parquet": "equal",
-    "tables/convergence.parquet": "rank: max diff 51; objective: max diff 2.24; delta_from_best: max diff 2.24; success: 1 rows differ; runtime_s: max diff 7.21; param_l2_norm: max diff 1.62; nit: max diff 71; final_error: max diff 8.05e-05; kkt_passed: 10 rows differ; kkt_stationarity: max diff 0.39",
+    "tables/convergence.parquet": "rank: max diff 51; objective: max diff 2.24; delta_from_best: max diff 2.24; success: 1 rows differ; runtime_s: max diff 7.26; param_l2_norm: max diff 1.62; nit: max diff 71; final_error: max diff 8.05e-05; kkt_passed: 10 rows differ; kkt_stationarity: max diff 0.39",
     "tables/curve_similarity.parquet": "equal",
     "tables/edge_contributions.parquet": "signed_auc: max diff 3.64e-05; absolute_auc: max diff 3.64e-05; activating_auc: max diff 3.64e-05; suppressing_auc: max diff 4.49e-06; absolute_auc_early: max diff 5.71e-06; signed_auc_early: max diff 5.71e-06; absolute_auc_late: max diff 2.8e-05; signed_auc_late: max diff 2.8e-05",
     "tables/edge_weights.parquet": "equal",

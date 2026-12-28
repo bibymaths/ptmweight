@@ -171,6 +171,16 @@ mode, drop the Σₜ: each gradient entry is per t.
   - zip entries carry the zip epoch, so the bytes don't depend on the clock (as in alignwave);
   - a bundle passes the Python tool's own `check_bundle` (A6).
 - `run_config.json` and `config_resolved.json` as the tools write them.
+- **Network exports** (added by the owner 2026-12-28; ptmweight's own, no Python counterpart), written by every run
+  of both presets and both modes from the fitted α, β, b and the series, by plain string writers (no crate):
+  - `<run>.sbml`: SBML L3V1 core. Parameters `X_*` (series, `constant="false"`, the series in the annotation),
+    `alpha_*`, `beta_*`, `b_*` (`constant="true"`); assignment rules A_j = Σ β·X, z_k = b_k + Σ α·A,
+    y_k = g(z_k). α = 0 is kept. Annotation (namespace `ptmweight`): the network sign; α(t), β(t) in smooth mode;
+  - `<run>.qual/`: TabularQual CSVs (Species, Transitions with `Rule=FALSE`, Interactions), which TabularQual turns
+    into SBML-qual; edges component → activity signed by β, activity → target positive; α = 0 edges left out;
+  - `<run>.sbgn`: SBGN-ML Activity Flow (libsbgn 0.3), the same two-layer graph on a fixed grid, weights in
+    `<extension>`;
+  - qual and AF carry the graph and signs only; numbers live in core. Ids follow SId; a changed id is a Warning.
 
 ## 6. Smooth mode (time-resolved)
 

@@ -50,6 +50,9 @@ tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits 
   Extra warnings where Python is silent: target_without_edge, replicates_averaged, time_snapped, tf_mrna_fallback,
   tf_sites_only, row_not_fitted, declared_drive, drive_not_used, own_site_edge, kinase_without_data,
   conditional_site, site_dropped, edge_not_fitted, scaled, series_without_baseline, time_not_used.
+- R17 (network exports): signs come from the fit, not the network: component → activity carries sign(β)
+  (`unknown` when β = 0), activity → target is positive (α ≥ 0); the network sign (not used by the fit) goes only
+  in the SBML annotation. qual is written as TabularQual CSVs, not XML; CaSQ and ySBGN are GPL and not used.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 

@@ -23,3 +23,4 @@ tests passing is not validation.
 | A9 | smooth KKT / polish | not run | | |
 | A10 | projections (amendment 2): sum ≤ 1e-15 (1.1e-16), bounds exact, idempotent (1.1e-16), = bisection on τ ≤ 1e-12 (4.9e-15 at c = 0, 6.6e-15 L1 prox); vs SLSQP 1.06e-12 (info); 2895 sweep cases + proptest 2000 | pass | `gates/results/a10_projection.json` | `cargo test -p ptmweight-core --release --test project` |
 | A11 | speed and memory | not run | | |
+| A12 | network exports (SBML core, TabularQual CSVs, SBGN-AF) | not run | | |

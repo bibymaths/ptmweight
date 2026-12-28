@@ -17,6 +17,7 @@ of kinopt 0.14.0 and tfopt 0.4.0 in `.ref-env` (SciPy and JAX as their pins reso
 | A8 | Synthetic recovery | invented layer (12 targets, 6 regulators, 10 times, known piecewise-linear α(t) with one switching edge per target, noise σ = 0.01 of the range): the CV-selected α(t) has RMSE ≤ 0.05 against the truth, the switching edges rank in the top quartile of `edge_variation`, and static RMSE > smooth RMSE |
 | A9 | Smooth KKT | every front point: ‖P(θ − ∇Φ) − θ‖∞ ≤ SPG_PG_TOL = 1e-9·max(1, \|∇Φ\|∞); polished points: \|μ_SLSQP − λ\| ≤ 1e-4·λ |
 | A10 | Projections | proptest: feasible to 1e-15 (sum) and exactly within bounds; idempotent; equals the QP solution by basin SLSQP within 1e-12 |
+| A12 | Network exports | every export of the Pinto2023 kinopt and tfopt static runs and of the invented smooth fixture: libSBML `checkConsistency` 0 errors; the SBGN file valid against libsbgn 0.3 SBGN.xsd; TabularQual `to-sbml` on the CSVs succeeds with 0 libSBML errors; ŷ evaluated from the SBML rules at every time point equals Estimated within 1e-12 |
 | A11 | Speed | no pass rule: wall time and peak memory, Rust vs Python, per study and mode, hardware stated (`docs/BENCHMARKS.md`) |
 
 Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the sources; `BAND_REL = 1e-6`.
@@ -34,3 +35,5 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    1.06e-12 and 1.92e-12 from SLSQP, where SLSQP sat 1.5e-13 off its own active bounds and our point matched the
    bisection to 8.9e-16; L1 prox vs bisection 6.6e-15, vs split-form SLSQP up to 4.3e-6; sum 1.1e-16,
    idempotence 1.1e-16.
+
+3. 2026-12-28, A12 added (network exports, spec §5) with the plan for them; nothing had been measured.

@@ -352,7 +352,15 @@ fn write_results_writes_tfopts_plot_files() {
             extra.len()
         ));
         let _ = std::fs::remove_dir_all(&dir);
-        write_results(&dir, &cfg, &inputs, &fit, &sol, "2026-12-28T00:00:00Z").unwrap();
+        write_results(
+            &dir,
+            &cfg,
+            &inputs,
+            &fit,
+            &sol,
+            &ptmweight_core::out::WriteOptions::at("2026-12-28T00:00:00Z"),
+        )
+        .unwrap();
         let want = if cfg.plots {
             expected(&inputs, fa, report)
         } else {

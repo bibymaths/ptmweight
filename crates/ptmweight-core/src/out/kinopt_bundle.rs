@@ -907,7 +907,7 @@ pub fn kinopt_bundle(
         "run_created_utc": created,
         "producer": {"kinopt_version": version, "git_commit": rc["git"]["commit"], "git_branch": rc["git"]["branch"],
             "git_dirty": rc["git"]["dirty"], "repository": "https://github.com/bibymaths/ptmweight",
-            "bundle_writer_version": version},
+            "bundle_writer_version": version, "kernel": fit.objective.kernel().as_str()},
         "workflows": ["local"],
         "model": {"model_id": "kinopt-local", "variant": cfg.prediction_transform.as_str(),
             "description": "kinase weights alpha and kinase-component weights beta, fitted by scipy-slsqp"},

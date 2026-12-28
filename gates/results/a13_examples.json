@@ -1,0 +1,470 @@
+{
+ "gate": "A13",
+ "status": "pass",
+ "command": ".ref-env/bin/python -I gates/a13_examples.py",
+ "compared": "- the file set (relative paths);\n  - text files (config.toml, tfopt.toml, *.csv): byte for byte;\n  - manifest.json of the networks: byte for byte, except TFOpt's `created` (convert-input4 writes the clock's time),\n    which is compared as a pattern (`YYYY-MM-DDTHH:MM:SS+00:00`) and then set equal;\n  - Parquet (nodes, edges): the column names in order, the row count and every value (`to_pylist`; floats as their\n    64-bit patterns; nulls in the same places). The Arrow types are recorded as information: pandas writes\n    `large_string` and an all-None object column as `null`, ptmweight writes `string` (Parquet bytes cannot match\n    pyarrow's writer);\n  - data.xlsx: the sheet names in order and every cell's value and Python type (openpyxl, floats as 64-bit patterns).\n    Cell styles are not compared.",
+ "results": [
+  {
+   "case": "kinopt example, n_starts 4",
+   "ok": true,
+   "files_python": [
+    "config.toml",
+    "data/ids.csv",
+    "data/input1.csv",
+    "data/network/edges.parquet",
+    "data/network/manifest.json",
+    "data/network/nodes.parquet"
+   ],
+   "files_ptmweight": [
+    "config.toml",
+    "data/ids.csv",
+    "data/input1.csv",
+    "data/network/edges.parquet",
+    "data/network/manifest.json",
+    "data/network/nodes.parquet"
+   ],
+   "files": {
+    "config.toml": "equal",
+    "data/ids.csv": "equal",
+    "data/input1.csv": "equal",
+    "data/network/edges.parquet": "equal",
+    "data/network/manifest.json": "equal",
+    "data/network/nodes.parquet": "equal"
+   },
+   "parquet_types_information": {
+    "python": {
+     "data/network/edges.parquet": {
+      "source_id": "large_string",
+      "target_id": "large_string",
+      "edge_type": "large_string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "large_string",
+      "source_db": "large_string",
+      "db_version": "large_string",
+      "reference": "large_string",
+      "licence": "large_string"
+     },
+     "data/network/nodes.parquet": {
+      "id": "large_string",
+      "kind": "large_string",
+      "uniprot": "large_string",
+      "gene": "large_string",
+      "residue": "large_string",
+      "position": "int64",
+      "ptm": "large_string",
+      "in_input": "bool"
+     }
+    },
+    "ptmweight": {
+     "data/network/edges.parquet": {
+      "source_id": "string",
+      "target_id": "string",
+      "edge_type": "string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "string",
+      "source_db": "string",
+      "db_version": "string",
+      "reference": "string",
+      "licence": "string"
+     },
+     "data/network/nodes.parquet": {
+      "id": "string",
+      "kind": "string",
+      "uniprot": "string",
+      "gene": "string",
+      "residue": "string",
+      "position": "int64",
+      "ptm": "string",
+      "in_input": "bool"
+     }
+    }
+   }
+  },
+  {
+   "case": "tfopt example (study), n_starts 4",
+   "ok": true,
+   "files_python": [
+    "data.xlsx",
+    "network/edges.parquet",
+    "network/manifest.json",
+    "network/nodes.parquet",
+    "tfopt.toml"
+   ],
+   "files_ptmweight": [
+    "data.xlsx",
+    "network/edges.parquet",
+    "network/manifest.json",
+    "network/nodes.parquet",
+    "tfopt.toml"
+   ],
+   "files": {
+    "data.xlsx": "equal",
+    "network/edges.parquet": "equal",
+    "network/manifest.json": "equal",
+    "network/nodes.parquet": "equal",
+    "tfopt.toml": "equal"
+   },
+   "parquet_types_information": {
+    "python": {
+     "network/edges.parquet": {
+      "source_id": "large_string",
+      "target_id": "large_string",
+      "edge_type": "large_string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "large_string",
+      "source_db": "large_string",
+      "db_version": "null",
+      "reference": "null",
+      "licence": "large_string"
+     },
+     "network/nodes.parquet": {
+      "id": "large_string",
+      "kind": "large_string",
+      "uniprot": "large_string",
+      "gene": "null",
+      "residue": "null",
+      "position": "int64",
+      "ptm": "null",
+      "in_input": "bool"
+     }
+    },
+    "ptmweight": {
+     "network/edges.parquet": {
+      "source_id": "string",
+      "target_id": "string",
+      "edge_type": "string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "string",
+      "source_db": "string",
+      "db_version": "string",
+      "reference": "string",
+      "licence": "string"
+     },
+     "network/nodes.parquet": {
+      "id": "string",
+      "kind": "string",
+      "uniprot": "string",
+      "gene": "string",
+      "residue": "string",
+      "position": "int64",
+      "ptm": "string",
+      "in_input": "bool"
+     }
+    }
+   }
+  },
+  {
+   "case": "tfopt example --separate-files, n_starts 4",
+   "ok": true,
+   "files_python": [
+    "config.toml",
+    "data/input1.csv",
+    "data/input3.csv",
+    "data/network/edges.parquet",
+    "data/network/manifest.json",
+    "data/network/nodes.parquet"
+   ],
+   "files_ptmweight": [
+    "config.toml",
+    "data/input1.csv",
+    "data/input3.csv",
+    "data/network/edges.parquet",
+    "data/network/manifest.json",
+    "data/network/nodes.parquet"
+   ],
+   "files": {
+    "config.toml": "equal",
+    "data/input1.csv": "equal",
+    "data/input3.csv": "equal",
+    "data/network/edges.parquet": "equal",
+    "data/network/manifest.json": "equal",
+    "data/network/nodes.parquet": "equal"
+   },
+   "parquet_types_information": {
+    "python": {
+     "data/network/edges.parquet": {
+      "source_id": "large_string",
+      "target_id": "large_string",
+      "edge_type": "large_string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "large_string",
+      "source_db": "large_string",
+      "db_version": "null",
+      "reference": "null",
+      "licence": "large_string"
+     },
+     "data/network/nodes.parquet": {
+      "id": "large_string",
+      "kind": "large_string",
+      "uniprot": "large_string",
+      "gene": "null",
+      "residue": "null",
+      "position": "int64",
+      "ptm": "null",
+      "in_input": "bool"
+     }
+    },
+    "ptmweight": {
+     "data/network/edges.parquet": {
+      "source_id": "string",
+      "target_id": "string",
+      "edge_type": "string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "string",
+      "source_db": "string",
+      "db_version": "string",
+      "reference": "string",
+      "licence": "string"
+     },
+     "data/network/nodes.parquet": {
+      "id": "string",
+      "kind": "string",
+      "uniprot": "string",
+      "gene": "string",
+      "residue": "string",
+      "position": "int64",
+      "ptm": "string",
+      "in_input": "bool"
+     }
+    }
+   }
+  },
+  {
+   "case": "kinopt example, n_starts 7",
+   "ok": true,
+   "files_python": [
+    "config.toml",
+    "data/ids.csv",
+    "data/input1.csv",
+    "data/network/edges.parquet",
+    "data/network/manifest.json",
+    "data/network/nodes.parquet"
+   ],
+   "files_ptmweight": [
+    "config.toml",
+    "data/ids.csv",
+    "data/input1.csv",
+    "data/network/edges.parquet",
+    "data/network/manifest.json",
+    "data/network/nodes.parquet"
+   ],
+   "files": {
+    "config.toml": "equal",
+    "data/ids.csv": "equal",
+    "data/input1.csv": "equal",
+    "data/network/edges.parquet": "equal",
+    "data/network/manifest.json": "equal",
+    "data/network/nodes.parquet": "equal"
+   },
+   "parquet_types_information": {
+    "python": {
+     "data/network/edges.parquet": {
+      "source_id": "large_string",
+      "target_id": "large_string",
+      "edge_type": "large_string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "large_string",
+      "source_db": "large_string",
+      "db_version": "large_string",
+      "reference": "large_string",
+      "licence": "large_string"
+     },
+     "data/network/nodes.parquet": {
+      "id": "large_string",
+      "kind": "large_string",
+      "uniprot": "large_string",
+      "gene": "large_string",
+      "residue": "large_string",
+      "position": "int64",
+      "ptm": "large_string",
+      "in_input": "bool"
+     }
+    },
+    "ptmweight": {
+     "data/network/edges.parquet": {
+      "source_id": "string",
+      "target_id": "string",
+      "edge_type": "string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "string",
+      "source_db": "string",
+      "db_version": "string",
+      "reference": "string",
+      "licence": "string"
+     },
+     "data/network/nodes.parquet": {
+      "id": "string",
+      "kind": "string",
+      "uniprot": "string",
+      "gene": "string",
+      "residue": "string",
+      "position": "int64",
+      "ptm": "string",
+      "in_input": "bool"
+     }
+    }
+   }
+  },
+  {
+   "case": "tfopt example (study), n_starts 7",
+   "ok": true,
+   "files_python": [
+    "data.xlsx",
+    "network/edges.parquet",
+    "network/manifest.json",
+    "network/nodes.parquet",
+    "tfopt.toml"
+   ],
+   "files_ptmweight": [
+    "data.xlsx",
+    "network/edges.parquet",
+    "network/manifest.json",
+    "network/nodes.parquet",
+    "tfopt.toml"
+   ],
+   "files": {
+    "data.xlsx": "equal",
+    "network/edges.parquet": "equal",
+    "network/manifest.json": "equal",
+    "network/nodes.parquet": "equal",
+    "tfopt.toml": "equal"
+   },
+   "parquet_types_information": {
+    "python": {
+     "network/edges.parquet": {
+      "source_id": "large_string",
+      "target_id": "large_string",
+      "edge_type": "large_string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "large_string",
+      "source_db": "large_string",
+      "db_version": "null",
+      "reference": "null",
+      "licence": "large_string"
+     },
+     "network/nodes.parquet": {
+      "id": "large_string",
+      "kind": "large_string",
+      "uniprot": "large_string",
+      "gene": "null",
+      "residue": "null",
+      "position": "int64",
+      "ptm": "null",
+      "in_input": "bool"
+     }
+    },
+    "ptmweight": {
+     "network/edges.parquet": {
+      "source_id": "string",
+      "target_id": "string",
+      "edge_type": "string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "string",
+      "source_db": "string",
+      "db_version": "string",
+      "reference": "string",
+      "licence": "string"
+     },
+     "network/nodes.parquet": {
+      "id": "string",
+      "kind": "string",
+      "uniprot": "string",
+      "gene": "string",
+      "residue": "string",
+      "position": "int64",
+      "ptm": "string",
+      "in_input": "bool"
+     }
+    }
+   }
+  },
+  {
+   "case": "tfopt example --separate-files, n_starts 7",
+   "ok": true,
+   "files_python": [
+    "config.toml",
+    "data/input1.csv",
+    "data/input3.csv",
+    "data/network/edges.parquet",
+    "data/network/manifest.json",
+    "data/network/nodes.parquet"
+   ],
+   "files_ptmweight": [
+    "config.toml",
+    "data/input1.csv",
+    "data/input3.csv",
+    "data/network/edges.parquet",
+    "data/network/manifest.json",
+    "data/network/nodes.parquet"
+   ],
+   "files": {
+    "config.toml": "equal",
+    "data/input1.csv": "equal",
+    "data/input3.csv": "equal",
+    "data/network/edges.parquet": "equal",
+    "data/network/manifest.json": "equal",
+    "data/network/nodes.parquet": "equal"
+   },
+   "parquet_types_information": {
+    "python": {
+     "data/network/edges.parquet": {
+      "source_id": "large_string",
+      "target_id": "large_string",
+      "edge_type": "large_string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "large_string",
+      "source_db": "large_string",
+      "db_version": "null",
+      "reference": "null",
+      "licence": "large_string"
+     },
+     "data/network/nodes.parquet": {
+      "id": "large_string",
+      "kind": "large_string",
+      "uniprot": "large_string",
+      "gene": "null",
+      "residue": "null",
+      "position": "int64",
+      "ptm": "null",
+      "in_input": "bool"
+     }
+    },
+    "ptmweight": {
+     "data/network/edges.parquet": {
+      "source_id": "string",
+      "target_id": "string",
+      "edge_type": "string",
+      "sign": "int64",
+      "score": "double",
+      "evidence_class": "string",
+      "source_db": "string",
+      "db_version": "string",
+      "reference": "string",
+      "licence": "string"
+     },
+     "data/network/nodes.parquet": {
+      "id": "string",
+      "kind": "string",
+      "uniprot": "string",
+      "gene": "string",
+      "residue": "string",
+      "position": "int64",
+      "ptm": "string",
+      "in_input": "bool"
+     }
+    }
+   }
+  }
+ ]
+}

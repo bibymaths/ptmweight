@@ -34,7 +34,7 @@ fn main() {
         &inputs,
         &fit,
         &sol,
-        "1970-01-01T00:00:00Z",
+        &ptmweight_core::out::WriteOptions::at("1970-01-01T00:00:00Z"),
     )
     .unwrap_or_else(|e| fail(e));
 }

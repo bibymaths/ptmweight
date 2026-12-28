@@ -10,3 +10,11 @@ path = "src/main.rs"
 ptmweight-core = { path = "../ptmweight-core", features = ["plots"] }
 clap = { version = "4", features = ["derive"] }
 indicatif = "0.18"
+rayon = "1"
+time = "0.3"
+toml = "1"
+[dev-dependencies]
+bytes = "1"
+parquet = { version = "60", default-features = false, features = ["arrow", "snap"] }
+serde_json = "1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }

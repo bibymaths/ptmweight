@@ -794,11 +794,6 @@ pub fn tfopt_report(
     }
 }
 
-/// The formats of the plots `write_results` writes. PNG is the CLI's `--png` (task 10): add it here.
-#[cfg(feature = "plots")]
-pub const PLOT_FORMATS: &[crate::plots::PlotFormat] =
-    &[crate::plots::PlotFormat::Pdf, crate::plots::PlotFormat::Svg];
-
 /// A whole run's results into `dir`, as `tfopt.api.run` leaves them: the files of `TfoptReport::write`, with
 /// `plots` (feature `plots`) TFOpt's static plots (`plots::tfopt`; TFOpt's bundle neither holds nor lists them), the
 /// network exports (spec §5) and, with `bundle` (default), `<dir name>.tfopt.zip`. Returns the export warnings.
@@ -808,8 +803,11 @@ pub fn write_results(
     inputs: &TfoptInputs,
     fit: &StaticFit,
     sol: &Solution,
-    created_utc: &str,
+    opts: &crate::out::WriteOptions,
 ) -> Result<Vec<crate::warning::Warning>, String> {
+    use crate::progress::{emit, ProgressEvent, Stage};
+    let created_utc = opts.created_utc;
+    emit(opts.progress, ProgressEvent::Stage(Stage::Results));
     let meta = RunMeta {
         created_utc: created_utc.into(),
         results_dir: Some(dir.display().to_string()),
@@ -818,10 +816,10 @@ pub fn write_results(
     report.write(dir, &cfg.out_file)?;
     #[cfg(feature = "plots")]
     if cfg.plots {
+        emit(opts.progress, ProgressEvent::Stage(Stage::Plots));
         let e = |x: std::io::Error| x.to_string();
-        for (path, bytes) in
-            crate::plots::tfopt::tfopt_plots(cfg, inputs, &report, PLOT_FORMATS)?.files
-        {
+        let fmts = crate::out::plot_formats(opts.png);
+        for (path, bytes) in crate::plots::tfopt::tfopt_plots(cfg, inputs, &report, &fmts)?.files {
             let path = dir.join(path);
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent).map_err(e)?;
@@ -829,6 +827,7 @@ pub fn write_results(
             std::fs::write(path, bytes).map_err(e)?;
         }
     }
+    emit(opts.progress, ProgressEvent::Stage(Stage::Exports));
     let run = dir
         .file_name()
         .map_or("tfopt".into(), |n| n.to_string_lossy().to_string());
@@ -843,6 +842,7 @@ pub fn write_results(
     );
     let warnings = crate::out::network::write_exports(dir, &run, &net)?;
     if cfg.bundle {
+        emit(opts.progress, ProgressEvent::Stage(Stage::Bundle));
         let zip = crate::out::tfopt_bundle::tfopt_bundle(
             cfg,
             inputs,

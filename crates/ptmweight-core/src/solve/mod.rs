@@ -6,6 +6,7 @@ pub mod kkt;
 use crate::config::InitStrategy;
 use crate::objective::{Objective, Workspace};
 use crate::problem::Layer;
+use crate::progress::{emit, Progress, ProgressEvent, Stage};
 use crate::rng::SplitMix;
 use crate::warning::{py_g, Warning};
 use basin::{
@@ -538,14 +539,28 @@ pub fn solve_start(
     }
 }
 
-fn run_all(obj: &Objective, g: &Geometry, starts: &[Vec<f64>], rule: &Rule) -> Vec<StartOutcome> {
+fn run_all(
+    obj: &Objective,
+    g: &Geometry,
+    starts: &[Vec<f64>],
+    rule: &Rule,
+    progress: Option<Progress>,
+) -> Vec<StartOutcome> {
+    let total = starts.len();
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    let one = |i: usize, x0: &Vec<f64>| {
+        let o = solve_start(obj, g, i, x0, rule);
+        let done = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        emit(progress, ProgressEvent::Start { done, total });
+        o
+    };
     #[cfg(feature = "native")]
     {
         use rayon::prelude::*;
         starts
             .par_iter()
             .enumerate()
-            .map(|(i, x0)| solve_start(obj, g, i, x0, rule))
+            .map(|(i, x0)| one(i, x0))
             .collect()
     }
     #[cfg(not(feature = "native"))]
@@ -553,7 +568,7 @@ fn run_all(obj: &Objective, g: &Geometry, starts: &[Vec<f64>], rule: &Rule) -> V
         starts
             .iter()
             .enumerate()
-            .map(|(i, x0)| solve_start(obj, g, i, x0, rule))
+            .map(|(i, x0)| one(i, x0))
             .collect()
     }
 }
@@ -630,7 +645,18 @@ pub fn tfopt_cmp(a: &StartOutcome, b: &StartOutcome) -> std::cmp::Ordering {
 /// Every start (in parallel with `native`; each start is sequential, so the result does not depend on the thread
 /// count), then the preset's selection.
 pub fn solve_static(obj: &Objective, g: &Geometry, starts: Vec<Vec<f64>>, rule: &Rule) -> Solution {
-    let outcomes = run_all(obj, g, &starts, rule);
+    solve_static_progress(obj, g, starts, rule, None)
+}
+
+/// `solve_static`, reporting each finished start (and the polish) to `progress`; the result is the same.
+pub fn solve_static_progress(
+    obj: &Objective,
+    g: &Geometry,
+    starts: Vec<Vec<f64>>,
+    rule: &Rule,
+    progress: Option<Progress>,
+) -> Solution {
+    let outcomes = run_all(obj, g, &starts, rule, progress);
     match *rule {
         Rule::Kinopt { .. } => {
             let i = kinopt_select(&outcomes);
@@ -646,6 +672,7 @@ pub fn solve_static(obj: &Objective, g: &Geometry, starts: Vec<Vec<f64>>, rule: 
             let mut order: Vec<usize> = (0..outcomes.len()).collect();
             order.sort_by(|&a, &b| tfopt_cmp(&outcomes[a], &outcomes[b]));
             let best = &outcomes[order[0]];
+            emit(progress, ProgressEvent::Stage(Stage::Polish));
             let polish = solve_start(obj, g, best.start_id, &best.x, rule);
             // min((best, candidate)): the candidate only if strictly better
             let selected = if tfopt_cmp(&polish, best).is_lt() {

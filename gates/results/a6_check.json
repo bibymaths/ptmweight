@@ -1,0 +1,238 @@
+{
+ "gate": "A6 (checker)",
+ "status": "pass",
+ "contract": "1.2",
+ "command": ".ref-env/bin/python -I gates/a6_check.py",
+ "results": [
+  {
+   "case": "kinopt Pinto2023 defaults",
+   "tool": "kinopt",
+   "expected_ok": true,
+   "python_ok": true,
+   "ptmweight_ok": true,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [],
+   "ptmweight_errors": []
+  },
+  {
+   "case": "kinopt Pinto2023 defaults: changed table",
+   "tool": "kinopt",
+   "expected_ok": false,
+   "python_ok": false,
+   "ptmweight_ok": false,
+   "agree": true,
+   "errors_equal": false,
+   "warnings_equal": true,
+   "python_errors": [
+    "tables/edge_weights.parquet: sha256 does not match the manifest (file changed)",
+    "tables/edge_weights: not a readable Parquet file (Could not open Parquet input source '<Buffer>': Couldn't deserialize thrift: No more data to read.\n)"
+   ],
+   "ptmweight_errors": [
+    "tables/edge_weights.parquet: sha256 does not match the manifest (file changed)",
+    "tables/edge_weights: not a readable Parquet file (EOF: Unexpected EOF)"
+   ]
+  },
+  {
+   "case": "kinopt Pinto2023 defaults: unlisted file",
+   "tool": "kinopt",
+   "expected_ok": false,
+   "python_ok": false,
+   "ptmweight_ok": false,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [
+    "tables/extra.parquet: file is not listed in the manifest"
+   ],
+   "ptmweight_errors": [
+    "tables/extra.parquet: file is not listed in the manifest"
+   ]
+  },
+  {
+   "case": "kinopt Pinto2023 defaults: missing file",
+   "tool": "kinopt",
+   "expected_ok": false,
+   "python_ok": false,
+   "ptmweight_ok": false,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [
+    "tables/edge_weights.parquet: listed in the manifest but missing"
+   ],
+   "ptmweight_errors": [
+    "tables/edge_weights.parquet: listed in the manifest but missing"
+   ]
+  },
+  {
+   "case": "kinopt Pinto2023 defaults: wrong sha256",
+   "tool": "kinopt",
+   "expected_ok": false,
+   "python_ok": false,
+   "ptmweight_ok": false,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [
+    "arrays/multistart_params.npy: sha256 does not match the manifest (file changed)"
+   ],
+   "ptmweight_errors": [
+    "arrays/multistart_params.npy: sha256 does not match the manifest (file changed)"
+   ]
+  },
+  {
+   "case": "kinopt Pinto2023 baseline_share",
+   "tool": "kinopt",
+   "expected_ok": true,
+   "python_ok": true,
+   "ptmweight_ok": true,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [],
+   "ptmweight_errors": []
+  },
+  {
+   "case": "kinopt Pinto2023 penalties, weighted, softplus",
+   "tool": "kinopt",
+   "expected_ok": true,
+   "python_ok": true,
+   "ptmweight_ok": true,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [],
+   "ptmweight_errors": []
+  },
+  {
+   "case": "kinopt fixture files, clip, cauchy",
+   "tool": "kinopt",
+   "expected_ok": true,
+   "python_ok": true,
+   "ptmweight_ok": true,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [],
+   "ptmweight_errors": []
+  },
+  {
+   "case": "tfopt Pinto2023 defaults",
+   "tool": "tfopt",
+   "expected_ok": true,
+   "python_ok": true,
+   "ptmweight_ok": true,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [],
+   "ptmweight_errors": []
+  },
+  {
+   "case": "tfopt Pinto2023 defaults: changed table",
+   "tool": "tfopt",
+   "expected_ok": false,
+   "python_ok": false,
+   "ptmweight_ok": false,
+   "agree": true,
+   "errors_equal": false,
+   "warnings_equal": true,
+   "python_errors": [
+    "tables/edge_weights.parquet: sha256 does not match the manifest (file changed)",
+    "edge_weights: not a readable Parquet file (Could not open Parquet input source '<Buffer>': Couldn't deserialize thrift: No more data to read.\n)"
+   ],
+   "ptmweight_errors": [
+    "tables/edge_weights.parquet: sha256 does not match the manifest (file changed)",
+    "edge_weights: not a readable Parquet file (EOF: Unexpected EOF)"
+   ]
+  },
+  {
+   "case": "tfopt Pinto2023 defaults: unlisted file",
+   "tool": "tfopt",
+   "expected_ok": false,
+   "python_ok": false,
+   "ptmweight_ok": false,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [
+    "tables/extra.parquet: file is not listed in the manifest"
+   ],
+   "ptmweight_errors": [
+    "tables/extra.parquet: file is not listed in the manifest"
+   ]
+  },
+  {
+   "case": "tfopt Pinto2023 defaults: missing file",
+   "tool": "tfopt",
+   "expected_ok": false,
+   "python_ok": false,
+   "ptmweight_ok": false,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [
+    "tables/edge_weights.parquet: listed in the manifest but missing"
+   ],
+   "ptmweight_errors": [
+    "tables/edge_weights.parquet: listed in the manifest but missing"
+   ]
+  },
+  {
+   "case": "tfopt Pinto2023 defaults: wrong sha256",
+   "tool": "tfopt",
+   "expected_ok": false,
+   "python_ok": false,
+   "ptmweight_ok": false,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [
+    "arrays/multistart_params.npy: sha256 does not match the manifest (file changed)"
+   ],
+   "ptmweight_errors": [
+    "arrays/multistart_params.npy: sha256 does not match the manifest (file changed)"
+   ]
+  },
+  {
+   "case": "tfopt Pinto2023 baseline_share",
+   "tool": "tfopt",
+   "expected_ok": true,
+   "python_ok": true,
+   "ptmweight_ok": true,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [],
+   "ptmweight_errors": []
+  },
+  {
+   "case": "tfopt Pinto2023 penalties, cauchy, softplus",
+   "tool": "tfopt",
+   "expected_ok": true,
+   "python_ok": true,
+   "ptmweight_ok": true,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [],
+   "ptmweight_errors": []
+  },
+  {
+   "case": "tfopt fixture files, MAE",
+   "tool": "tfopt",
+   "expected_ok": true,
+   "python_ok": true,
+   "ptmweight_ok": true,
+   "agree": true,
+   "errors_equal": true,
+   "warnings_equal": true,
+   "python_errors": [],
+   "ptmweight_errors": []
+  }
+ ],
+ "error_lists_equal": 14,
+ "cases": 16
+}

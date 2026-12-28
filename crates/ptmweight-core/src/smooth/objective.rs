@@ -17,7 +17,7 @@
 use crate::config::{FitMode, WeightTimeConfig};
 use crate::kernels::ops;
 use crate::objective::{Objective, Terms, Workspace};
-use crate::smooth::project::{check_block, prox_project_with, Scratch};
+use crate::smooth::project::{check_block, project_box_sum, prox_project_with, Scratch};
 use crate::solve::Geometry;
 
 /// `weight_time_vary`.
@@ -36,6 +36,8 @@ pub struct Block {
     pub lo: f64,
     pub hi: f64,
     pub c: f64,
+    /// EXPERIMENT (common-shift step): per-coordinate bounds and the target sum `sum` instead of lo, hi and 1.
+    pub coord: Option<(Vec<f64>, Vec<f64>, f64)>,
 }
 
 /// The parts of Φ at a point.
@@ -168,6 +170,7 @@ impl SmoothObjective {
                     lo,
                     hi,
                     c,
+                    coord: None,
                 });
             }
         }
@@ -490,6 +493,25 @@ fn term_list(p: &Terms) -> [Option<f64>; 4] {
 }
 
 impl Domain {
+    /// EXPERIMENT: a domain from blocks (lower, upper, l1 per entry filled from them; `n` entries).
+    pub fn from_blocks(n: usize, blocks: Vec<Block>) -> Domain {
+        let (mut lower, mut upper, mut l1) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+        for b in &blocks {
+            for (k, &i) in b.idx.iter().enumerate() {
+                (lower[i], upper[i], l1[i]) = match &b.coord {
+                    Some((lo, hi, _)) => (lo[k], hi[k], 0.0),
+                    None => (b.lo, b.hi, b.c),
+                };
+            }
+        }
+        Domain {
+            blocks,
+            lower,
+            upper,
+            l1,
+        }
+    }
+
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
     }
@@ -541,6 +563,14 @@ impl Domain {
             ws.vbuf.extend(b.idx.iter().map(|&i| v[i]));
             ws.xbuf.clear();
             ws.xbuf.resize(b.idx.len(), 0.0);
+            if let Some((lo, hi, sum)) = &b.coord {
+                debug_assert!(b.c == 0.0);
+                project_box_sum(&ws.vbuf, lo, hi, *sum, &mut ws.xbuf);
+                for (&i, &y) in b.idx.iter().zip(&ws.xbuf) {
+                    out[i] = y;
+                }
+                continue;
+            }
             prox_project_with(
                 &ws.vbuf,
                 b.lo,

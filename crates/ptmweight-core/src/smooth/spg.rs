@@ -89,8 +89,23 @@ pub fn pg_test(
 pub fn spg<F>(
     so: &Domain,
     x0: &[f64],
+    value: F,
+    max_iter: usize,
+    sw: &mut SmoothWorkspace,
+) -> SpgResult
+where
+    F: FnMut(&[f64], Option<&mut [f64]>, &mut SmoothWorkspace) -> f64,
+{
+    spg_tol(so, x0, value, max_iter, None, sw)
+}
+
+/// `spg` with the stop tol = min(SPG_PG_TOL·max(1, ‖∇Φ‖∞), `tol_abs`) (EXPERIMENT: tighter stops).
+pub fn spg_tol<F>(
+    so: &Domain,
+    x0: &[f64],
     mut value: F,
     max_iter: usize,
+    tol_abs: Option<f64>,
     sw: &mut SmoothWorkspace,
 ) -> SpgResult
 where
@@ -112,6 +127,7 @@ where
     let mut it = 0;
     loop {
         let (pg, tol) = pg_test(so, &x, &g, &mut buf, &mut p, sw);
+        let tol = tol_abs.map_or(tol, |t| t.min(tol));
         macro_rules! done {
             ($status:expr) => {
                 SpgResult {

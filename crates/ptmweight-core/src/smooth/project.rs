@@ -137,3 +137,54 @@ pub fn prox_project_with(v: &[f64], lo: f64, hi: f64, c: f64, x: &mut [f64], s: 
         }
     }
 }
+
+/// argmin ½‖x − v‖² s.t. Σx = `sum`, loᵢ ≤ xᵢ ≤ hiᵢ (per-coordinate bounds, no L1 term): xᵢ = clip(vᵢ − τ, loᵢ, hiᵢ)
+/// with τ found exactly as in `prox_project_with` (sorted breakpoints, then the linear piece). Needs Σlo ≤ sum ≤ Σhi.
+/// Used by the common-shift step (EXPERIMENT).
+pub fn project_box_sum(v: &[f64], lo: &[f64], hi: &[f64], sum: f64, x: &mut [f64]) {
+    let n = v.len();
+    let at = |tau: f64, i: usize| (v[i] - tau).clamp(lo[i], hi[i]);
+    let mass = |tau: f64| exact_sum(&(0..n).map(|i| at(tau, i)).collect::<Vec<_>>());
+    let mut b: Vec<f64> = (0..n).flat_map(|i| [v[i] - hi[i], v[i] - lo[i]]).collect();
+    b.sort_by(f64::total_cmp);
+    b.dedup();
+    let (mut l, mut r) = (0usize, b.len() - 1);
+    if mass(b[0]) <= sum {
+        r = 0;
+    }
+    while l < r {
+        let m = (l + r) / 2;
+        if mass(b[m]) <= sum {
+            r = m;
+        } else {
+            l = m + 1;
+        }
+    }
+    let j = r;
+    let tau = if j == 0 || mass(b[j]) == sum {
+        b[j]
+    } else {
+        let (a, z) = (b[j - 1], b[j]);
+        let mid = 0.5 * (a + z);
+        let mut terms = Vec::with_capacity(n + 1);
+        let mut na = 0usize;
+        for i in 0..n {
+            let u = v[i] - mid;
+            if u > lo[i] && u < hi[i] {
+                terms.push(v[i]);
+                na += 1;
+            } else {
+                terms.push(u.clamp(lo[i], hi[i]));
+            }
+        }
+        terms.push(-sum);
+        if na == 0 {
+            mid
+        } else {
+            (exact_sum(&terms) / na as f64).clamp(a, z)
+        }
+    };
+    for (i, xi) in x.iter_mut().enumerate() {
+        *xi = at(tau, i);
+    }
+}

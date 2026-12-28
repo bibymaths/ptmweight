@@ -82,7 +82,7 @@ pub fn tfopt_case(extra: &str) -> Case {
 
 /// The fixture cases of gates A7 and A9: both presets, both `weight_time_vary`, both metrics, TFOpt's default loss 5
 /// (L1 prox) and the example's loss 0, KinOpt's default (weighted) and base losses.
-fn gate_cases() -> Vec<Case> {
+pub fn gate_cases() -> Vec<Case> {
     vec![
         kinopt_case(""),
         kinopt_case("weight_time_vary = \"alpha_beta\""),
@@ -95,7 +95,7 @@ fn gate_cases() -> Vec<Case> {
     ]
 }
 
-fn cpu() -> String {
+pub fn cpu() -> String {
     std::fs::read_to_string("/proc/cpuinfo")
         .ok()
         .and_then(|s| {

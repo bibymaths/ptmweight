@@ -299,6 +299,33 @@ impl Objective {
         );
     }
 
+    /// max |∂F/∂β| over the β = 1 that the Python tools carry as parameters and we fix: the single-component
+    /// regulators and the baseline (a regulator with the constant series 1). Part of ‖∇f‖∞ in their KKT scale.
+    pub fn fixed_grad_inf(&self, theta: &[f64], ws: &mut Workspace) -> f64 {
+        let l = &self.layer;
+        let mut g = vec![0.0; theta.len()];
+        self.value_grad(theta, &mut g, ws);
+        let pen = self
+            .tf_reg
+            .map_or(0.0, |(l1, l2, _)| self.scale * (l1 + 2.0 * l2));
+        let mut m = 0.0f64;
+        for j in 0..l.regulators.len() {
+            let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
+            if c1 - c0 == 1 {
+                m = m.max((ws.g_comp[c0] + pen).abs());
+            }
+        }
+        if l.baseline_share {
+            let n_edges = l.edge_reg.len();
+            let mut gb = 0.0;
+            for k in 0..l.n_targets() {
+                gb += theta[n_edges + k] * ws.r[k * l.tp..(k + 1) * l.tp].iter().sum::<f64>();
+            }
+            m = m.max((gb + pen).abs());
+        }
+        m
+    }
+
     /// The prediction ŷ (n_targets × tp, padding included) at θ.
     pub fn prediction<'w>(&self, theta: &[f64], ws: &'w mut Workspace) -> &'w [f64] {
         self.forward(theta, ws, false);

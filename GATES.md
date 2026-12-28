@@ -10,11 +10,12 @@ tests passing is not validation.
 | A1 | PCHIP vs SciPy 1.18.1 (2000 random cases, 41834 values, all bit-equal) | pass | `gates/results/a1_pchip.json` | `.ref-env/bin/python -I gates/a1_pchip.py` |
 | A2 | gradient vs num-dual, 144 loss × transform × penalty settings, 8226 entries (2809 at kinks) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |
 | A2 | gradient vs central differences (h = 1e-6), ≤ 1e-6 relative or ≤ 1e-9 absolute (owner amendment 1) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |
-| A3 | same optimum (static) | not run | | |
+| A3 | same optimum (static) | not run (waits for the task 2 inputs) | | |
 | A4 | avx2 = scalar, bit for bit (proptest 256 cases × 2: every kernel output, objective, gradient; T ∈ 1..40, all losses, transforms, penalties), Xeon E5-2687W v4 | pass | `gates/results/a4_native.txt` | `cargo test -p ptmweight-core --release --test kernels` |
 | A4 | simd128 = scalar under Node 26.2 (1404 settings × T ∈ 1..40) | pass | `gates/results/a4_wasm.txt` | CLAUDE.md "wasm kernel tests" |
 | A4 | neon = scalar | not run (no aarch64 machine or emulator here; `cargo check`/`clippy` for aarch64 pass) | | `cargo test -p ptmweight-core --release --test kernels` on aarch64 |
-| A5 | determinism (threads, native vs wasm) | not run | | |
+| A5 | determinism, threads part: every start's x and F bit-identical for 1, 2 and 48 threads (fixtures), Xeon E5-2687W v4 | pass | `gates/results/a5_threads.txt` | `cargo test -p ptmweight-core --release --test solve results_do_not_depend_on_the_thread_count` |
+| A5 | determinism, bundle tables and native vs wasm (Node) | not run (tasks 6, 10) | | |
 | A6 | bundle check | not run | | |
 | A7 | smooth λ = ∞ = static | not run | | |
 | A8 | synthetic recovery | not run | | |

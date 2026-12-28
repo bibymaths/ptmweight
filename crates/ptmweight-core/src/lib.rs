@@ -15,4 +15,6 @@ pub mod kernels;
 pub mod objective;
 pub mod pchip;
 pub mod problem;
+pub mod rng;
+pub mod solve;
 pub mod warning;

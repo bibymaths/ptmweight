@@ -6,6 +6,8 @@ CSR) done with tests.
 Task 2 (inputs): 2a kinopt and 2b tfopt running in parallel (worktrees). PCHIP done (A1-pchip pass).
 Task 3 (objective, scalar): objective + analytic gradient done; A2 num-dual pass; A1 waits for task 2.
 Task 4 (kernels): avx2, neon, simd128 + dispatch; A4 avx2 and simd128 pass, neon compiled only (not run).
+Task 5 (static solve): RNG, geometry, starts of both presets, basin SLSQP per start, KKT, acceptance, selection,
+tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits for task 2 (inputs).
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -22,6 +24,23 @@ Task 4 (kernels): avx2, neon, simd128 + dispatch; A4 avx2 and simd128 pass, neon
 - R7 (task 4): the kernels differ only in five primitives (mul, axpy, dot4, sum4, resid for ρ = d²); the other
   losses and the transforms are per-lane scalar code shared by every kernel (spec §7 allows libm per lane).
 - R8 (task 4): proptest and num-dual are native-only dev-dependencies; wasm tests use wasm-bindgen-test.
+- R9 (task 5): KinOpt's estimated KKT multipliers (`lsq_linear` BVLS) are computed with TFOpt's per-group
+  bisection: the equality groups are disjoint, so both solve the same separable least-squares problem. Cost if
+  wrong: a round-off difference in a stationarity residual near 1e-5.
+- R10 (task 5): the last selection key of both tools is the run time of a start; it is replaced by the start order
+  (KinOpt: lowest start id; TFOpt: stable sort, and the polish run replaces the best start only if strictly better).
+  Python differs only on exact ties of every other key; ours is deterministic (A5).
+- R11 (task 5): the β fixed at 1 (single-component regulators, the baseline) are parameters in Python; their
+  gradient enters ‖∇f‖∞, the KKT stationarity scale (`Objective::fixed_grad_inf`). Their own equality rows are not
+  modelled: with the solver's or estimated multipliers their residual is 0 in exact arithmetic.
+- R12 (task 5): per-start messages use SciPy 1.18's SLSQP exit texts, mapped from basin's termination and
+  `SlsqpFailure`; a non-finite evaluation, which SciPy has no text for, reads "Non-finite objective, gradient or
+  model value".
+- R13 (task 5): RNG streams: the reference vector from (`start_seed`, [0, 0, 0, 0]), start i from (`base_seed` or
+  `seed`, [1, i, 0, 0]); TFOpt draws its starts from one sequential stream, ours are keyed per start (parallel,
+  same distribution).
+- R14 (task 5): TFOpt refuses groups that cannot reach their sum within the bounds ("Infeasible group sum under
+  configured bounds"); KinOpt does not check, so `Geometry::check_sums` is called for tfopt only.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 

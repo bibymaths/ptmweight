@@ -1,0 +1,11 @@
+id,kind,uniprot,gene
+P0ZZK1,protein,P0ZZK1,K1
+P0ZZK2,protein,P0ZZK2,K2
+P0ZZK3,protein,P0ZZK3,K3
+Q0ZZP1,protein,Q0ZZP1,PP
+Q0ZZS1,protein,Q0ZZS1,S1
+Q0ZZS2,protein,Q0ZZS2,S2
+Q0ZZS1-S-10-phospho,site,Q0ZZS1,S1
+Q0ZZS1-T-11-phospho,site,Q0ZZS1,S1
+Q0ZZS2-Y-20-phospho,site,Q0ZZS2,S2
+P0ZZK1-S-5-phospho,site,P0ZZK1,K1

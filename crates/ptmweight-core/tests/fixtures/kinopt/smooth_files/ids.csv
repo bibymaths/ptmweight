@@ -1,0 +1,7 @@
+series,input_row,input,id,accession,gene,residue,position,ptm,status,reason
+K1,1,K1,P0ZZK1,P0ZZK1,K1,,,,ok,
+K1_S5,2,K1 S5,P0ZZK1-S-5-phospho,P0ZZK1,K1,S,5,phospho,ok,
+K2,3,K2,P0ZZK2,P0ZZK2,K2,,,,ok,
+S1_S10,4,S1 S10,Q0ZZS1-S-10-phospho,Q0ZZS1,S1,S,10,phospho,ok,
+S1_T11,5,S1 T11,Q0ZZS1-T-11-phospho,Q0ZZS1,S1,T,11,phospho,ok,
+S2_Y20,6,S2 Y20,Q0ZZS2-Y-20-phospho,Q0ZZS2,S2,Y,20,phospho,ok,

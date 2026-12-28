@@ -53,6 +53,13 @@ tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits 
 - R17 (network exports): signs come from the fit, not the network: component → activity carries sign(β)
   (`unknown` when β = 0), activity → target is positive (α ≥ 0); the network sign (not used by the fit) goes only
   in the SBML annotation. qual is written as TabularQual CSVs, not XML; CaSQ and ySBGN are GPL and not used.
+- R18 (task 6, KinOpt KKT sheets): the KKT and KKT Multipliers sheets are computed in KinOpt's own layout (every
+  β, one sum per kinase, baseline α and constant series with `baseline_share`). The β = 1 we fix get ∂F/∂β from
+  `Objective::fixed_grad`; the λ of their sums, which our solver does not carry, is −∂F/∂β (exact stationarity).
+- R19 (task 6, KinOpt study runs): KinOpt writes the tables made from a study to `<results>/study/{input1,ids}.csv`
+  and records them as the run's inputs. ptmweight writes no such intermediates: `config.input1`/`ids` are null and
+  `inputs` lists the study's own files (`study_<file>`, sha256 from the study record) and the network files. Cost if
+  wrong: a reader that re-opens `config.input1` of a study run finds nothing.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 

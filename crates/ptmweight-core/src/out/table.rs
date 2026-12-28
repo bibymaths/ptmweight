@@ -18,6 +18,8 @@ pub enum Col {
     I64(Vec<Option<i64>>),
     F64(Vec<Option<f64>>),
     Bool(Vec<Option<bool>>),
+    /// A sheet column of mixed values (Summary, Metadata): strings, numbers, booleans, null. Not a Parquet column.
+    Mixed(Vec<Value>),
 }
 
 impl Col {
@@ -39,6 +41,7 @@ impl Col {
             Col::I64(_) => "int64",
             Col::F64(_) => "float64",
             Col::Bool(_) => "bool",
+            Col::Mixed(_) => "mixed",
         }
     }
     pub fn len(&self) -> usize {
@@ -47,6 +50,7 @@ impl Col {
             Col::I64(v) => v.len(),
             Col::F64(v) => v.len(),
             Col::Bool(v) => v.len(),
+            Col::Mixed(v) => v.len(),
         }
     }
     pub fn is_empty(&self) -> bool {
@@ -58,6 +62,7 @@ impl Col {
             Col::I64(v) => v.iter().filter(|x| x.is_none()).count(),
             Col::F64(v) => v.iter().filter(|x| x.is_none()).count(),
             Col::Bool(v) => v.iter().filter(|x| x.is_none()).count(),
+            Col::Mixed(v) => v.iter().filter(|x| x.is_null()).count(),
         }
     }
     fn arrow(&self) -> ArrayRef {
@@ -68,6 +73,11 @@ impl Col {
             Col::I64(v) => Arc::new(Int64Array::from(v.clone())),
             Col::F64(v) => Arc::new(Float64Array::from(v.clone())),
             Col::Bool(v) => Arc::new(BooleanArray::from(v.clone())),
+            Col::Mixed(v) => Arc::new(StringArray::from(
+                v.iter()
+                    .map(|x| (!x.is_null()).then(|| x.to_string()))
+                    .collect::<Vec<_>>(),
+            )),
         }
     }
 }
@@ -161,6 +171,17 @@ impl Table {
                     Col::Bool(v) => v[r]
                         .map(|b| if b { "True" } else { "False" }.to_string())
                         .unwrap_or_default(),
+                    Col::Mixed(v) => match &v[r] {
+                        Value::Null => String::new(),
+                        Value::String(s) => s.clone(),
+                        Value::Bool(b) => if *b { "True" } else { "False" }.into(),
+                        Value::Number(n) => {
+                            n.as_i64().map(|i| i.to_string()).unwrap_or_else(|| {
+                                crate::config::py_float(n.as_f64().unwrap_or(f64::NAN))
+                            })
+                        }
+                        x => x.to_string(),
+                    },
                 })
                 .collect();
             w.write_record(&row).unwrap();
@@ -175,6 +196,7 @@ fn data_type(c: &Col) -> DataType {
         Col::I64(_) => DataType::Int64,
         Col::F64(_) => DataType::Float64,
         Col::Bool(_) => DataType::Boolean,
+        Col::Mixed(_) => DataType::Utf8,
     }
 }
 
@@ -218,6 +240,23 @@ pub fn workbook(sheets: &[(&str, &Table)]) -> Result<Vec<u8>, String> {
                             ws.write_boolean(row, j, b).map_err(e)?;
                         }
                     }
+                    Col::Mixed(v) => match &v[r] {
+                        Value::String(s) => {
+                            ws.write_string(row, j, s).map_err(e)?;
+                        }
+                        Value::Bool(b) => {
+                            ws.write_boolean(row, j, *b).map_err(e)?;
+                        }
+                        Value::Number(n) => {
+                            if let Some(x) = n.as_f64().filter(|x| x.is_finite()) {
+                                ws.write_number(row, j, x).map_err(e)?;
+                            }
+                        }
+                        Value::Null => {}
+                        x => {
+                            ws.write_string(row, j, x.to_string()).map_err(e)?;
+                        }
+                    },
                 }
             }
         }

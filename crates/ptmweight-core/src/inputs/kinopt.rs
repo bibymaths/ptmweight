@@ -30,7 +30,7 @@ mod values;
 pub use drive::np_interp;
 pub use ids::{parse_id, parse_psite, site_id};
 pub use prepare::DroppedEdge;
-pub use text::fmt_g;
+pub use text::{fmt_g, py_json_dumps};
 pub use timecols::{format_time, parse_time_header, time_columns};
 
 use ids::read_text_table;
@@ -124,6 +124,8 @@ pub struct KinoptInputs {
     pub warnings: Vec<Warning>,
     /// What `run_config.json` records about the inputs.
     pub record: Value,
+    /// `RunConfig.input1`, `network`, `ids`: the files read (a study has no input1 or ids file; ruling R19).
+    pub paths: (Option<PathBuf>, PathBuf, Option<PathBuf>),
 }
 
 fn missing_input(cfg: &KinoptConfig, key: &str) -> Option<String> {
@@ -205,7 +207,15 @@ pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, I
         );
     }
     record.insert("inputs".into(), Value::Array(files));
-    build(cfg, prepared, prior_dir.as_deref(), record, Vec::new())
+    let paths = (Some(input1), network, Some(ids));
+    build(
+        cfg,
+        prepared,
+        prior_dir.as_deref(),
+        record,
+        Vec::new(),
+        paths,
+    )
 }
 
 /// Read a PhosKinTime study folder (or its config.toml); `condition` is needed when the data have several.
@@ -226,6 +236,22 @@ pub fn read_study(
     };
     let prepared = prepare_inputs(&st.input1, &st.network, &st.ids, &d)?;
     let mut record = Map::new();
+    // the files read: the study's own (as its record names them), then the network's
+    let mut files = Vec::new();
+    if let Some(Value::Object(sha)) = st.record.get("files_sha256") {
+        for (rel, h) in sha {
+            let p = st.folder.join(rel);
+            files.push(
+                json!({"name": format!("study_{rel}"), "path": p.display().to_string(), "sha256": h,
+                "bytes": std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0)}),
+            );
+        }
+    }
+    for (name, p) in &prepared.network.files {
+        files.push(json!({"name": format!("network_{name}"), "path": p.display().to_string(),
+            "sha256": network::sha256(p)?, "bytes": std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)}));
+    }
+    record.insert("inputs".into(), Value::Array(files));
     record.insert("study".into(), Value::Object(st.record.clone()));
     let prior_dir = cfg
         .alpha_prior
@@ -236,7 +262,8 @@ pub fn read_study(
         .iter()
         .map(|(c, m)| Warning::new(c, m.clone()))
         .collect();
-    build(cfg, prepared, prior_dir.as_deref(), record, warnings)
+    let paths = (None, st.network.clone(), None);
+    build(cfg, prepared, prior_dir.as_deref(), record, warnings, paths)
 }
 
 /// `_control_protein`: the accession among the proteins with a fitted site.
@@ -281,6 +308,7 @@ fn build(
     prior_dir: Option<&Path>,
     mut record: Map<String, Value>,
     mut warnings: Vec<Warning>,
+    paths: (Option<PathBuf>, PathBuf, Option<PathBuf>),
 ) -> Result<KinoptInputs, InputError> {
     if p.interactions.is_empty() {
         let gone = if p.missing_kinases.is_empty() {
@@ -448,6 +476,7 @@ fn build(
         baseline_share: cfg.baseline_share,
     };
     Ok(KinoptInputs {
+        paths,
         layer,
         sites,
         kinases,

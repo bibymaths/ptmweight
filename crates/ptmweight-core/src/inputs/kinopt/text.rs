@@ -216,28 +216,85 @@ pub fn py_json_dumps_strs(items: &[String]) -> String {
         if i > 0 {
             out.push_str(", ");
         }
-        out.push('"');
-        for ch in s.chars() {
-            match ch {
-                '"' => out.push_str("\\\""),
-                '\\' => out.push_str("\\\\"),
-                '\n' => out.push_str("\\n"),
-                '\r' => out.push_str("\\r"),
-                '\t' => out.push_str("\\t"),
-                '\u{8}' => out.push_str("\\b"),
-                '\u{c}' => out.push_str("\\f"),
-                c if (c as u32) < 0x20 || (c as u32) > 0x7e => {
-                    let mut buf = [0u16; 2];
-                    for u in c.encode_utf16(&mut buf) {
-                        let _ = write!(out, "\\u{:04x}", u);
-                    }
-                }
-                c => out.push(c),
-            }
-        }
-        out.push('"');
+        py_json_str(&mut out, s);
     }
     out.push(']');
+    out
+}
+
+/// A JSON string as `json.dumps` writes it (`ensure_ascii`).
+fn py_json_str(out: &mut String, s: &str) {
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            c if (c as u32) < 0x20 || (c as u32) > 0x7e => {
+                let mut buf = [0u16; 2];
+                for u in c.encode_utf16(&mut buf) {
+                    let _ = write!(out, "\\u{:04x}", u);
+                }
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// `json.dumps(v, indent=2)`: ASCII, floats as `repr`, `", "`-free item separators at line ends.
+pub fn py_json_dumps(v: &serde_json::Value) -> String {
+    fn go(out: &mut String, v: &serde_json::Value, depth: usize) {
+        use serde_json::Value;
+        let pad = |out: &mut String, d: usize| {
+            out.push('\n');
+            out.push_str(&"  ".repeat(d));
+        };
+        match v {
+            Value::Null => out.push_str("null"),
+            Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            Value::Number(n) => match (n.as_i64(), n.as_f64()) {
+                (Some(i), _) if !n.is_f64() => out.push_str(&i.to_string()),
+                (_, Some(x)) => out.push_str(&py_float(x)),
+                _ => out.push_str(&n.to_string()),
+            },
+            Value::String(s) => py_json_str(out, s),
+            Value::Array(a) if a.is_empty() => out.push_str("[]"),
+            Value::Object(o) if o.is_empty() => out.push_str("{}"),
+            Value::Array(a) => {
+                out.push('[');
+                for (i, x) in a.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    pad(out, depth + 1);
+                    go(out, x, depth + 1);
+                }
+                pad(out, depth);
+                out.push(']');
+            }
+            Value::Object(o) => {
+                out.push('{');
+                for (i, (k, x)) in o.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    pad(out, depth + 1);
+                    py_json_str(out, k);
+                    out.push_str(": ");
+                    go(out, x, depth + 1);
+                }
+                pad(out, depth);
+                out.push('}');
+            }
+        }
+    }
+    let mut out = String::new();
+    go(&mut out, v, 0);
     out
 }
 

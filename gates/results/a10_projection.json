@@ -1,20 +1,20 @@
 {
+  "gate": "A10",
   "cases": 2895,
   "failures": 0,
-  "first_failures": [],
-  "gate": "A10",
-  "max_diff": 6.5503158452884236e-15,
-  "max_idempotence_error": 1.1102230246251565e-16,
   "max_sum_error": 1.1102230246251565e-16,
-  "note": "reference: independent bisection on tau (ACCEPTANCE amendment 2); SLSQP distances are information",
+  "max_idempotence_error": 1.1102230246251565e-16,
+  "max_diff": 6.5503158452884236e-15,
   "projection_c0_max_diff_vs_bisection": 4.884981308350689e-15,
   "projection_c0_max_diff_vs_slsqp_info": 1.0570710973212272e-12,
   "prox_c_pos_max_diff_vs_bisection": 6.5503158452884236e-15,
   "prox_c_pos_max_diff_vs_split_slsqp_info": 4.346166514124228e-6,
-  "status": "pass",
+  "note": "reference: independent bisection on tau (ACCEPTANCE amendment 2); SLSQP distances are information",
   "tolerances": {
-    "bisection": 1e-12,
+    "sum": 1e-15,
     "idempotence": 1e-15,
-    "sum": 1e-15
-  }
+    "bisection": 1e-12
+  },
+  "status": "pass",
+  "first_failures": []
 }

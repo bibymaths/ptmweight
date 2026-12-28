@@ -349,6 +349,16 @@ impl Objective {
             .fold(0.0, f64::max)
     }
 
+    /// What the penalty records hold: the α the uniform-α penalty covers, the regulators with several components,
+    /// and the variance of the observed slopes (with the derivative penalty).
+    pub fn penalty_counts(&self) -> (usize, usize, Option<f64>) {
+        (
+            self.alpha_target.iter().filter(|t| t.is_some()).count(),
+            self.n_multi,
+            self.derivative.as_ref().map(|d| d.variance),
+        )
+    }
+
     /// The value of each penalty term at θ.
     pub fn terms(&self, theta: &[f64], ws: &mut Workspace) -> Terms {
         self.value(theta, ws);
@@ -359,6 +369,12 @@ impl Objective {
     pub fn prediction<'w>(&self, theta: &[f64], ws: &'w mut Workspace) -> &'w [f64] {
         self.forward(theta, ws, false);
         &ws.yhat
+    }
+
+    /// z = b + Σ α A before the prediction transform (KinOpt's Prediction Check).
+    pub fn prediction_untransformed<'w>(&self, theta: &[f64], ws: &'w mut Workspace) -> &'w [f64] {
+        self.forward(theta, ws, false);
+        &ws.z
     }
 
     pub fn value(&self, theta: &[f64], ws: &mut Workspace) -> f64 {

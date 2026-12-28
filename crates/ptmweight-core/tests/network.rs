@@ -201,3 +201,64 @@ fn exports_are_deterministic_with_unique_ids() {
     ids.dedup();
     assert_eq!(ids.len(), n_ids, "duplicate SBML id");
 }
+
+#[test]
+fn from_layer_matches_the_objective() {
+    use ptmweight_core::objective::{LossKind, Objective, ObjectiveSettings};
+    use ptmweight_core::problem::{Layer, LayerSpec};
+    let spec = LayerSpec {
+        times: vec![0.0, 1.0, 2.0, 4.0, 8.0],
+        targets: vec!["t0".into(), "t1".into()],
+        observed: vec![vec![1.0, 1.2, 0.9, 1.1, 1.0], vec![1.0, 0.8, 0.7, 0.9, 1.3]],
+        regulators: vec!["r0".into(), "r1".into()],
+        components: vec![
+            vec![
+                ("r0".into(), vec![1.0, 1.5, 2.0, 1.0, 0.5]),
+                ("r0-s".into(), vec![1.0, 0.5, 0.2, 0.9, 1.1]),
+            ],
+            vec![("r1".into(), vec![1.0, 2.0, 3.0, 2.0, 1.0])],
+        ],
+        edges: vec![vec![0, 1], vec![1]],
+        baseline_share: true,
+    };
+    // α (3 edges), b (2 targets), β of r0 (2)
+    let theta = [0.5, 0.3, 0.6, 0.2, 0.4, 1.7, -0.7];
+    for transform in [Transform::None, Transform::Clip, Transform::Softplus] {
+        let settings = ObjectiveSettings {
+            loss: LossKind::Kinopt(ptmweight_core::config::KinoptLoss::Base),
+            transform,
+            alpha_uniform: None,
+            beta_uniform: None,
+            derivative: None,
+            alpha_prior: None,
+        };
+        let obj = Objective::new(Layer::new(spec.clone()).unwrap(), settings).unwrap();
+        let mut ws = obj.workspace();
+        let yhat = obj.prediction(&theta, &mut ws).to_vec();
+        let n = Network::from_layer("x", obj.layer(), &theta, transform, None);
+        assert_eq!(n.targets[0].b, Some(0.2));
+        assert_eq!(n.regulators[0].comps[1].beta, -0.7);
+        let tp = obj.layer().tp;
+        for (k, t) in n.targets.iter().enumerate() {
+            for i in 0..5 {
+                let a = |j: usize| {
+                    n.regulators[j]
+                        .comps
+                        .iter()
+                        .map(|c| c.beta * c.series[i])
+                        .sum::<f64>()
+                };
+                let z = t.b.unwrap() + t.edges.iter().map(|e| e.alpha * a(e.reg)).sum::<f64>();
+                let y = match transform {
+                    Transform::None => z,
+                    Transform::Clip => z.max(0.0),
+                    Transform::Softplus => (1.0 + z.exp()).ln(),
+                };
+                assert!(
+                    (y - yhat[k * tp + i]).abs() <= 1e-12,
+                    "{transform:?} target {k} time {i}"
+                );
+            }
+        }
+    }
+}

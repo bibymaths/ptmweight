@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use crate::config::Transform;
+use crate::problem::Layer;
 use crate::warning::Warning;
 
 const NS: &str = "https://github.com/bibymaths/ptmweight/sbml/1";
@@ -399,4 +400,61 @@ pub fn sbgn(n: &Network) -> String {
     }
     o.push_str(" </map>\n</sbgn>\n");
     o
+}
+
+impl Network {
+    /// The static network of a fit: θ in ptmweight's layout, `signs` the network sign per edge (edge order).
+    pub fn from_layer(
+        name: &str,
+        l: &Layer,
+        theta: &[f64],
+        transform: Transform,
+        signs: Option<&[i64]>,
+    ) -> Network {
+        let regulators = (0..l.regulators.len())
+            .map(|j| {
+                let (c0, c1, b0) = (l.comp_ptr[j], l.comp_ptr[j + 1], l.beta_ptr[j]);
+                let comps = (c0..c1).map(|c| Comp {
+                    // the base series is the regulator's own; a site is named with its regulator
+                    name: if c == c0 {
+                        l.regulators[j].clone()
+                    } else {
+                        format!("{} {}", l.regulators[j], l.component_names[c])
+                    },
+                    series: l.x[c * l.tp..c * l.tp + l.t].to_vec(),
+                    beta: if c1 - c0 == 1 {
+                        1.0
+                    } else {
+                        theta[b0 + c - c0]
+                    },
+                    beta_t: None,
+                });
+                Reg {
+                    name: l.regulators[j].clone(),
+                    comps: comps.collect(),
+                }
+            })
+            .collect();
+        let targets = (0..l.n_targets())
+            .map(|k| Target {
+                name: l.targets[k].clone(),
+                b: l.baseline_share.then(|| theta[l.edge_reg.len() + k]),
+                edges: (l.edge_ptr[k]..l.edge_ptr[k + 1])
+                    .map(|e| Edge {
+                        reg: l.edge_reg[e],
+                        alpha: theta[e],
+                        alpha_t: None,
+                        sign: signs.map(|s| s[e]),
+                    })
+                    .collect(),
+            })
+            .collect();
+        Network {
+            name: name.into(),
+            times: l.times.clone(),
+            transform,
+            regulators,
+            targets,
+        }
+    }
 }

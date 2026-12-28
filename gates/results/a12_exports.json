@@ -1,0 +1,116 @@
+{
+ "gate": "A12",
+ "status": "not run",
+ "tolerance": 1e-12,
+ "libsbml": "5.22.0",
+ "note": "TabularQual not available: its check is not run",
+ "results": [
+  {
+   "case": "Pinto2023 kinopt static",
+   "sbml_errors": [],
+   "sbml_warning_ids": [
+    20518,
+    20702,
+    80701,
+    99505,
+    99506,
+    99508
+   ],
+   "max_abs_yhat_difference": 0.0,
+   "yhat_targets": [
+    32,
+    32
+   ],
+   "sbgn_valid": true,
+   "sbgn_errors": [],
+   "tabularqual": "not run",
+   "passed": true,
+   "export_warnings": 34
+  },
+  {
+   "case": "Pinto2023 tfopt static",
+   "sbml_errors": [],
+   "sbml_warning_ids": [
+    20518,
+    20702,
+    80701,
+    99505,
+    99506,
+    99508
+   ],
+   "max_abs_yhat_difference": 0.0,
+   "yhat_targets": [
+    39,
+    39
+   ],
+   "sbgn_valid": true,
+   "sbgn_errors": [],
+   "tabularqual": "not run",
+   "passed": true,
+   "export_warnings": 6
+  },
+  {
+   "case": "fixture smooth clip",
+   "sbml_errors": [],
+   "sbml_warning_ids": [
+    20518,
+    20702,
+    80701,
+    99505,
+    99506,
+    99508
+   ],
+   "max_abs_yhat_difference": 1.1102230246251565e-16,
+   "yhat_targets": [
+    1,
+    1
+   ],
+   "sbgn_valid": true,
+   "sbgn_errors": [],
+   "tabularqual": "not run",
+   "passed": true
+  },
+  {
+   "case": "fixture smooth none",
+   "sbml_errors": [],
+   "sbml_warning_ids": [
+    20518,
+    20702,
+    80701,
+    99505,
+    99506,
+    99508
+   ],
+   "max_abs_yhat_difference": 1.1102230246251565e-16,
+   "yhat_targets": [
+    1,
+    1
+   ],
+   "sbgn_valid": true,
+   "sbgn_errors": [],
+   "tabularqual": "not run",
+   "passed": true
+  },
+  {
+   "case": "fixture smooth softplus",
+   "sbml_errors": [],
+   "sbml_warning_ids": [
+    20518,
+    20702,
+    80701,
+    99505,
+    99506,
+    99508
+   ],
+   "max_abs_yhat_difference": 2.220446049250313e-16,
+   "yhat_targets": [
+    1,
+    1
+   ],
+   "sbgn_valid": true,
+   "sbgn_errors": [],
+   "tabularqual": "not run",
+   "passed": true
+  }
+ ]
+}

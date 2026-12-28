@@ -1,7 +1,21 @@
 # PROGRESS
 
 ## Now
-Task 1 (model and config).
+Task 1 (model and config): `config` (both `RunConfig`s, smooth settings, §0 refusals) and `problem` (padded rows,
+CSR) done with tests; stopped on spec correction 1 below.
+
+## Rulings (decisions the spec does not make)
+- R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
+  ignores it silently. Rule 10. Cost if wrong: a warning line too many.
+- R2 (task 1): unknown `scaling_method` and `init_strategy` values are refused (KinOpt does not check them: an
+  unknown scaling leaves the data unscaled, an unknown strategy samples as `jitter`). Rule 10. Cost if wrong: a
+  config KinOpt runs is refused by ptmweight.
+- R3 (task 1): settings of the wrong type are refused with `<name> must be <type>, got <repr>` (Python has no
+  message of its own there).
+- R4 (task 1): tfopt `allow_nonsmooth` is read and recorded but has no effect: it only applies to TFOpt's JAXopt
+  methods, which are out of scope (§0).
+- R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
+  the regulators with several components.
 
 ## Done
 - 2026-12-28 task 0 (bootstrap). Reference env: `uv venv --python 3.13 .ref-env` (system Python 3.14 has no
@@ -18,7 +32,10 @@ Task 1 (model and config).
   licences checked (`cargo deny check licenses`: ok).
 
 ## Spec corrections
-(none)
+1. (task 1, open) Spec §1.1 lists kinopt's `kinase_data_fallback = drop | error | drop_targets`. KinOpt 0.14.0
+   (`kinopt/inputs/prepare.py`, `KINASE_DATA_FALLBACKS`) has `drop | error | drop_sites`; `drop_targets` is
+   TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt. Waiting on the
+   owner to confirm the spec text change.
 
 ## Open questions for the owner
-(none)
+- Spec correction 1.

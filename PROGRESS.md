@@ -41,5 +41,4 @@ Task 3 (objective, scalar): objective + analytic gradient done; A2 num-dual pass
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- A2 central differences: ACCEPTANCE gives "≤ 1e-6 relative" without a floor; 17 tiny entries miss it by
-  round-off. Accept an absolute floor (1e-9 used), or another rule?
+(none)

@@ -23,4 +23,7 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
 
 ## Owner amendments
 
-(none)
+1. 2026-12-28, A2 central differences: the rule is "≤ 1e-6 relative, or ≤ 1e-9 absolute" (|g − g_fd| ≤
+   max(1e-6 |g_fd|, 1e-9)). Measured before the amendment (`gates/results/a2_gradient.json`, commit 6f8bc4b): 17 of
+   the central-difference entries missed the relative rule, all with |g| ≤ 2.2e-4 and absolute error ≤ 5.3e-10;
+   max relative error vs num-dual 9.7e-13 (pass).

@@ -31,6 +31,9 @@ fn this_machine_has_a_simd_kernel() {
     if std::arch::is_x86_feature_detected!("avx2") {
         assert!(others().contains(&Kernel::Avx2));
     }
+    // NEON is part of every aarch64 target: the comparison there must include it
+    #[cfg(target_arch = "aarch64")]
+    assert!(others().contains(&Kernel::Neon));
     assert_eq!(Kernel::parse("auto").unwrap(), Kernel::auto());
     assert!(Kernel::parse("avx512").is_err());
 }

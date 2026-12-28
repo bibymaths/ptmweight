@@ -306,6 +306,12 @@ pub struct StartOutcome {
     /// SLSQP's exit message (SciPy's wording).
     pub message: String,
     pub nit: u64,
+    /// Objective evaluations (SciPy's `nfev`).
+    pub nfev: u64,
+    /// Wall time of the start in seconds (NaN where the target has no clock, wasm32).
+    pub runtime_s: f64,
+    /// SLSQP's equality multipliers of its last step, one per group, in basin's sign (∇f + Aᵀλ = 0).
+    pub multipliers: Option<Vec<f64>>,
     /// KinOpt: Σ squared residuals; TFOpt: the largest violation.
     pub constr_violation: f64,
     /// The largest absolute residual or bound violation.
@@ -411,6 +417,8 @@ pub fn solve_start(
         Rule::Kinopt { accuracy, maxiter } => (accuracy, maxiter),
         Rule::Tfopt { tol, maxiter, .. } => (tol, maxiter),
     };
+    #[cfg(not(target_arch = "wasm32"))]
+    let clock = std::time::Instant::now();
     let n = x0.len();
     let mut a = vec![0.0; g.groups.len() * n];
     for (row, (idx, _)) in g.groups.iter().enumerate() {
@@ -442,6 +450,7 @@ pub fn solve_start(
     let message = scipy_message(converged, r.report.code(), r.solver.failure());
     let multipliers = r.solver.equality_multipliers().map(|m| m.to_vec());
     let nit = r.report.iteration;
+    let nfev = r.counts.cost_evals;
 
     let mut ws = obj.workspace();
     let mut grad = vec![0.0; n];
@@ -455,6 +464,10 @@ pub fn solve_start(
         } else {
             0.0
         });
+    #[cfg(not(target_arch = "wasm32"))]
+    let runtime_s = clock.elapsed().as_secs_f64();
+    #[cfg(target_arch = "wasm32")]
+    let runtime_s = f64::NAN;
     match *rule {
         Rule::Kinopt { .. } => {
             let (cv, maxcv) = g.residuals(&x);
@@ -472,6 +485,9 @@ pub fn solve_start(
                 success: converged,
                 message,
                 nit,
+                nfev,
+                runtime_s,
+                multipliers,
                 constr_violation: cv,
                 max_residual: maxcv,
                 feasible: cv <= KINOPT_CONSTRAINT_TOL,
@@ -509,6 +525,9 @@ pub fn solve_start(
                 success,
                 message,
                 nit,
+                nfev,
+                runtime_s,
+                multipliers,
                 constr_violation: v,
                 max_residual: v,
                 feasible,

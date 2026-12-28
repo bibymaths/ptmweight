@@ -100,12 +100,6 @@ enum Tool {
 }
 
 impl Tool {
-    fn name(self) -> &'static str {
-        match self {
-            Tool::Kinopt => "kinopt",
-            Tool::Tfopt => "tfopt",
-        }
-    }
     /// The exit code of a refused input (KinOpt's `InputError` → 1, TFOpt's `ValueError` / `InputError` → 2).
     fn input_code(self) -> u8 {
         match self {
@@ -359,7 +353,6 @@ fn report(t: Tool, o: &RunOutcome) -> ExitCode {
     if t == Tool::Tfopt && !o.success {
         return ExitCode::from(1);
     }
-    let _ = t.name();
     ExitCode::SUCCESS
 }
 

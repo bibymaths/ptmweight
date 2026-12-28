@@ -309,6 +309,9 @@ fn input_errors_exit_as_the_python_tools() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// A changed copy of an entry: `None` leaves it out.
+type Tamper<'a> = &'a dyn Fn(&str, &[u8]) -> Option<Vec<u8>>;
+
 #[test]
 fn check_bundle_fails_on_a_tampered_bundle() {
     let d = kinopt_example("check");
@@ -320,25 +323,24 @@ fn check_bundle_fails_on_a_tampered_bundle() {
     ]));
     let zip = d.join("results/results.kinopt.zip");
     let entries = zip_entries(&zip);
-    let write =
-        |name: &str, f: &dyn Fn(&str, &[u8]) -> Option<Vec<u8>>, extra: Option<(&str, &[u8])>| {
-            let p = d.join(name);
-            let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
-            for (n, b) in &entries {
-                if let Some(b) = f(n, b) {
-                    z.start_file(n.as_str(), zip::write::SimpleFileOptions::default())
-                        .unwrap();
-                    z.write_all(&b).unwrap();
-                }
-            }
-            if let Some((n, b)) = extra {
-                z.start_file(n, zip::write::SimpleFileOptions::default())
+    let write = |name: &str, f: Tamper, extra: Option<(&str, &[u8])>| {
+        let p = d.join(name);
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+        for (n, b) in &entries {
+            if let Some(b) = f(n, b) {
+                z.start_file(n.as_str(), zip::write::SimpleFileOptions::default())
                     .unwrap();
-                z.write_all(b).unwrap();
+                z.write_all(&b).unwrap();
             }
-            z.finish().unwrap();
-            p
-        };
+        }
+        if let Some((n, b)) = extra {
+            z.start_file(n, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(b).unwrap();
+        }
+        z.finish().unwrap();
+        p
+    };
     let changed = write(
         "changed.zip",
         &|n, b| {

@@ -219,6 +219,14 @@ minimising Φ_λ = F_fit + λ_α F_α + λ_β F_β:
   xᵢ = clip(soft(vᵢ − τ, c), lo, hi). It is still monotone in τ and found the same way. Refuse a block where
   n·lo > 1 or n·hi < 1.
 - **Stop** when ‖P(θ − ∇Φ) − θ‖∞ ≤ `SPG_PG_TOL` (ACCEPTANCE). That is the KKT test of a projected problem.
+- **Common-shift step** (owner amendment, 2026-12-29): SPG alternates with an SPG run on the shift d that moves
+  a time-varying block by the same amount at every t (θ(t) ← θ(t) + d). F_α and F_β do not change along it, so
+  its step is not pinned near 1/λ. Its feasible set is Σd = 0, lo − minₜ θ(t) ≤ d ≤ hi − maxₜ θ(t): the same
+  exact projection with per-coordinate bounds; for β with an L1 weight c, the prox of Σₜ c|β(t) + d| under Σd = 0,
+  found by the same monotone breakpoint search. Its gradient is Σₜ ∇_θ(t) Φ.
+- **λ-relative stop at polished points** (owner amendment, 2026-12-29): where the polish and its multiplier
+  check will run, SPG stops at ‖P(θ − ∇Φ) − θ‖∞ ≤ min(`SPG_PG_TOL`, 1e-5·λ·‖∇(F_α + F_β)‖∞), so that the
+  multiplier is resolved to better than 1e-4·λ. The A9 tolerances are unchanged.
 
 **Front by continuation:**
 

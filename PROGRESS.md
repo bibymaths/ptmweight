@@ -121,6 +121,14 @@ Next: task 9 (smooth mode; 9b-9c in progress).
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R34 (owner amendment to spec §6, 2026-12-29): the smooth solve adds the common-shift step (including the L1
+  prox for varying β) and the λ-relative stop at polished points. Why: A9 failed at large λ (plain SPG pinned
+  near 1/λ, ~1e8 iterations to close) and at small λ (multiplier resolution SPG_PG_TOL/‖∇F_var‖ > 1e-4·λ).
+  Measured before (experiment 89d7cee, `gates/results/experiment_a9.json`, Xeon E5-2687W v4): shift step 2→0,
+  1→0, 1→0, 4→1 failing path points (kinopt default, alpha_beta, tfopt loss 0, tfopt default), tfopt alpha_beta
+  4→4 without the L1 prox; tightened stop reached at all 7 small-λ points (≤ 2865 iterations), every multiplier
+  then within 1e-4·λ. Multiobjective alternatives (Pascoletti-Serafini, Hillermeier, Fliege-Svaiter) assessed
+  and rejected: same stiffness, or no per-point λ/ε/μ.
 - R33 (task 8a, KinOpt plots): (a) `norm.ppf` is Wichura's AS241 on libm (no stats crate in spec §8; within
   1e-14 of scipy at the points tested). (b) Corrected (R32): a protein-series β (no psite) is labelled `β_<kinase>`
   and is in its kinase's PCA group and in the distribution, box and CDF plots; KinOpt loses it (its label is NaN

@@ -62,8 +62,20 @@ pub struct Objective {
 }
 
 /// Scratch space for one evaluation; one per thread.
+/// The value of each penalty term in the objective (None: not set).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Terms {
+    pub alpha_uniform: Option<f64>,
+    pub beta_uniform: Option<f64>,
+    pub derivative: Option<f64>,
+    pub alpha_prior: Option<f64>,
+    /// TFOpt's regularisation of β (with its constant).
+    pub tf_reg: Option<f64>,
+}
+
 #[derive(Debug, Clone)]
 pub struct Workspace {
+    terms: Terms,
     beta: Vec<f64>,
     a: Vec<f64>,
     z: Vec<f64>,
@@ -252,6 +264,7 @@ impl Objective {
             l.tp,
         );
         Workspace {
+            terms: Terms::default(),
             beta: vec![0.0; nc],
             a: vec![0.0; nr * tp],
             z: vec![0.0; nt * tp],
@@ -299,31 +312,47 @@ impl Objective {
         );
     }
 
-    /// max |∂F/∂β| over the β = 1 that the Python tools carry as parameters and we fix: the single-component
-    /// regulators and the baseline (a regulator with the constant series 1). Part of ‖∇f‖∞ in their KKT scale.
-    pub fn fixed_grad_inf(&self, theta: &[f64], ws: &mut Workspace) -> f64 {
+    /// ∂F/∂β at the β = 1 that the Python tools carry as parameters and we fix: per single-component regulator
+    /// (its index), and the baseline's (a regulator with the constant series 1 whose β scales every b).
+    pub fn fixed_grad(
+        &self,
+        theta: &[f64],
+        ws: &mut Workspace,
+    ) -> (Vec<(usize, f64)>, Option<f64>) {
         let l = &self.layer;
         let mut g = vec![0.0; theta.len()];
         self.value_grad(theta, &mut g, ws);
         let pen = self
             .tf_reg
             .map_or(0.0, |(l1, l2, _)| self.scale * (l1 + 2.0 * l2));
-        let mut m = 0.0f64;
-        for j in 0..l.regulators.len() {
-            let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
-            if c1 - c0 == 1 {
-                m = m.max((ws.g_comp[c0] + pen).abs());
-            }
-        }
-        if l.baseline_share {
+        let each = (0..l.regulators.len())
+            .filter(|&j| l.comp_ptr[j + 1] - l.comp_ptr[j] == 1)
+            .map(|j| (j, ws.g_comp[l.comp_ptr[j]] + pen))
+            .collect();
+        let base = l.baseline_share.then(|| {
             let n_edges = l.edge_reg.len();
             let mut gb = 0.0;
             for k in 0..l.n_targets() {
                 gb += theta[n_edges + k] * ws.r[k * l.tp..(k + 1) * l.tp].iter().sum::<f64>();
             }
-            m = m.max((gb + pen).abs());
-        }
-        m
+            gb + pen
+        });
+        (each, base)
+    }
+
+    /// max |∂F/∂β| over the fixed β of `fixed_grad`: part of ‖∇f‖∞ in the Python tools' KKT scale.
+    pub fn fixed_grad_inf(&self, theta: &[f64], ws: &mut Workspace) -> f64 {
+        let (each, base) = self.fixed_grad(theta, ws);
+        each.iter()
+            .map(|(_, g)| g.abs())
+            .chain(base.map(f64::abs))
+            .fold(0.0, f64::max)
+    }
+
+    /// The value of each penalty term at θ.
+    pub fn terms(&self, theta: &[f64], ws: &mut Workspace) -> Terms {
+        self.value(theta, ws);
+        ws.terms
     }
 
     /// The prediction ŷ (n_targets × tp, padding included) at θ.
@@ -360,6 +389,7 @@ impl Objective {
             q,
         );
         let mut f = ws.rows.iter().sum::<f64>() * self.inv_c;
+        ws.terms = Terms::default();
         if let Some(g) = grad.as_deref_mut() {
             g.iter_mut().for_each(|v| *v = 0.0);
         }
@@ -380,6 +410,7 @@ impl Objective {
                 }
             }
             f += acc * c;
+            ws.terms.derivative = Some(acc * c);
         }
         if let Some(g) = grad.as_deref_mut() {
             for i in 0..ws.r.len() {
@@ -425,6 +456,7 @@ impl Objective {
                 }
             }
             f += self.scale * (l1 * s1 + l2 * s2 + constant);
+            ws.terms.tf_reg = Some(self.scale * (l1 * s1 + l2 * s2 + constant));
         }
         if let Some((strength, mean)) = &self.settings.alpha_prior {
             let c = strength / nt as f64;
@@ -437,6 +469,7 @@ impl Objective {
                 }
             }
             f += c * acc;
+            ws.terms.alpha_prior = Some(c * acc);
         }
         if let Some(lam) = self.settings.alpha_uniform {
             let c = lam * self.scale / nt as f64;
@@ -451,6 +484,7 @@ impl Objective {
                 }
             }
             f += c * acc;
+            ws.terms.alpha_uniform = Some(c * acc);
         }
         if let Some(lam) = self.settings.beta_uniform {
             let c = lam * self.scale / self.n_multi.max(1) as f64;
@@ -466,6 +500,7 @@ impl Objective {
                 }
             }
             f += c * acc;
+            ws.terms.beta_uniform = Some(c * acc);
         }
         f
     }

@@ -413,6 +413,8 @@ fn fixed_grad_inf_is_the_gradient_of_the_fixed_betas() {
         };
         let h = 1e-6;
         let mut want = 0.0f64;
+        let mut want_each: Vec<(usize, f64)> = Vec::new();
+        let mut want_base = None;
         for j in 0..spec.components.len() {
             if spec.components[j].len() == 1 {
                 let scaled = |s: f64| {
@@ -420,7 +422,9 @@ fn fixed_grad_inf_is_the_gradient_of_the_fixed_betas() {
                     sp.components[j][0].1.iter_mut().for_each(|v| *v *= s);
                     f(&sp, &th)
                 };
-                want = want.max(((scaled(1.0 + h) - scaled(1.0 - h)) / (2.0 * h) + pen).abs());
+                let d = (scaled(1.0 + h) - scaled(1.0 - h)) / (2.0 * h) + pen;
+                want_each.push((j, d));
+                want = want.max(d.abs());
             }
         }
         if bs {
@@ -431,9 +435,26 @@ fn fixed_grad_inf_is_the_gradient_of_the_fixed_betas() {
                 t[ne..na].iter_mut().for_each(|v| *v *= s);
                 f(&spec, &t)
             };
-            want = want.max(((scaled(1.0 + h) - scaled(1.0 - h)) / (2.0 * h) + pen).abs());
+            let d = (scaled(1.0 + h) - scaled(1.0 - h)) / (2.0 * h) + pen;
+            want_base = Some(d);
+            want = want.max(d.abs());
         }
         let mut ws = obj.workspace();
+        let (each, base) = obj.fixed_grad(&th, &mut ws);
+        assert_eq!(each.len(), want_each.len());
+        for ((j, g), (wj, w)) in each.iter().zip(&want_each) {
+            assert!(
+                j == wj && (g - w).abs() <= 1e-7 * w.abs().max(1e-3),
+                "{loss:?} regulator {j}: {g} vs {w}"
+            );
+        }
+        assert_eq!(base.is_some(), want_base.is_some());
+        if let (Some(g), Some(w)) = (base, want_base) {
+            assert!(
+                (g - w).abs() <= 1e-7 * w.abs().max(1e-3),
+                "{loss:?} baseline: {g} vs {w}"
+            );
+        }
         let got = obj.fixed_grad_inf(&th, &mut ws);
         assert!(
             want > 1e-3 && (got - want).abs() <= 1e-7 * want,

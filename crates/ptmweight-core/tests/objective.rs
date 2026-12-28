@@ -218,3 +218,73 @@ fn weighted_loss_refuses_identical_sites() {
     );
     let _ = Rng(0);
 }
+
+#[test]
+fn penalty_terms_add_up_to_the_objective() {
+    // each term is its part of F (the Summary rows of KinOpt, `penalties.terms`)
+    let spec = layer(31, 6, 4, 6, false);
+    let n_edges: usize = spec.edges.iter().map(|e| e.len()).sum();
+    let th = feasible_theta(&spec, 8);
+    let mean: Vec<f64> = (0..n_edges)
+        .map(|q| if q % 3 == 0 { 0.4 } else { f64::NAN })
+        .collect();
+    let base = ObjectiveSettings {
+        loss: LossKind::Kinopt(KinoptLoss::Base),
+        transform: Transform::Softplus,
+        alpha_uniform: None,
+        beta_uniform: None,
+        derivative: None,
+        alpha_prior: None,
+    };
+    let f = |s: &ObjectiveSettings| {
+        let o = Objective::new(Layer::new(spec.clone()).unwrap(), s.clone()).unwrap();
+        let mut ws = o.workspace();
+        (o.value(&th, &mut ws), o.terms(&th, &mut ws))
+    };
+    let (f0, t0) = f(&base);
+    assert_eq!(t0, Default::default());
+    let all = ObjectiveSettings {
+        alpha_uniform: Some(0.7),
+        beta_uniform: Some(1.3),
+        derivative: Some(0.4),
+        alpha_prior: Some((2.0, mean.clone())),
+        ..base.clone()
+    };
+    let (fa, ta) = f(&all);
+    // leave one out: the uniform-α penalty skips the sites with a prior, so its term depends on the prior
+    let without = |s: ObjectiveSettings| fa - f(&s).0;
+    let want = [
+        without(ObjectiveSettings {
+            alpha_uniform: None,
+            ..all.clone()
+        }),
+        without(ObjectiveSettings {
+            beta_uniform: None,
+            ..all.clone()
+        }),
+        without(ObjectiveSettings {
+            derivative: None,
+            ..all.clone()
+        }),
+        // the prior's term does not depend on the others
+        f(&ObjectiveSettings {
+            alpha_prior: Some((2.0, mean)),
+            ..base.clone()
+        })
+        .0 - f0,
+    ];
+    let got = [
+        ta.alpha_uniform.unwrap(),
+        ta.beta_uniform.unwrap(),
+        ta.derivative.unwrap(),
+        ta.alpha_prior.unwrap(),
+    ];
+    for (g, w) in got.iter().zip(want) {
+        assert!(
+            w > 1e-6 && (g - w).abs() <= 1e-12 * w.max(1.0),
+            "{got:?} vs {want:?}"
+        );
+    }
+    assert!((fa - f0 - got.iter().sum::<f64>()).abs() <= 1e-12);
+    assert!(ta.tf_reg.is_none());
+}

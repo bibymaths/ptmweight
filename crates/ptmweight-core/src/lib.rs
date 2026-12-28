@@ -9,6 +9,7 @@ pub const KINOPT_SLSQP_ACCURACY: f64 = 1e-12;
 /// Iteration cap of both presets (KinOpt `SLSQP_MAXITER`, TFOpt `SLSQP_MAXITER`).
 pub const SLSQP_MAXITER: u64 = 20_000;
 
+pub mod analysis;
 pub mod config;
 pub mod inputs;
 pub mod kernels;

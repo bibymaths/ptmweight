@@ -306,3 +306,87 @@ fn json_as_python_dumps_it() {
         "{\n  \"a\": [\n    1,\n    1e-05,\n    0.1,\n    true,\n    null\n  ],\n  \"\\u00e9\\\"\": {},\n  \"x\": []\n}"
     );
 }
+
+#[test]
+fn bundle_lists_every_file_with_its_sha256() {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let text = "time_unit = \"min\"\nvalue_type = \"linear_fc\"\nn_starts = 4\n";
+    let cfg = KinoptConfig::from_toml_table(&text.parse().unwrap())
+        .unwrap()
+        .0;
+    let inputs = read_files(&cfg, &fixture()).unwrap();
+    let fit = kinopt_fit(&cfg, inputs.layer.clone(), inputs.alpha_prior.as_deref()).unwrap();
+    let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    let dir = std::env::temp_dir().join(format!("ptmweight-out-kinopt-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let w = ptmweight_core::out::kinopt::write_results(
+        &dir,
+        &cfg,
+        &inputs,
+        &fit,
+        &sol,
+        "2026-12-28T00:00:00Z",
+    )
+    .unwrap();
+    let run = dir.file_name().unwrap().to_string_lossy().to_string();
+    for f in [
+        format!("{run}.sbml"),
+        format!("{run}.sbgn"),
+        format!("{run}.qual/Species.csv"),
+        "run_config.json".into(),
+    ] {
+        assert!(dir.join(&f).is_file(), "{f}");
+    }
+    let mut z =
+        zip::ZipArchive::new(std::fs::File::open(dir.join(format!("{run}.kinopt.zip"))).unwrap())
+            .unwrap();
+    let mut read = |n: &str| {
+        let mut b = Vec::new();
+        z.by_name(&format!("{run}.kinopt/{n}"))
+            .unwrap()
+            .read_to_end(&mut b)
+            .unwrap();
+        b
+    };
+    let m: serde_json::Value = serde_json::from_slice(&read("manifest.json")).unwrap();
+    let files = m["files"].as_array().unwrap();
+    for f in files {
+        let b = read(f["path"].as_str().unwrap());
+        let h: String = Sha256::digest(&b)
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect();
+        assert_eq!(
+            (h.as_str(), b.len() as u64),
+            (f["sha256"].as_str().unwrap(), f["bytes"].as_u64().unwrap())
+        );
+    }
+    assert_eq!(z.len(), files.len() + 1, "no unlisted file");
+    for t in [
+        "edge_weights",
+        "regulator_weights",
+        "observed",
+        "estimated",
+        "multistart",
+        "metrics",
+    ] {
+        assert!(files.iter().any(|f| f["table"] == t), "core table {t}");
+    }
+    // input changes and export id changes are in the manifest (rule 10)
+    let codes: Vec<&str> = m["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|w| w["code"].as_str())
+        .collect();
+    assert!(
+        inputs
+            .warnings
+            .iter()
+            .chain(&w)
+            .all(|x| codes.contains(&x.code)),
+        "{codes:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -30,7 +30,7 @@ mod values;
 pub use drive::np_interp;
 pub use ids::{parse_id, parse_psite, site_id};
 pub use prepare::DroppedEdge;
-pub use text::{fmt_g, py_json_dumps};
+pub use text::{fmt_g, py_json_dumps, py_json_dumps_sorted};
 pub use timecols::{format_time, parse_time_header, time_columns};
 
 use ids::read_text_table;

@@ -9,6 +9,10 @@ Task 3 (objective, scalar): objective + analytic gradient done; A2 num-dual pass
 Task 4 (kernels): avx2, neon, simd128 + dispatch; A4 avx2 and simd128 pass, neon compiled only (not run).
 Task 5 (static solve): RNG, geometry, starts of both presets, basin SLSQP per start, KKT, acceptance, selection,
 tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits for task 2 (inputs).
+Task 6 (outputs): KinOpt done: workbook (11 sheets), run_config.json, General/multistart files, network exports
+by default, bundle 1.2 (`out::kinopt::write_results`). A6 KinOpt cases pass `check_bundle` (4 cases, tampered
+copies fail); A6 stays `not run` until the TFOpt bundles exist. The 16 analysis tables are listed in `missing`
+("not produced") until task 7. Next: TFOpt outputs.
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -60,6 +64,11 @@ tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits 
   and records them as the run's inputs. ptmweight writes no such intermediates: `config.input1`/`ids` are null and
   `inputs` lists the study's own files (`study_<file>`, sha256 from the study record) and the network files. Cost if
   wrong: a reader that re-opens `config.input1` of a study run finds nothing.
+- R20 (task 6, KinOpt bundle): KinOpt's `add_ids` reads the null protein of multistart_parameters' β rows as NaN
+  and `NaN or own` keeps it, so those rows have no `site_id`; ptmweight writes the same null (rule 4). The
+  bundle's `kinase_series` is the fitted components of each kinase, time by time (KinOpt melts all of the
+  kinase's rows of fitted_series.csv: the same rows). No `logs/` (listed in `missing`); every input Warning and
+  export id change is in `manifest.warnings` (rule 10). `producer.repository` is ptmweight's; no `doi`.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 

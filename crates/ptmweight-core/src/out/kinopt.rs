@@ -40,8 +40,9 @@ pub struct KinoptReport {
     pub run_config: Value,
     pub multistart_summary: Table,
     pub multistart_npz: Vec<u8>,
-    /// Every start's parameters in the reported layout (Alpha Values rows, then Beta Values rows), start order.
+    /// Every start's parameters in the reported layout (Alpha Values rows, then Beta Values rows), and its id.
     pub params: Vec<Vec<f64>>,
+    pub start_ids: Vec<i64>,
     /// The bundle's labels of the reported parameters ("alpha G P K", "beta K P").
     pub param_labels: Vec<String>,
     /// KinOpt's labels of its fitted vector (KKT Multipliers).
@@ -778,9 +779,55 @@ pub fn kinopt_report(
         multistart_summary,
         multistart_npz,
         params,
+        start_ids: sol.outcomes.iter().map(|o| o.start_id as i64).collect(),
         param_labels,
         kkt_labels: py.labels,
     }
+}
+
+/// A whole run's results into `dir`, as `kinopt.api.run` leaves them: the files of `KinoptReport::write`, the
+/// network exports (spec §5) and, with `bundle` (default), `<dir name>.kinopt.zip`. Returns the export warnings.
+pub fn write_results(
+    dir: &std::path::Path,
+    cfg: &KinoptConfig,
+    inputs: &KinoptInputs,
+    fit: &StaticFit,
+    sol: &Solution,
+    created_utc: &str,
+) -> Result<Vec<crate::warning::Warning>, String> {
+    let meta = RunMeta {
+        created_utc: created_utc.into(),
+        results_dir: Some(dir.display().to_string()),
+    };
+    let report = kinopt_report(cfg, inputs, fit, sol, &meta);
+    report.write(dir, &cfg.out_file)?;
+    let run = dir
+        .file_name()
+        .map_or("kinopt".into(), |n| n.to_string_lossy().to_string());
+    let l = fit.objective.layer();
+    let signs = vec![1i64; l.edge_reg.len()];
+    let net = crate::out::network::Network::from_layer(
+        &run,
+        l,
+        &sol.selected().x,
+        cfg.prediction_transform,
+        Some(&signs),
+    );
+    let warnings = crate::out::network::write_exports(dir, &run, &net)?;
+    if cfg.bundle {
+        let zip = crate::out::kinopt_bundle::kinopt_bundle(
+            cfg,
+            inputs,
+            fit,
+            &report,
+            &run,
+            created_utc,
+            &[],
+            &warnings,
+        )?;
+        std::fs::write(dir.join(format!("{run}.kinopt.zip")), zip).map_err(|e| e.to_string())?;
+    }
+    Ok(warnings)
 }
 
 impl KinoptReport {

@@ -246,6 +246,40 @@ fn py_json_str(out: &mut String, s: &str) {
     out.push('"');
 }
 
+/// `json.dumps(v, sort_keys=True)`: one line, `", "` and `": "` separators (KinOpt's `config_sha256`).
+pub fn py_json_dumps_sorted(v: &serde_json::Value) -> String {
+    use serde_json::Value;
+    let mut out = String::new();
+    match v {
+        Value::Array(a) => {
+            out.push('[');
+            out.push_str(
+                &a.iter()
+                    .map(py_json_dumps_sorted)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
+            out.push(']');
+        }
+        Value::Object(o) => {
+            let mut keys: Vec<&String> = o.keys().collect();
+            keys.sort();
+            out.push('{');
+            for (i, k) in keys.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                py_json_str(&mut out, k);
+                out.push_str(": ");
+                out.push_str(&py_json_dumps_sorted(&o[*k]));
+            }
+            out.push('}');
+        }
+        scalar => out.push_str(&py_json_dumps(scalar)),
+    }
+    out
+}
+
 /// `json.dumps(v, indent=2)`: ASCII, floats as `repr`, `", "`-free item separators at line ends.
 pub fn py_json_dumps(v: &serde_json::Value) -> String {
     fn go(out: &mut String, v: &serde_json::Value, depth: usize) {

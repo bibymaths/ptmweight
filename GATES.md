@@ -5,7 +5,8 @@ tests passing is not validation.
 
 | Gate | Case | Status | Result file | Command |
 |---|---|---|---|---|
-| A0 | parse parity | not run | | |
+| A0 | kinopt inputs = KinOpt 0.14.0 (Pinto2023 + 7 invented cases; sheets, in-memory arrays bit for bit, records) | pass | `gates/results/a0_kinopt.json` | `.ref-env/bin/python -I gates/a0_kinopt.py` |
+| A0 | tfopt inputs = TFOpt 0.4.0 (Pinto2023 + invented example under 4 settings; 65 checks, 61 under A0 exact; `penalty_scale` 1 ulp off JAX in 2 cases, info) | pass | `gates/results/a0_tfopt.json` | `.ref-env/bin/python -I gates/a0_tfopt.py` |
 | A1 | objective at fixed points | not run | | |
 | A1 | PCHIP vs SciPy 1.18.1 (2000 random cases, 41834 values, all bit-equal) | pass | `gates/results/a1_pchip.json` | `.ref-env/bin/python -I gates/a1_pchip.py` |
 | A2 | gradient vs num-dual, 144 loss × transform × penalty settings, 8226 entries (2809 at kinks) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |

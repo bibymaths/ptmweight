@@ -3,7 +3,8 @@
 ## Now
 Task 1 (model and config): `config` (both `RunConfig`s, smooth settings, §0 refusals) and `problem` (padded rows,
 CSR) done with tests.
-Task 2 (inputs): 2a kinopt and 2b tfopt running in parallel (worktrees). PCHIP done (A1-pchip pass).
+Task 2 (inputs): 2a kinopt and 2b tfopt merged (A0 pass for both). PCHIP done (A1-pchip pass). Not ported:
+ptmcurve bundles as a tfopt study source (refused with a message); kinopt reads format-3 bundles.
 Task 3 (objective, scalar): objective + analytic gradient done; A2 num-dual pass; A1 waits for task 2.
 Task 4 (kernels): avx2, neon, simd128 + dispatch; A4 avx2 and simd128 pass, neon compiled only (not run).
 Task 5 (static solve): RNG, geometry, starts of both presets, basin SLSQP per start, KKT, acceptance, selection,
@@ -44,6 +45,11 @@ tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits 
 - R15 (task 9a): the L1 prox-projection (c > 0) is not a QP; the split form x = p − n that basin SLSQP can solve
   has a singular Hessian along p + n and reaches only ~4e-6. Its A10 reference is an independent 200-step bisection
   on τ (≤ 1e-12); the split-form SLSQP distance is recorded as information. Owner to confirm.
+- R16 (task 2, agents): `exp2`/`ln` are std (glibc, bit-equal to NumPy here; the libm crate is not); their wasm
+  results are not yet checked (A5 wasm). pandas' "high" CSV float parsing is not replicated (we round correctly).
+  Extra warnings where Python is silent: target_without_edge, replicates_averaged, time_snapped, tf_mrna_fallback,
+  tf_sites_only, row_not_fitted, declared_drive, drive_not_used, own_site_edge, kinase_without_data,
+  conditional_site, site_dropped, edge_not_fitted, scaled, series_without_baseline, time_not_used.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 

@@ -7,6 +7,7 @@ tests passing is not validation.
 |---|---|---|---|---|
 | A0 | parse parity | not run | | |
 | A1 | objective at fixed points | not run | | |
+| A1 | PCHIP vs SciPy 1.18.1 (2000 random cases, 41834 values, all bit-equal) | pass | `gates/results/a1_pchip.json` | `.ref-env/bin/python -I gates/a1_pchip.py` |
 | A2 | gradient | not run | | |
 | A3 | same optimum (static) | not run | | |
 | A4 | kernel bit-identity | not run | | |

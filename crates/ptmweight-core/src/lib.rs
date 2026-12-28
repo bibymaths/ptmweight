@@ -10,5 +10,6 @@ pub const KINOPT_SLSQP_ACCURACY: f64 = 1e-12;
 pub const SLSQP_MAXITER: u64 = 20_000;
 
 pub mod config;
+pub mod pchip;
 pub mod problem;
 pub mod warning;

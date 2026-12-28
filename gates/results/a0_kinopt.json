@@ -1,0 +1,138 @@
+{
+ "gate": "A0-kinopt",
+ "status": "pass",
+ "rule": "exact equality (ACCEPTANCE.md A0)",
+ "kinopt": "0.14.0",
+ "pandas": "3.1.2",
+ "numpy": "2.5.5",
+ "not_compared": [
+  "run_config.json 'inputs' of the study run (sha256 of the CSVs that KinOpt writes into the results folder; ptmweight reads the study in memory)"
+ ],
+ "cases": [
+  {
+   "case": "reference study Pinto2023",
+   "against": "KinOpt result folder and in-memory arrays",
+   "status": "pass",
+   "differences": [],
+   "sites": 32,
+   "alpha_rows": 32,
+   "beta_rows": 3,
+   "dropped_rows": 0,
+   "excluded_edges": 0,
+   "run_config_keys": [
+    "time",
+    "values",
+    "identifiers",
+    "kinase_data",
+    "network_provenance",
+    "study",
+    "genes",
+    "control_protein",
+    "alpha_prior"
+   ]
+  },
+  {
+   "case": "invented inv_replicates_drive",
+   "against": "in-memory arrays",
+   "status": "pass",
+   "error": null,
+   "sites": 4,
+   "dropped_rows": 2,
+   "excluded_edges": 5,
+   "kinases": [
+    "fitted",
+    "fixed_single_series",
+    "declared_drive"
+   ],
+   "prior_means": null,
+   "differences": []
+  },
+  {
+   "case": "invented inv_intensity_pchip",
+   "against": "in-memory arrays",
+   "status": "pass",
+   "error": null,
+   "sites": 3,
+   "dropped_rows": 4,
+   "excluded_edges": 8,
+   "kinases": [
+    "fitted",
+    "fixed_single_series",
+    "declared_drive"
+   ],
+   "prior_means": null,
+   "differences": []
+  },
+  {
+   "case": "invented inv_bundle_egf --condition egf",
+   "against": "in-memory arrays",
+   "status": "pass",
+   "error": null,
+   "sites": 3,
+   "dropped_rows": 1,
+   "excluded_edges": 7,
+   "kinases": [
+    "fitted",
+    "fixed_single_series"
+   ],
+   "prior_means": null,
+   "differences": []
+  },
+  {
+   "case": "invented inv_bundle_None",
+   "against": "in-memory arrays",
+   "status": "pass",
+   "error": "study: the data have several conditions (ctrl, egf); choose one with --condition",
+   "sites": 0,
+   "dropped_rows": 0,
+   "excluded_edges": 0,
+   "kinases": [],
+   "prior_means": null,
+   "differences": []
+  },
+  {
+   "case": "invented example",
+   "against": "in-memory arrays",
+   "status": "pass",
+   "error": null,
+   "sites": 4,
+   "dropped_rows": 0,
+   "excluded_edges": 1,
+   "kinases": [
+    "fitted",
+    "fixed_single_series",
+    "fitted"
+   ],
+   "prior_means": null,
+   "differences": []
+  },
+  {
+   "case": "invented example_prior",
+   "against": "in-memory arrays",
+   "status": "pass",
+   "error": null,
+   "sites": 4,
+   "dropped_rows": 0,
+   "excluded_edges": 1,
+   "kinases": [
+    "fitted",
+    "fixed_single_series",
+    "fitted"
+   ],
+   "prior_means": 3,
+   "differences": []
+  },
+  {
+   "case": "invented example_bad",
+   "against": "in-memory arrays",
+   "status": "pass",
+   "error": "input1: the columns x1 are positional and do not say which time they are. Name each column by its time (0, 0.5, 4, ...); `phoskintime convert-times` renames them from a list of times.",
+   "sites": 0,
+   "dropped_rows": 0,
+   "excluded_edges": 0,
+   "kinases": [],
+   "prior_means": null,
+   "differences": []
+  }
+ ]
+}

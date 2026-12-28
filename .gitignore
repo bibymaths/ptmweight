@@ -1,0 +1,8 @@
+/target
+/crates/ptmweight-py/target
+/data
+/runs
+/.ref-env
+*.so
+__pycache__/
+/dist

@@ -1,0 +1,12 @@
+[package]
+name = "ptmweight-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[[bin]]
+name = "ptmweight"
+path = "src/main.rs"
+[dependencies]
+ptmweight-core = { path = "../ptmweight-core", features = ["plots"] }
+clap = { version = "4", features = ["derive"] }
+indicatif = "0.18"

@@ -1,0 +1,11 @@
+[package]
+name = "ptmweight-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[lib]
+crate-type = ["cdylib", "rlib"]
+[dependencies]
+ptmweight-core = { path = "../ptmweight-core", default-features = false, features = ["std", "wasm", "plots"] }
+wasm-bindgen = "=0.2.131"
+serde-wasm-bindgen = "0.6"

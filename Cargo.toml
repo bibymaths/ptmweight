@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/ptmweight-core", "crates/ptmweight-cli", "crates/ptmweight-wasm"]
+exclude = ["crates/ptmweight-py"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+repository = "https://github.com/bibymaths/ptmweight"
+rust-version = "1.90"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

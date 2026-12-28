@@ -1,0 +1,37 @@
+[package]
+name = "ptmweight-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["std", "native"]
+std = []
+native = ["dep:rayon"]
+wasm = []
+testing = []
+plots = ["dep:charton", "dep:svg2pdf", "dep:resvg"]
+
+[dependencies]
+# Kraft SLSQP (static mode) on the plain Vec<f64> backend: its own dense code, no faer, the same bits on every target
+basin = { version = "4.2", default-features = false }
+libm = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+toml = "1"
+csv = "1"
+calamine = { version = "0.41", default-features = false }
+rust_xlsxwriter = { version = "0.107", default-features = false }
+parquet = { version = "60", default-features = false, features = ["arrow", "snap"] }
+arrow-array = "60"
+arrow-schema = "60"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+sha2 = "0.11"
+rayon = { version = "1", optional = true }
+charton = { version = "0.10", default-features = false, optional = true }
+svg2pdf = { version = "0.13", default-features = false, features = ["text", "image"], optional = true }
+resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"], optional = true }
+
+[dev-dependencies]
+num-dual = "0.16"
+proptest = "1"

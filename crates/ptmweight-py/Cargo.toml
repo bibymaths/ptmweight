@@ -1,0 +1,24 @@
+# Own workspace (own Cargo.lock), as pkt-py: pyo3's build script needs a Python interpreter, which
+# `cargo test --workspace` of the core must not.
+[workspace]
+
+[package]
+name = "ptmweight-py"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+
+[lib]
+name = "_ptmweight"
+crate-type = ["cdylib"]
+
+[dependencies]
+ptmweight-core = { path = "../ptmweight-core", features = ["plots"] }
+pyo3 = { version = "0.30", features = ["abi3-py311", "extension-module"] }
+numpy = "0.30"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

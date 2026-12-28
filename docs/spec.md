@@ -1,0 +1,351 @@
+# ptmweight — design (binding)
+
+Status: v1, 2026-12-28. Owner: Abhinav Mishra. Changes only with the owner's agreement, recorded in `PROGRESS.md`.
+
+## 0. Scope
+
+ptmweight is one Rust library with two **presets** for the same model:
+
+- `kinopt`: kinase → phosphosite, with the behaviour of **KinOpt 0.14.0**;
+- `tfopt`: TF → mRNA, with the behaviour of **TFOpt 0.4.0**.
+
+Each preset has two **modes**:
+
+- `static`: one α, β (and optional b) per edge or component. Same settings, defaults, objective, constraints and
+  outputs as the Python tool. "Same behaviour" means the same optimum (§10, ACCEPTANCE A3), not the same bits;
+- `smooth`: time-resolved α(t), β(t), b(t) with a fit-versus-variation Pareto front (§6).
+
+It ships everything at once: library, CLI, workbook, bundle, post-fit analyses, plots, Python wheel and wasm
+module. There are no feature milestones.
+
+**Out of scope:** integration with PhosKinTime, kinopt-vis, tfopt-vis and phoskintime-models; a web UI; the JAXopt
+methods (`lbfgsb`, `projected-gradient`, `non-negative`, `unconstrained`); and every legacy control:
+`loss_version = 1`, `legacy_scale`, `ms_alignment = "legacy_position"`, `tf_protein_source = "legacy_first_site"`,
+`input4` and `kinopt.inputs.legacy`. A config that asks for any of these is refused, with a message naming the
+Python version that still has it.
+
+## 1. The model
+
+One layer has targets k (sites or mRNAs), regulators j (kinases or TFs), edges (k, j) from the network, and for
+each regulator its components s ∈ {0} ∪ 𝒮ⱼ: s = 0 is its base series (protein, or a TF's mRNA fallback), s ≥ 1 its
+own sites.
+
+```
+activity      Aⱼ(t) = Σₛ βⱼₛ(t) · Xⱼₛ(t)
+linear pred   zₖ(t) = bₖ(t) + Σ_{j∈𝒦ₖ} αₖⱼ(t) · Aⱼ(t)               (bₖ ≡ 0 without baseline_share)
+prediction    ŷₖ(t) = g(zₖ(t)),  g ∈ {none, clip, softplus}
+constraints   bₖ(t) + Σⱼ αₖⱼ(t) = 1,  0 ≤ αₖⱼ(t), bₖ(t) ≤ 1;    Σₛ βⱼₛ(t) = 1,  β_lo ≤ βⱼₛ(t) ≤ β_hi
+```
+
+In static mode θ(t) = θ for every t. A regulator with a single component has β = 1 by its constraint and is not a
+free variable. Weights in reports: α ≥ 0 has no sign. β may be negative and is kept as fitted (it is not a mode of
+regulation). The network sign is recorded with the edge and is never used by the fit (TFOpt `WEIGHT_SIGNS`).
+
+### 1.1 Presets
+
+| | `kinopt` | `tfopt` |
+|---|---|---|
+| Edges | ptmweave `enzyme->site`, sign +1, onto a phospho site; phosphatase and unsigned edges are listed, never fitted | ptmweave `tf->gene` |
+| Targets / times | sites, MS times of the data | mRNAs, RNA times of the data |
+| Base series Xⱼ₀ | kinase protein row, or the mechanism file's `kinase_drive` (divided by its value at the reference time) | `tf_protein_source = "protein_then_mrna"`: protein row, else mRNA |
+| Components on another grid | n/a | MS series aligned to the RNA times `by_time`: the value where the time is shared, else PCHIP over the full MS grid |
+| Losses | `base`, `weighted` (default, v2), `softl1`, `cauchy`, `arctan` | 0 MSE, 1 MAE, 2 soft L1, 3 Cauchy, 4 arctan, 5 elastic net (default), 6 Tikhonov |
+| Transform default | `none` | `clip` |
+| α prior | ptmlink `alpha_prior` + `alpha_prior_strength` | none |
+| Scaling | `scaling_method` (`none` default; `min_max`, `log`, `temporal`, `segmented`, … as in the source) | none |
+| Missing regulator data | `kinase_data_fallback = drop \| error \| drop_targets`, `estimate_missing_kinases`, `control_protein` | `tf_data_fallback = drop \| error \| drop_targets`, `fill_gaps` |
+| Starts | `init_strategy = hybrid` (uniform with p = 0.25, else jitter), `jitter_scale`, `start_seed`, `base_seed`, `n_starts = 64` | x0 decoded from uniform(0.25, 0.75), then uniform with `p_random = 0.3` else jitter `jitter_scale`, projected onto the feasible set; `start_seed`, `seed`, `n_starts = 64` |
+| SLSQP accuracy | `1e-12` (`SLSQP_FTOL`) | `tol` (default `1e-10`) |
+
+Every setting of the two `RunConfig` dataclasses (`kinopt/api.py`, `tfopt/api.py`) that is not excluded in §0 is
+ported, with its name, default and validation message. The config is read from `config.toml`, or from the study's
+`kinopt.toml`/`tfopt.toml`, with the same keys. The source is the authority for every setting this table does not
+show.
+
+## 2. Inputs (as the Python tools read them)
+
+- **Study folder** (PhosKinTime CONTRACTS.md sections 1–5, as the tools read it): `data.xlsx` with one sheet per
+  layer, the config, `network/` (ptmweave-network/1: `manifest.json`, `nodes.{parquet,csv}`,
+  `edges.{parquet,csv}`) and ids. Port `kinopt/inputs/{study,prepare,values,ids,network,prior,drive}.py` and
+  `tfopt/processing/{study,prepare,timecols,tfseries,tfdata,map,ids,ptmweave_net,cleanup}.py`.
+- **Separate files:** `input1` / `input3` CSV, `network`, `ids`, with `time_unit` (s | min | h → minutes) and
+  `value_type` (`linear_fc` as is, `log2_fc` → 2^v, `intensity` / `log2_intensity` against `baseline`).
+- Time columns are named by their time. There is no built-in grid. `time_points` / `ms_time_points`, when set, are
+  checked against the columns.
+- Every dropped row, edge or target and every filled value produces a `Warning` (rule 10), the same events the
+  Python tools log or tabulate (`Dropped Kinase Edges`, `excluded_edges`, conditional α).
+
+## 3. Objective (static; the smooth mode sums the same terms over t)
+
+d = observed − prediction, over the fitted targets and the used times.
+
+**kinopt** (`kinopt/local/objfn/minfn.py`; n = number of fitted sites):
+
+| loss | value |
+|---|---|
+| base | Σ d² / n |
+| weighted (v2) | Σ wₜ d² / (n · Σₜ wₜ varₜ), with wₜ = 1/(varₜ + 1e-8) and varₜ the variance over the sites at t; refused if Σₜ wₜ varₜ ≤ 1e-12 |
+| softl1 | Σ 2(√(1 + d²/2) − 1) / n |
+| cauchy | Σ ln(1 + d²/2) / n |
+| arctan | Σ arctan(d²) / n |
+
+**tfopt** (`tfopt/local/objfn/minfn.py`; the mean runs over targets × used RNA times):
+
+| loss | value |
+|---|---|
+| 0, 5, 6 | mean d² |
+| 1 | mean \|d\| |
+| 2 | mean 2(√(1 + d²) − 1) |
+| 3 | mean ln(1 + d²) |
+| 4 | mean arctan(d²) |
+| + reg (5) | s · (λ₁ Σ\|β\| + λ₂ Σβ²), with λ₁ = λ₂ = 1e-6 and s = penalty_scale = mean over targets of the variance over time of the observed mRNA |
+| + reg (6) | s · λ₁ Σβ² |
+
+The soft-L1 and Cauchy formulas differ between the presets (d²/2 against d²). Keep both as they are.
+
+**Optional penalties, both presets** (`*/local/objfn/penalties.py`). Each is on only when its strength is set:
+
+```
+alpha_uniform  λ_α s Σ (α − 1/|𝒦ₖ|)² / n_targets   (a prior mean replaces 1/|𝒦ₖ| where it exists; refused with baseline_share)
+beta_uniform   λ_β s Σ (β − 1/|𝒮ⱼ|)² / n_multi     (over regulators with several components)
+derivative     λ_d s mean((ẏ − ŷ̇)²) / v            (slopes between successive times, time as a fraction of the span;
+                                                    v = mean over targets of the variance of the observed slopes)
+alpha_prior    alpha_prior_strength / n_sites · Σ (α − prior)²   (kinopt only; not scaled)
+```
+
+s is 1 for kinopt's `weighted` loss, otherwise that preset's penalty scale (see each source).
+
+**Derivatives at the kinks, as JAX 0.12 computes them** (measured 2026-12-28; KinOpt pins `jax<0.13`):
+
+| function | derivative at the kink |
+|---|---|
+| `clip(z, 0)` | **0.5** at z = 0 |
+| `abs(d)` | **1.0** at d = 0 |
+| softplus `logaddexp(0, z)` | σ(z) |
+
+### 3.1 Gradient (analytic; checked against num-dual and finite differences, A2)
+
+Let ρ(d) be the per-point loss and c its normaliser. With rₖ(t) = −ρ′(dₖ(t)) · g′(zₖ(t)) / c (times wₜ for
+`weighted`), plus the derivative penalty's contribution Dᵀ(…) through the slope operator:
+
+```
+∂/∂αₖⱼ = Σₜ rₖ(t) Aⱼ(t)          ∂/∂bₖ = Σₜ rₖ(t)
+uⱼ(t)  = Σ_{k: j∈𝒦ₖ} rₖ(t) αₖⱼ   (adjoint of the activity)
+∂/∂βⱼₛ = Σₜ uⱼ(t) Xⱼₛ(t)
+```
+
+Penalty gradients are added in closed form. Forward and backward passes are two sparse row products (§7). In smooth
+mode, drop the Σₜ: each gradient entry is per t.
+
+## 4. Static solve
+
+- **Solver:** basin 4.2 `Slsqp` (Kraft's Han–Powell SLSQP, the algorithm SciPy uses) on `Vec<f64>`, with bounds
+  and the linear equalities as a `LinearBlock`, `with_absolute_accuracy_tolerance(acc)` and `max_iter(20000)`.
+  Measured 2026-12-28 (`tests/basin_slsqp.rs`): at 1e-12 basin reaches SciPy's point; at its default 1e-6 it stops
+  at a non-KKT point. **basin's equality multipliers are −SciPy's**; convert them once, at the boundary.
+- **Starts:** the preset's strategy (§1.1) with our own RNG: SplitMix64 keyed by (seed, start), Box–Muller with
+  libm, as phoskintime-core `pkt-fit/src/rng.rs`. The streams differ from NumPy's; that is accepted (owner,
+  2026-12-28).
+- **Per start:** success, objective, constraint violation (Σ squared equality residuals + squared bound
+  violations), maxcv, and a KKT verdict with the solver's multipliers (stationarity, primal feasibility, bound
+  multipliers, complementary slackness), ported from `*/optimality/kkt_diagnostics.py` with its tolerances
+  (`CONSTRAINT_TOL`, `ACCEPT_RESIDUAL = 1e-10`, …).
+- **Accepted** = success ∧ maxcv ≤ ACCEPT_RESIDUAL ∧ KKT passed. **Selected** = the preset's rule (prefer
+  feasible, then the best objective; ties as in the source).
+- **Parallel:** rayon over starts. Each start is sequential, so results are bit-identical for any thread count
+  (A5).
+
+## 5. Outputs (static)
+
+- **Workbook** (rust_xlsxwriter), with the sheets, columns and row order of the Python tool:
+  - kinopt: Observed, Estimated, Residuals, Alpha Values, Beta Values, Summary, KKT, KKT Multipliers, Prediction
+    Check, Dropped Kinase Edges, Metadata;
+  - tfopt: Observed, Estimated, Residuals, Alpha Values, Beta Values, Optimization Results, KKT Diagnostics, KKT
+    Multipliers, Prediction Check, Entities, Metadata.
+- **Run bundle** `<run>.kinopt.zip` / `<run>.tfopt.zip`, in the layout of **contract 1.2**:
+  - copy `bundle/contract/1.2/{tables.json,manifest.schema.json}` from each sdist into
+    `crates/ptmweight-core/contract/{kinopt,tfopt}/1.2/` and drive the writer from them;
+  - tables as parquet (snappy), the `resim` tables and `multistart_params` array, and the manifest with sha256s;
+  - `producer` records ptmweight (`kinopt_version` / `tfopt_version` = `"ptmweight <ver>"`, plus
+    `bundle_writer_version`);
+  - zip entries carry the zip epoch, so the bytes don't depend on the clock (as in alignwave);
+  - a bundle passes the Python tool's own `check_bundle` (A6).
+- `run_config.json` and `config_resolved.json` as the tools write them.
+
+## 6. Smooth mode (time-resolved)
+
+Setting `weight_time_mode = "static" | "smooth"` (default `static`), plus:
+
+- `weight_time_metric = "log1p" | "linear"` (default `log1p`: τ = ln(1 + t/min));
+- `weight_time_vary = "alpha" | "alpha_beta"` (default `alpha`: β is shared over t);
+- `weight_time_select = "cv" | "knee"` (default `cv`).
+
+Refused with a reason for:
+
+- fewer than 4 time points;
+- `tfopt` loss 1 (MAE), which is nonsmooth in the residual.
+
+Loss 5's L1 term is handled by the proximal step below.
+
+**Why a front.** Without coupling, the problem splits into one independent fit per time point, with more free
+weights than data points per t. The fit goes to ≈ 0 and the weights become arbitrary. The derivative penalty
+couples the predictions, not the weights, so it doesn't fix this. The uniform penalties pull toward 1/|𝒦|, not
+toward the static solution.
+
+**Variation measures**, with Δτₘ = τₘ₊₁ − τₘ:
+
+```
+F_α = Σ_{k,j} Σₘ ((αₖⱼ(tₘ₊₁) − αₖⱼ(tₘ)) / Δτₘ)²    (b included)
+F_β = Σ_{j,s} Σₘ ((βⱼₛ(tₘ₊₁) − βⱼₛ(tₘ)) / Δτₘ)²
+```
+
+**Solver: proximal spectral projected gradient** (Birgin–Martínez–Raydan SPG with a Barzilai–Borwein step clipped
+to [1e-30, 1e30] and a non-monotone line search with memory M = 10, in proximal form for loss 5's L1 term),
+minimising Φ_λ = F_fit + λ_α F_α + λ_β F_β:
+
+- **One exact projection serves every block**: argmin ½‖x − v‖² subject to Σx = 1, lo ≤ x ≤ hi gives
+  xᵢ = clip(vᵢ − τ, lo, hi). Find τ exactly from the sorted breakpoints {vᵢ − lo, vᵢ − hi}. Use it for α ∪ {b}
+  (lo = 0, hi = 1) and for each β block (β_lo, β_hi). With an L1 weight c the prox-projection is
+  xᵢ = clip(soft(vᵢ − τ, c), lo, hi). It is still monotone in τ and found the same way. Refuse a block where
+  n·lo > 1 or n·hi < 1.
+- **Stop** when ‖P(θ − ∇Φ) − θ‖∞ ≤ `SPG_PG_TOL` (ACCEPTANCE). That is the KKT test of a projected problem.
+
+**Front by continuation:**
+
+1. Start from the static solution, tiled over t. It has F_α = F_β = 0 exactly: the λ = ∞ point.
+2. Lower λ on a geometric grid (`weight_time_lambda_grid`, default 10^{6..−6} relative to the static F_fit),
+   warm-starting each point from the previous one, plus `weight_time_starts` (default 4) perturbed starts per point.
+3. Each point is a KKT point of the ε-constraint problem `min F_fit s.t. F_α ≤ ε` with ε = F_α(θ_λ) and multiplier
+   μ = λ, so the front carries its slope for free.
+4. Where consecutive points jump in ε by more than a factor `weight_time_gap` (default 10), the penalty path has
+   skipped a non-convex part. Fill it with ε-constraint solves: an augmented Lagrangian on the one scalar
+   constraint, with SPG as the inner solver.
+5. On problems with at most `weight_time_polish_max_vars` variables (default 2000), polish the selected point with
+   basin SLSQP on the ε-constraint form, and compare its multiplier with λ as a self-check (A9).
+
+**Selection:**
+
+- `cv`: leave out one **interior** time at a time; refit at each λ of the grid; predict the left-out values with the
+  weights interpolated piecewise-linearly in τ (this keeps the simplex); score with the preset's loss; take the λ
+  with the lowest mean score.
+- `knee`: Kneedle (Satopää et al. 2011) on the normalised (F_α, F_fit) curve.
+
+The manifest records the rule and the chosen point.
+
+**Uncertainty:** the band at each (edge, t) is min/max over the accepted starts of the chosen point. Accepted =
+projected-gradient KKT passed ∧ Φ within `BAND_REL` of the best. Report the per-edge total variation and max |Δα|.
+
+**Outputs (additive, contract 1.3):**
+
+- 1.2 tables unchanged, holding the static (λ = ∞) solution;
+- `edge_weights_t` (edge × t: `alpha`, `alpha_lo`, `alpha_hi`, `baseline_share`, `conditional`);
+- `regulator_weights_t` (regulator × component × t: `beta`, band, `beta_status`);
+- `pareto_front` (point: `lambda_alpha`, `lambda_beta`, `eps_alpha`, `eps_beta`, `F_fit`, `F_alpha`, `F_beta`,
+  `kkt_passed`, `cv_score`, `selected`, `source = path | gap_fill`);
+- `edge_variation`.
+
+Matching workbook sheets: Alpha(t), Beta(t), Pareto Front, Edge Variation. Write `contract/{kinopt,tfopt}/1.3/` as
+1.2 plus these tables, and reading 1.2 must still work.
+
+**Interpretation note (goes in the docs):** the model is algebraic, with no delays or decay. Part of any α(t)
+variation may be missing kinetics. Cross-validation reduces this but doesn't remove it.
+
+## 7. Kernels and SIMD
+
+**Layout:** every series is a row of T values padded with zeros to a multiple of **W = 4**, in one contiguous
+`Vec<f64>` per matrix. Sparse structure is CSR over (target → edges) and (regulator → components). Padded entries
+are masked out of every loss and penalty. Inputs are checked finite before any kernel runs.
+
+**The hot operations** (one set for both modes; static broadcasts a scalar weight, smooth uses a per-t weight row):
+
+1. `act`: Aⱼ = Σₛ βⱼₛ ⊙ Xⱼₛ
+2. `pred`: zₖ = bₖ + Σⱼ αₖⱼ ⊙ Aⱼ, then g
+3. `resid`: d, ρ, ρ′, g′ → r
+4. `back_alpha`: Σₜ r·A (static) or r ⊙ A (smooth)
+5. `back_u`: uⱼ = Σₖ αₖⱼ ⊙ rₖ
+6. `back_beta`: Σₜ u·X or u ⊙ X
+
+**Implementations:** `scalar` (the reference), `avx2` (`core::arch::x86_64`, `#[target_feature(enable = "avx2")]`,
+f64x4), `neon` (2 × float64x2), `simd128` (2 × f64x2). Runtime dispatch with `is_x86_feature_detected!("avx2")`;
+`--kernel scalar|avx2|neon|simd128|auto`, recorded in the manifest.
+
+**Bit-identity (A4):**
+
+- element-wise operations are identical by IEEE 754;
+- every reduction over t uses **4 accumulators by t mod 4 in every implementation**, the scalar reference
+  included, combined as (s₀ + s₁) + (s₂ + s₃);
+- reductions over rows run sequentially in row order;
+- no FMA, no `mul_add`, no fast-math;
+- `ln`, `exp`, `atan` and `log1p` are libm scalars, applied per lane; `sqrt` may be SIMD (it is exact).
+
+So scalar = AVX2 = NEON = simd128 bit for bit, and native = wasm.
+
+**Allocation:** none in the hot loop; one workspace per thread.
+
+## 8. Crates (chosen 2026-12-28; versions are what resolved and built that day)
+
+| Purpose | Crate | Notes |
+|---|---|---|
+| Static solver | `basin 4.2` (no features, Vec backend) | SLSQP; multipliers exposed; pure Rust; wasm |
+| Maths | `libm 0.2` | same bits on every target |
+| Config / JSON | `toml 1`, `serde 1`, `serde_json 1` (`float_roundtrip`) | |
+| Inputs | `calamine 0.41`, `csv 1`, `parquet 60` + `arrow-array` / `arrow-schema 60` (`arrow`, `snap`) | all build for wasm32 (checked) |
+| Outputs | `rust_xlsxwriter 0.107`, `zip 9` (`deflate-flate2`), `sha2 0.11` | wasm32 checked |
+| Plots | `charton 0.10`, `svg2pdf 0.13`, `resvg 0.45` (feature `plots`) | alignwave's set; embedded font |
+| Parallel | `rayon 1` (feature `native`) | wasm: a JS Web Worker pool, one start or fold per job |
+| CLI | `clap 4`, `indicatif 0.18` | |
+| Python | `pyo3 0.30` (abi3-py311), `numpy 0.30`, maturin | own workspace, as pkt-py |
+| wasm | `wasm-bindgen =0.2.131`, `serde-wasm-bindgen 0.6` | pin the CLI to the same version |
+| Tests / benches | `num-dual 0.16`, `proptest 1`, `criterion 0.5`, `wasm-bindgen-test` | criterion 0.5, not 0.8 (alignwave: aarch64 check) |
+
+**Rejected:**
+
+- faer: not needed, since basin's SLSQP has its own dense code;
+- nlopt: C, no wasm;
+- ripopt: EPL-2.0;
+- clarabel: convex only;
+- polars: heavy, awkward in wasm;
+- pulp / wide / `std::simd`: rule 8 wants explicit kernels with a fixed reduction order;
+- Enzyme: nightly, no wasm.
+
+**Hand-written:** kernels, projections, SPG, KKT, RNG, Kneedle, PCHIP (SciPy `PchipInterpolator`'s algorithm, end
+conditions included: TFOpt `prepare`/`tfseries` and KinOpt `drive` use it; A1 checks it against SciPy), discrete Fréchet.
+
+## 9. Front ends
+
+- **CLI** `ptmweight`:
+  - `ptmweight kinopt run <config.toml>`, `ptmweight tfopt run <config.toml>`;
+  - `ptmweight kinopt example <dir>` / `ptmweight tfopt example <dir>` (the same invented examples as the Python
+    `example` commands);
+  - `ptmweight check-bundle <zip>`;
+  - `--threads`, `--kernel`, `--no-plots`, `--no-bundle`.
+- **Progress:** one `ProgressEvent` stream (stage, start i/n, front point i/n), shown with indicatif in the CLI and
+  forwarded to Python callbacks and the wasm worker.
+- **Python** `ptmweight`: `KinOpt.from_config(path).run()`, `TFOpt.from_study(path).run()`, returning a result
+  with `.alpha`, `.beta`, `.estimated`, `.front` as NumPy arrays or dicts of columns, and `.write(results_dir)`. No
+  pandas dependency.
+- **wasm** `ptmweight-wasm`:
+  - takes input bytes (xlsx, csv, parquet, toml) and returns bundle and workbook bytes, with no file system and no
+    network;
+  - jobs per start, CV fold or front point go to a worker pool driven from JS, with a small `worker-pool.js` and a
+    Node test;
+  - the UI thread never runs a fit.
+
+## 10. Correctness strategy
+
+1. Parse parity: the matrices built from a reference study equal the Python tool's (via its Observed sheet and
+   edge list).
+2. Objective parity at fixed points: the Rust objective at Python's selected x (read from its workbook) and at
+   random feasible points (A1).
+3. Gradient checks (A2). 4. Kernel bit-identity (A4). 5. Same optimum on the reference studies (A3).
+6. Bundle check by the Python `check_bundle` (A6). 7. Smooth mode: λ = ∞ reproduces static exactly (A7);
+   synthetic recovery of a known α(t) (A8); projection properties (A10).
+
+Reference studies are the owner's (e.g. `~/Documents/pipeline-inputs/` and the phoskintime-studies folders). The
+agent asks the owner for their paths and never copies them into the repo.
+
+## 11. Licence and credit
+
+BSD-3-Clause. LICENSE carries "Copyright (c) 2025-2026, Abhinav Mishra" and, for the TFOpt-derived parts,
+"Copyright (c) 2025-2026, Philomina Lillie Normann and Abhinav Mishra". The README credits TFOpt's original core
+implementation by Philomina Lillie Normann (as TFOpt's `minfn.py` does); any further credit is the owner's to word.

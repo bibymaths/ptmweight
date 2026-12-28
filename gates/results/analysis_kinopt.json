@@ -1,0 +1,918 @@
+{
+ "check": "analysis_kinopt",
+ "status": "pass",
+ "verdict_mode": "stable_ties",
+ "tolerance": "floats |a-b| <= 1e-9*max(|a|,1e-300); strings, ints, bools, nulls exact",
+ "command": ".ref-env/bin/python -I gates/analysis_kinopt.py",
+ "results": [
+  {
+   "case": "kinopt Pinto2023 defaults",
+   "stable_ties": {
+    "kinase_activity": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "status": "pass",
+     "rows": 3,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "contributions": {
+     "status": "pass",
+     "rows": 192,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockouts": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_dominance": {
+     "status": "pass",
+     "rows": 128,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "edge_load": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_load": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "bound_pressure": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_nodes": {
+     "status": "pass",
+     "rows": 33,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "status": "pass",
+     "rows": 0,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    }
+   },
+   "as_released": {
+    "kinase_activity": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "status": "pass",
+     "rows": 3,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "contributions": {
+     "status": "pass",
+     "rows": 192,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockouts": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "status": "fail",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": [
+      "protein: 20 rows differ",
+      "psite: 20 rows differ",
+      "site_id: 20 rows differ",
+      "gene: 20 rows differ"
+     ]
+    },
+    "target_dominance": {
+     "status": "pass",
+     "rows": 128,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "edge_load": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_load": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "bound_pressure": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_nodes": {
+     "status": "pass",
+     "rows": 33,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "status": "pass",
+     "rows": 0,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    }
+   },
+   "reference_bundle_information": {
+    "kinase_activity": {
+     "equal_at_tolerance": true,
+     "rows": 6,
+     "max_rel_diff": 1.2765684007112057e-11,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "equal_at_tolerance": true,
+     "rows": 1,
+     "max_rel_diff": 2.260166218012257e-11,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "equal_at_tolerance": true,
+     "rows": 3,
+     "max_rel_diff": 4.2175239496005925e-11,
+     "differences": []
+    },
+    "contributions": {
+     "equal_at_tolerance": true,
+     "rows": 192,
+     "max_rel_diff": 1.2765684007112057e-11,
+     "differences": []
+    },
+    "knockouts": {
+     "equal_at_tolerance": true,
+     "rows": 32,
+     "max_rel_diff": 1.1212931283822438e-11,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "equal_at_tolerance": false,
+     "rows": 32,
+     "max_rel_diff": 4.403025344392904e-12,
+     "differences": [
+      "protein: 20 rows differ",
+      "psite: 20 rows differ",
+      "site_id: 20 rows differ",
+      "gene: 20 rows differ"
+     ]
+    },
+    "target_dominance": {
+     "equal_at_tolerance": true,
+     "rows": 128,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "equal_at_tolerance": true,
+     "rows": 32,
+     "max_rel_diff": 1.1212931283822438e-11,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "equal_at_tolerance": true,
+     "rows": 32,
+     "max_rel_diff": 1.4447063970563925e-10,
+     "differences": []
+    },
+    "edge_load": {
+     "equal_at_tolerance": true,
+     "rows": 32,
+     "max_rel_diff": 4.403025344392904e-12,
+     "differences": []
+    },
+    "kinase_load": {
+     "equal_at_tolerance": true,
+     "rows": 1,
+     "max_rel_diff": 1.1212931283822438e-11,
+     "differences": []
+    },
+    "bound_pressure": {
+     "equal_at_tolerance": true,
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "equal_at_tolerance": true,
+     "rows": 32,
+     "max_rel_diff": 4.403025344392904e-12,
+     "differences": []
+    },
+    "network_nodes": {
+     "equal_at_tolerance": true,
+     "rows": 33,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "equal_at_tolerance": true,
+     "rows": 0,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "equal_at_tolerance": true,
+     "rows": 32,
+     "max_rel_diff": 9.939760107478593e-11,
+     "differences": []
+    }
+   }
+  },
+  {
+   "case": "kinopt Pinto2023 baseline_share",
+   "stable_ties": {
+    "kinase_activity": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "status": "pass",
+     "rows": 3,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "contributions": {
+     "status": "pass",
+     "rows": 192,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockouts": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_dominance": {
+     "status": "pass",
+     "rows": 128,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "edge_load": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_load": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "bound_pressure": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_nodes": {
+     "status": "pass",
+     "rows": 33,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "status": "pass",
+     "rows": 0,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    }
+   },
+   "as_released": {
+    "kinase_activity": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "status": "pass",
+     "rows": 3,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "contributions": {
+     "status": "pass",
+     "rows": 192,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockouts": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "status": "fail",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": [
+      "protein: 8 rows differ",
+      "psite: 9 rows differ",
+      "site_id: 9 rows differ",
+      "gene: 8 rows differ"
+     ]
+    },
+    "target_dominance": {
+     "status": "pass",
+     "rows": 128,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "edge_load": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_load": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "bound_pressure": {
+     "status": "pass",
+     "rows": 1,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_nodes": {
+     "status": "pass",
+     "rows": 33,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "status": "pass",
+     "rows": 0,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "status": "pass",
+     "rows": 32,
+     "max_rel_diff": 0.0,
+     "differences": []
+    }
+   }
+  },
+  {
+   "case": "kinopt fixture files, clip, cauchy",
+   "stable_ties": {
+    "kinase_activity": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "status": "pass",
+     "rows": 3,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "contributions": {
+     "status": "pass",
+     "rows": 15,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockouts": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "status": "pass",
+     "rows": 8,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_dominance": {
+     "status": "pass",
+     "rows": 16,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "edge_load": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_load": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "bound_pressure": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_nodes": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "status": "pass",
+     "rows": 0,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    }
+   },
+   "as_released": {
+    "kinase_activity": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "status": "pass",
+     "rows": 3,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "contributions": {
+     "status": "pass",
+     "rows": 15,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockouts": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "status": "pass",
+     "rows": 8,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_dominance": {
+     "status": "pass",
+     "rows": 16,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "edge_load": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_load": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "bound_pressure": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_nodes": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "status": "pass",
+     "rows": 0,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    }
+   }
+  },
+  {
+   "case": "kinopt fixture files, control_protein",
+   "stable_ties": {
+    "kinase_activity": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "status": "pass",
+     "rows": 3,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "contributions": {
+     "status": "pass",
+     "rows": 15,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockouts": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "status": "pass",
+     "rows": 8,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_dominance": {
+     "status": "pass",
+     "rows": 16,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "edge_load": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_load": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "bound_pressure": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_nodes": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    }
+   },
+   "as_released": {
+    "kinase_activity": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_activity_summary": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_site_detail": {
+     "status": "pass",
+     "rows": 3,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "contributions": {
+     "status": "pass",
+     "rows": 15,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockouts": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "knockout_matrix": {
+     "status": "pass",
+     "rows": 8,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_dominance": {
+     "status": "pass",
+     "rows": 16,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "target_fragility": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "observed_vs_reconstructed": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "edge_load": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "kinase_load": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "bound_pressure": {
+     "status": "pass",
+     "rows": 2,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_edges": {
+     "status": "pass",
+     "rows": 5,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "network_nodes": {
+     "status": "pass",
+     "rows": 6,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "control_dag": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    },
+    "curve_similarity": {
+     "status": "pass",
+     "rows": 4,
+     "max_rel_diff": 0.0,
+     "differences": []
+    }
+   }
+  }
+ ]
+}

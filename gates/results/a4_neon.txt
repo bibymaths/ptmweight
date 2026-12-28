@@ -4,4 +4,4 @@ test time_resolved_ops_are_bit_identical ... ok
 test ops_are_bit_identical ... ok
 test objective_is_bit_identical ... ok
 test smooth_objective_is_bit_identical ... ok
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.83s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s

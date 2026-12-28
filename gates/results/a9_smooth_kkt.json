@@ -8,7 +8,7 @@
       "case": "kinopt ",
       "n_vars": 32,
       "F_static": 4.640680957736051,
-      "front_wall_s_info": 0.272746831,
+      "front_wall_s_info": 0.280973104,
       "points": [
         {
           "source": "path",
@@ -437,7 +437,7 @@
       "case": "kinopt weight_time_vary = \"alpha_beta\"",
       "n_vars": 42,
       "F_static": 4.640680957736051,
-      "front_wall_s_info": 0.397800399,
+      "front_wall_s_info": 0.402926102,
       "points": [
         {
           "source": "path",
@@ -866,7 +866,7 @@
       "case": "kinopt loss_type = \"base\"\nweight_time_metric = \"linear\"",
       "n_vars": 32,
       "F_static": 6.788015119549929,
-      "front_wall_s_info": 0.026446117,
+      "front_wall_s_info": 0.026862634,
       "points": [
         {
           "source": "path",
@@ -1235,7 +1235,7 @@
       "case": "tfopt ",
       "n_vars": 69,
       "F_static": 0.3152726672525366,
-      "front_wall_s_info": 0.968845554,
+      "front_wall_s_info": 1.007489915,
       "points": [
         {
           "source": "path",
@@ -1664,7 +1664,7 @@
       "case": "tfopt weight_time_vary = \"alpha_beta\"",
       "n_vars": 117,
       "F_static": 0.3152726672525366,
-      "front_wall_s_info": 17.223179832,
+      "front_wall_s_info": 16.676653295,
       "points": [
         {
           "source": "path",
@@ -2093,7 +2093,7 @@
       "case": "tfopt loss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\"",
       "n_vars": 69,
       "F_static": 0.31526995592239165,
-      "front_wall_s_info": 4.604462014,
+      "front_wall_s_info": 4.205732008,
       "points": [
         {
           "source": "path",

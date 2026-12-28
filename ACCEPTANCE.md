@@ -1,6 +1,6 @@
 # ACCEPTANCE — tolerances (fixed before measuring)
 
-Proposed 2026-12-28; the owner confirms or changes them **before the first measurement**. After that, a tolerance
+Proposed 2026-12-28; **confirmed by the owner 2026-12-28, unchanged.** The owner confirms or changes them **before the first measurement**. After that, a tolerance
 changes only by an owner amendment, recorded below with what had been measured before it. Reference: the sdists
 of kinopt 0.14.0 and tfopt 0.4.0 in `.ref-env` (SciPy and JAX as their pins resolve; record the versions).
 

@@ -53,7 +53,7 @@ regulation). The network sign is recorded with the edge and is never used by the
 | Transform default | `none` | `clip` |
 | α prior | ptmlink `alpha_prior` + `alpha_prior_strength` | none |
 | Scaling | `scaling_method` (`none` default; `min_max`, `log`, `temporal`, `segmented`, … as in the source) | none |
-| Missing regulator data | `kinase_data_fallback = drop \| error \| drop_targets`, `estimate_missing_kinases`, `control_protein` | `tf_data_fallback = drop \| error \| drop_targets`, `fill_gaps` |
+| Missing regulator data | `kinase_data_fallback = drop \| error \| drop_sites`, `estimate_missing_kinases`, `control_protein` | `tf_data_fallback = drop \| error \| drop_targets`, `fill_gaps` |
 | Starts | `init_strategy = hybrid` (uniform with p = 0.25, else jitter), `jitter_scale`, `start_seed`, `base_seed`, `n_starts = 64` | x0 decoded from uniform(0.25, 0.75), then uniform with `p_random = 0.3` else jitter `jitter_scale`, projected onto the feasible set; `start_seed`, `seed`, `n_starts = 64` |
 | SLSQP accuracy | `1e-12` (`SLSQP_FTOL`) | `tol` (default `1e-10`) |
 

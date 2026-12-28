@@ -2,7 +2,8 @@
 
 ## Now
 Task 1 (model and config): `config` (both `RunConfig`s, smooth settings, §0 refusals) and `problem` (padded rows,
-CSR) done with tests; stopped on spec correction 1 below.
+CSR) done with tests.
+Task 2 (inputs) next.
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -32,10 +33,9 @@ CSR) done with tests; stopped on spec correction 1 below.
   licences checked (`cargo deny check licenses`: ok).
 
 ## Spec corrections
-1. (task 1, open) Spec §1.1 lists kinopt's `kinase_data_fallback = drop | error | drop_targets`. KinOpt 0.14.0
+1. (task 1, closed 2026-12-28: owner confirmed; spec §1.1 corrected) Spec §1.1 lists kinopt's `kinase_data_fallback = drop | error | drop_targets`. KinOpt 0.14.0
    (`kinopt/inputs/prepare.py`, `KINASE_DATA_FALLBACKS`) has `drop | error | drop_sites`; `drop_targets` is
-   TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt. Waiting on the
-   owner to confirm the spec text change.
+   TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- Spec correction 1.
+(none)

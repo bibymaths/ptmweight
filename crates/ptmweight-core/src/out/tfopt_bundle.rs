@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::{json, Value};
 
+use crate::analysis::tfopt as analysis;
 use crate::config::TfoptConfig;
 use crate::inputs::kinopt::{py_json_dumps, py_json_dumps_sorted};
 use crate::inputs::tfopt::TfoptInputs;
@@ -681,6 +682,57 @@ pub fn tfopt_bundle(
                 ),
             ),
     ));
+
+    // the analyses of `network_readout`, `_network_tables` and `curve_similarity`, from the same series
+    let obs = sheet("Observed");
+    let ocols: Vec<Vec<Option<f64>>> = (0..times.len())
+        .map(|i| f64s(obs, &obs.columns[1 + i].0))
+        .collect();
+    let comps: Vec<analysis::Component> = (0..btf.len())
+        .map(|q| analysis::Component {
+            tf: btf[q].clone().unwrap_or_default(),
+            psite: bsite[q].clone().unwrap_or_default(),
+            beta: bvals[q].unwrap(),
+            series: l.x[q * l.tp..q * l.tp + l.t].to_vec(),
+            source: sources[q].clone(),
+            site_id: bsid[q].clone(),
+        })
+        .collect();
+    let targets: Vec<analysis::Target> = inputs
+        .targets
+        .iter()
+        .enumerate()
+        .map(|(k, tg)| {
+            let r = l.edge_ptr[k]..l.edge_ptr[k + 1];
+            analysis::Target {
+                mrna: tg.mrna.clone(),
+                observed: ocols.iter().map(|c| c[k].unwrap_or(f64::NAN)).collect(),
+                estimated: tcols.iter().map(|c| c[k].unwrap_or(f64::NAN)).collect(),
+                baseline: if has_baseline && !r.is_empty() {
+                    bsh[r.start].unwrap()
+                } else {
+                    0.0
+                },
+                edges: r
+                    .map(|e| (l.regulators[l.edge_reg[e]].clone(), av[e].unwrap()))
+                    .collect(),
+            }
+        })
+        .collect();
+    let (analysis_tables, analysis_warnings) = analysis::analyze(
+        times,
+        cfg.prediction_transform,
+        lower,
+        upper,
+        3,
+        3,
+        &comps,
+        &targets,
+    );
+    tables.extend(analysis_tables);
+    for w in analysis_warnings {
+        warnings.push(json!({"code": "analysis", "message": w}));
+    }
 
     // provenance, with the run's paths made shareable
     let shared = shared_paths(rc);

@@ -89,6 +89,13 @@ Next: task 7 (analyses).
   same text, so the hash equals the reference's (rule 4). The bundle's run_config/config record shareable paths
   (`_shared_paths`, `os.path.abspath` against the working folder). As R20: no `logs/`, Warnings in the manifest,
   ptmweight's repository, no `doi`.
+- R24 (task 7b, TFOpt analyses): the 12 analysis tables are computed from the series in memory (as R21), in
+  `analysis::tfopt`, with `analyze`'s defaults (bound_tol 1e-6, 3 early and 3 late points, no renormalisation).
+  Ties in pandas' `sort_values` (regulatory_load by total load, curve_similarity by rank) keep the input order
+  (pandas' quicksort is not stable past 16 rows; a tie needs equal floats). The "no fitted beta" warnings follow
+  the Alpha order (TFOpt iterates a `set`). Value check (`gates/analysis_tfopt.py`): TFOpt's own `analyze`,
+  `_network_tables` and `curve_similarity` on ptmweight's workbook, with the model's series patched in for
+  `workbook_signals` (no inputs/input1.csv, R21). Cost if wrong: tie order of equal loads or distances.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 

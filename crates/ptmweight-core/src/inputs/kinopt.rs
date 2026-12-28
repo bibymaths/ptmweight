@@ -23,7 +23,7 @@ mod prepare;
 mod prior;
 mod scale;
 mod study;
-mod text;
+pub(crate) mod text;
 mod timecols;
 mod values;
 

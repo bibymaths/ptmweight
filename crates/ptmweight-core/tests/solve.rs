@@ -462,3 +462,46 @@ fn fixed_grad_inf_is_the_gradient_of_the_fixed_betas() {
         );
     }
 }
+
+#[test]
+fn kkt_detail_reports_the_multipliers() {
+    use ptmweight_core::solve::kkt::kkt_detail;
+    // x0 at its lower bound, x1 free, x2 at its upper bound (its own group, target 1): λ, μ_l, μ_u close ∇f + Aᵀλ − μ_l + μ_u = 0
+    let groups = vec![(vec![0, 1], 1.0), (vec![2], 1.0)];
+    let (lo, hi) = (vec![0.0, 0.0, -4.0], vec![1.0, 1.0, 1.0]);
+    let (g, x) = ([0.5, 0.2, -0.7], [0.0, 1.0, 1.0]);
+    let d = kkt_detail(&g, &x, &groups, &lo, &hi, Multipliers::Estimated, 0.7);
+    assert!(d.report.passed && !d.report.solver, "{:?}", d.report);
+    assert_eq!(d.active_lower, vec![0]);
+    assert_eq!(d.active_upper, vec![1, 2]);
+    // x1 = 1 is at its upper bound as well, with a zero multiplier
+    for i in 0..3 {
+        let lam = if i < 2 { d.lambda[0] } else { d.lambda[1] };
+        assert!(
+            (g[i] + lam - d.mu_lower[i] + d.mu_upper[i]).abs() < 1e-12,
+            "coordinate {i}: {d:?}"
+        );
+    }
+    assert!(d.mu_lower.iter().chain(&d.mu_upper).all(|&m| m >= 0.0));
+    assert_eq!(
+        (d.mu_lower[2], d.mu_upper[0]),
+        (0.0, 0.0),
+        "only active bounds carry a multiplier"
+    );
+    // the solver's multipliers are used as given (basin's sign), the bound ones from the rest
+    let d = kkt_detail(
+        &g,
+        &x,
+        &groups,
+        &lo,
+        &hi,
+        Multipliers::Solver(&[-0.2, 0.7]),
+        0.7,
+    );
+    assert!(d.report.solver && d.report.passed);
+    assert_eq!(d.lambda, vec![-0.2, 0.7]);
+    assert_eq!(
+        d.report,
+        kkt(&g, &x, &groups, &lo, &hi, Multipliers::Solver(&[-0.2, 0.7]))
+    );
+}

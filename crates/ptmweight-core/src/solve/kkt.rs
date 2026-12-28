@@ -49,6 +49,47 @@ impl KktReport {
     }
 }
 
+/// A verdict with the multipliers behind it (KinOpt's and TFOpt's `KKTReport.multipliers`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct KktDetail {
+    pub report: KktReport,
+    /// One per group, basin's sign (∇f + Aᵀλ − μ_l + μ_u = 0).
+    pub lambda: Vec<f64>,
+    /// Per parameter; 0 where the bound is not active.
+    pub mu_lower: Vec<f64>,
+    pub mu_upper: Vec<f64>,
+    pub active_lower: Vec<usize>,
+    pub active_upper: Vec<usize>,
+}
+
+/// `kkt_scaled` with the multipliers it used.
+pub fn kkt_detail(
+    grad: &[f64],
+    x: &[f64],
+    groups: &[(Vec<usize>, f64)],
+    lower: &[f64],
+    upper: &[f64],
+    lambda: Multipliers,
+    grad_scale: f64,
+) -> KktDetail {
+    match lambda {
+        Multipliers::Estimated => diagnose(grad, x, groups, lower, upper, None, grad_scale),
+        Multipliers::Solver(m) => diagnose(grad, x, groups, lower, upper, Some(m), grad_scale),
+        Multipliers::SolverThenEstimated(m) => {
+            let r = diagnose(grad, x, groups, lower, upper, Some(m), grad_scale);
+            if r.report.passed {
+                return r;
+            }
+            let e = diagnose(grad, x, groups, lower, upper, None, grad_scale);
+            if e.report.passed {
+                e
+            } else {
+                r
+            }
+        }
+    }
+}
+
 /// The verdict at `x` with gradient `grad`. `grad_scale` is ‖∇f‖∞ (it may cover parameters the Python tools carry
 /// and we fix; see `Objective::fixed_grad_inf`).
 pub fn kkt_scaled(
@@ -60,22 +101,7 @@ pub fn kkt_scaled(
     lambda: Multipliers,
     grad_scale: f64,
 ) -> KktReport {
-    match lambda {
-        Multipliers::Estimated => diagnose(grad, x, groups, lower, upper, None, grad_scale),
-        Multipliers::Solver(m) => diagnose(grad, x, groups, lower, upper, Some(m), grad_scale),
-        Multipliers::SolverThenEstimated(m) => {
-            let r = diagnose(grad, x, groups, lower, upper, Some(m), grad_scale);
-            if r.passed {
-                return r;
-            }
-            let e = diagnose(grad, x, groups, lower, upper, None, grad_scale);
-            if e.passed {
-                e
-            } else {
-                r
-            }
-        }
-    }
+    kkt_detail(grad, x, groups, lower, upper, lambda, grad_scale).report
 }
 
 /// `kkt_scaled` with ‖∇f‖∞ of `grad` itself.
@@ -99,25 +125,29 @@ fn diagnose(
     upper: &[f64],
     solver: Option<&[f64]>,
     gnorm: f64,
-) -> KktReport {
+) -> KktDetail {
     let n = x.len();
     let at_l: Vec<bool> = (0..n).map(|i| x[i] - lower[i] <= ACTIVE_TOL).collect();
     let at_u: Vec<bool> = (0..n).map(|i| upper[i] - x[i] <= ACTIVE_TOL).collect();
     let mut shift = vec![0.0; n];
+    let mut lambda = Vec::with_capacity(groups.len());
     for (row, (idx, _)) in groups.iter().enumerate() {
         let lam = match solver {
             Some(m) => m[row],
             None => group_lambda(g, idx, &at_l, &at_u),
         };
+        lambda.push(lam);
         for &i in idx {
             shift[i] = lam;
         }
     }
     let (mut stat, mut dual, mut comp) = (0.0f64, 0.0f64, 0.0f64);
+    let (mut mu_lower, mut mu_upper) = (vec![0.0; n], vec![0.0; n]);
     for i in 0..n {
         let r = g[i] + shift[i];
         let mu_l = if at_l[i] { r.max(0.0) } else { 0.0 };
         let mu_u = if at_u[i] { (-r).max(0.0) } else { 0.0 };
+        (mu_lower[i], mu_upper[i]) = (mu_l, mu_u);
         stat = stat.max((r - mu_l + mu_u).abs());
         dual = dual.max(-mu_l).max(-mu_u);
         comp = comp
@@ -134,7 +164,7 @@ fn diagnose(
         primal = primal.max(lower[i] - x[i]).max(x[i] - upper[i]);
     }
     let dual = dual + 0.0; // no −0.0
-    KktReport {
+    let report = KktReport {
         stationarity: stat,
         primal,
         dual,
@@ -144,6 +174,14 @@ fn diagnose(
             && dual <= DUAL_TOL
             && comp <= COMPLEMENTARY_TOL,
         solver: solver.is_some(),
+    };
+    KktDetail {
+        report,
+        lambda,
+        mu_lower,
+        mu_upper,
+        active_lower: (0..n).filter(|&i| at_l[i]).collect(),
+        active_upper: (0..n).filter(|&i| at_u[i]).collect(),
     }
 }
 

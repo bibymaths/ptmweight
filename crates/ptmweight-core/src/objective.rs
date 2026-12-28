@@ -75,17 +75,17 @@ pub struct Terms {
 
 #[derive(Debug, Clone)]
 pub struct Workspace {
-    terms: Terms,
-    beta: Vec<f64>,
-    a: Vec<f64>,
-    z: Vec<f64>,
-    yhat: Vec<f64>,
-    gp: Vec<f64>,
-    q: Vec<f64>,
-    r: Vec<f64>,
-    u: Vec<f64>,
-    rows: Vec<f64>,
-    g_comp: Vec<f64>,
+    pub(crate) terms: Terms,
+    pub(crate) beta: Vec<f64>,
+    pub(crate) a: Vec<f64>,
+    pub(crate) z: Vec<f64>,
+    pub(crate) yhat: Vec<f64>,
+    pub(crate) gp: Vec<f64>,
+    pub(crate) q: Vec<f64>,
+    pub(crate) r: Vec<f64>,
+    pub(crate) u: Vec<f64>,
+    pub(crate) rows: Vec<f64>,
+    pub(crate) g_comp: Vec<f64>,
 }
 
 fn pvar(v: &[f64]) -> f64 {
@@ -250,6 +250,15 @@ impl Objective {
         &self.settings
     }
 
+    /// The weight s·λ₁ of TFOpt's L1 term on β (loss 5), 0 otherwise.
+    pub(crate) fn l1_weight(&self) -> f64 {
+        self.tf_reg.map_or(0.0, |(l1, _, _)| self.scale * l1)
+    }
+
+    pub(crate) fn has_tf_reg(&self) -> bool {
+        self.tf_reg.is_some()
+    }
+
     /// The penalty scale s (1 for kinopt's weighted loss; otherwise the mean variance over time of the observed).
     pub fn penalty_scale(&self) -> f64 {
         self.scale
@@ -388,50 +397,14 @@ impl Objective {
 
     fn eval(&self, theta: &[f64], mut grad: Option<&mut [f64]>, ws: &mut Workspace) -> f64 {
         let l = &self.layer;
-        let (nt, t, tp) = (l.n_targets(), l.t, l.tp);
+        let tp = l.tp;
         let n_edges = l.edge_reg.len();
         let want_grad = grad.is_some();
         self.forward(theta, ws, want_grad);
-        let q = want_grad.then_some(&mut ws.q[..]);
-        ops::resid(
-            self.kernel,
-            &l.y,
-            &ws.yhat,
-            &self.w,
-            self.rho,
-            self.inv_c,
-            tp,
-            &mut ws.rows,
-            q,
-        );
-        let mut f = ws.rows.iter().sum::<f64>() * self.inv_c;
         ws.terms = Terms::default();
+        let mut f = self.fit_on_yhat(ws, want_grad);
         if let Some(g) = grad.as_deref_mut() {
             g.iter_mut().for_each(|v| *v = 0.0);
-        }
-        // derivative penalty: on ŷ, so it joins q before the chain rule through g
-        if let Some(d) = &self.derivative {
-            let c = d.strength * self.scale / ((nt * (t - 1)) as f64 * d.variance);
-            let mut acc = 0.0;
-            for k in 0..nt {
-                let y = &ws.yhat[k * tp..k * tp + t];
-                for i in 0..t - 1 {
-                    let e = d.slopes[k * (t - 1) + i] - (y[i + 1] - y[i]) / d.dtau[i];
-                    acc += e * e;
-                    if want_grad {
-                        let gq = 2.0 * c * e / d.dtau[i];
-                        ws.q[k * tp + i + 1] -= gq;
-                        ws.q[k * tp + i] += gq;
-                    }
-                }
-            }
-            f += acc * c;
-            ws.terms.derivative = Some(acc * c);
-        }
-        if let Some(g) = grad.as_deref_mut() {
-            for i in 0..ws.r.len() {
-                ws.r[i] = ws.q[i] * ws.gp[i];
-            }
             let (ga, gb) = g[..l.n_alpha()].split_at_mut(n_edges);
             ops::back_alpha(
                 self.kernel,
@@ -460,19 +433,93 @@ impl Objective {
                 }
             }
         }
-        // penalties on θ, in closed form
+        let p = self.penalties(theta, grad, 1.0, false);
+        for v in [p.tf_reg, p.alpha_prior, p.alpha_uniform, p.beta_uniform]
+            .into_iter()
+            .flatten()
+        {
+            f += v;
+        }
+        ws.terms = Terms {
+            derivative: ws.terms.derivative,
+            ..p
+        };
+        f
+    }
+
+    /// The data term and the derivative penalty from ŷ (after `forward`); with `want_grad`, also r = ∂F/∂z into
+    /// `ws.r` (needs g′ in `ws.gp`). Sets `ws.terms.derivative`.
+    pub(crate) fn fit_on_yhat(&self, ws: &mut Workspace, want_grad: bool) -> f64 {
+        let l = &self.layer;
+        let (nt, t, tp) = (l.n_targets(), l.t, l.tp);
+        let q = want_grad.then_some(&mut ws.q[..]);
+        ops::resid(
+            self.kernel,
+            &l.y,
+            &ws.yhat,
+            &self.w,
+            self.rho,
+            self.inv_c,
+            tp,
+            &mut ws.rows,
+            q,
+        );
+        let mut f = ws.rows.iter().sum::<f64>() * self.inv_c;
+        // derivative penalty: on ŷ, so it joins q before the chain rule through g
+        if let Some(d) = &self.derivative {
+            let c = d.strength * self.scale / ((nt * (t - 1)) as f64 * d.variance);
+            let mut acc = 0.0;
+            for k in 0..nt {
+                let y = &ws.yhat[k * tp..k * tp + t];
+                for i in 0..t - 1 {
+                    let e = d.slopes[k * (t - 1) + i] - (y[i + 1] - y[i]) / d.dtau[i];
+                    acc += e * e;
+                    if want_grad {
+                        let gq = 2.0 * c * e / d.dtau[i];
+                        ws.q[k * tp + i + 1] -= gq;
+                        ws.q[k * tp + i] += gq;
+                    }
+                }
+            }
+            f += acc * c;
+            ws.terms.derivative = Some(acc * c);
+        }
+        if want_grad {
+            for i in 0..ws.r.len() {
+                ws.r[i] = ws.q[i] * ws.gp[i];
+            }
+        }
+        f
+    }
+
+    /// The penalties on θ (our static layout), in closed form; each gradient entry is scaled by `gscale` and added
+    /// to `grad`. With `no_l1_grad`, TFOpt's L1 term on β is left out of the gradient (the proximal step of the
+    /// smooth mode takes it); its value is always counted.
+    pub(crate) fn penalties(
+        &self,
+        theta: &[f64],
+        mut grad: Option<&mut [f64]>,
+        gscale: f64,
+        no_l1_grad: bool,
+    ) -> Terms {
+        let l = &self.layer;
+        let nt = l.n_targets();
+        let mut out = Terms::default();
         if let Some((l1, l2, constant)) = self.tf_reg {
             let (mut s1, mut s2) = (0.0, 0.0);
             for (i, &b) in theta[l.n_alpha()..].iter().enumerate() {
                 s1 += b.abs();
                 s2 += b * b;
                 if let Some(g) = grad.as_deref_mut() {
-                    g[l.n_alpha() + i] +=
-                        self.scale * (l1 * if b >= 0.0 { 1.0 } else { -1.0 } + 2.0 * l2 * b);
+                    let g1 = if no_l1_grad {
+                        0.0
+                    } else {
+                        l1 * if b >= 0.0 { 1.0 } else { -1.0 }
+                    };
+                    g[l.n_alpha() + i] += gscale * (self.scale * (g1 + 2.0 * l2 * b));
                 }
             }
-            f += self.scale * (l1 * s1 + l2 * s2 + constant);
-            ws.terms.tf_reg = Some(self.scale * (l1 * s1 + l2 * s2 + constant));
+            out.tf_reg = Some(self.scale * (l1 * s1 + l2 * s2 + constant));
         }
         if let Some((strength, mean)) = &self.settings.alpha_prior {
             let c = strength / nt as f64;
@@ -481,11 +528,10 @@ impl Objective {
                 let d = theta[e] - m;
                 acc += d * d;
                 if let Some(g) = grad.as_deref_mut() {
-                    g[e] += 2.0 * c * d;
+                    g[e] += gscale * (2.0 * c * d);
                 }
             }
-            f += c * acc;
-            ws.terms.alpha_prior = Some(c * acc);
+            out.alpha_prior = Some(c * acc);
         }
         if let Some(lam) = self.settings.alpha_uniform {
             let c = lam * self.scale / nt as f64;
@@ -495,12 +541,11 @@ impl Objective {
                     let d = theta[e] - tgt;
                     acc += d * d;
                     if let Some(g) = grad.as_deref_mut() {
-                        g[e] += 2.0 * c * d;
+                        g[e] += gscale * (2.0 * c * d);
                     }
                 }
             }
-            f += c * acc;
-            ws.terms.alpha_uniform = Some(c * acc);
+            out.alpha_uniform = Some(c * acc);
         }
         if let Some(lam) = self.settings.beta_uniform {
             let c = lam * self.scale / self.n_multi.max(1) as f64;
@@ -511,13 +556,12 @@ impl Objective {
                     let d = theta[p] - 1.0 / (p1 - p0) as f64;
                     acc += d * d;
                     if let Some(g) = grad.as_deref_mut() {
-                        g[p] += 2.0 * c * d;
+                        g[p] += gscale * (2.0 * c * d);
                     }
                 }
             }
-            f += c * acc;
-            ws.terms.beta_uniform = Some(c * acc);
+            out.beta_uniform = Some(c * acc);
         }
-        f
+        out
     }
 }

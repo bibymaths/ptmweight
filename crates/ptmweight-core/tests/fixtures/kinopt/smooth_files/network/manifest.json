@@ -1,0 +1,5 @@
+{"format": "ptmweave-network/1", "ptmweave_version": "invented", "created": "2026-01-01",
+ "input": {"file": null, "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "rows": 6},
+ "sources": {"inv": {"score_kind": "count", "score_range": [0, null], "version": "1", "licence": "CC0-1.0", "non_commercial": false}},
+ "unmapped": [], "licences": {"licences": ["CC0-1.0"], "non_commercial": false, "no_redistribution": false},
+ "counts": {"nodes": 10, "edges": 9}}

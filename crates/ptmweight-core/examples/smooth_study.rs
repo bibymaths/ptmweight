@@ -1,0 +1,87 @@
+//! Gates A7 and A9 on a study (Pinto2023): `smooth_study <kinopt|tfopt> <study folder> [<settings as TOML>]` runs the
+//! static solve, the smooth front (weight_time_mode = "smooth", the other settings the study's or the defaults) and
+//! the polish of every finite point, and prints the A7/A9 verdicts with wall times as JSON.
+use std::path::Path;
+use std::time::Instant;
+
+use ptmweight_core::config::{KinoptConfig, TfoptConfig, WeightTimeConfig};
+use ptmweight_core::inputs::{kinopt, tfopt};
+use ptmweight_core::presets::{kinopt_fit, tfopt_fit, StaticFit};
+use ptmweight_core::smooth::front::{front, polish, FrontSettings};
+use ptmweight_core::smooth::objective::SmoothObjective;
+use ptmweight_core::solve::solve_static;
+use serde_json::json;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (preset, folder) = (args[0].as_str(), Path::new(&args[1]));
+    let mut table: toml::Table = match preset {
+        "kinopt" => kinopt::study_settings(folder).unwrap().unwrap_or_default(),
+        _ => toml::Table::new(),
+    };
+    table.insert("weight_time_mode".into(), "smooth".into());
+    if let Some(s) = args.get(2) {
+        table.extend(s.parse::<toml::Table>().expect("settings"));
+    }
+    let clock = Instant::now();
+    let (fit, wt, settings): (StaticFit, WeightTimeConfig, FrontSettings) = match preset {
+        "kinopt" => {
+            let (cfg, _) = KinoptConfig::from_toml_table(&table).unwrap();
+            let i = kinopt::read_study(folder, None, &cfg).unwrap();
+            let fit = kinopt_fit(&cfg, i.layer, i.alpha_prior.as_deref()).unwrap();
+            (fit, cfg.weight_time.clone(), FrontSettings::kinopt(&cfg))
+        }
+        _ => {
+            let (cfg, _) = TfoptConfig::from_toml_table(&table).unwrap();
+            let condition = table.get("condition").and_then(|v| v.as_str());
+            let i =
+                tfopt::read_study(folder, condition, &cfg).unwrap_or_else(|e| panic!("{}", e.0));
+            let fit = tfopt_fit(&cfg, i.layer).unwrap();
+            (fit, cfg.weight_time.clone(), FrontSettings::tfopt(&cfg))
+        }
+    };
+    let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    let best = sol.selected();
+    let static_s = clock.elapsed().as_secs_f64();
+    let so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, &wt).unwrap();
+    let clock = Instant::now();
+    let f = front(&so, &best.x, best.kkt.passed, &settings);
+    let front_s = clock.elapsed().as_secs_f64();
+    // A7
+    let p0 = &f.points[0];
+    let tiled = so.tile(&best.x);
+    let f_static = fit.objective.value(&best.x, &mut fit.objective.workspace());
+    let tile_ok = p0
+        .theta
+        .iter()
+        .zip(&tiled)
+        .all(|(a, b)| a.to_bits() == b.to_bits());
+    let a7 =
+        tile_ok && p0.f_alpha == 0.0 && p0.f_beta == 0.0 && p0.fit.to_bits() == f_static.to_bits();
+    // A9
+    let clock = Instant::now();
+    let mut rows = Vec::new();
+    let mut a9 = true;
+    for p in f.points.iter().skip(1) {
+        let sel = &p.starts[p.selected_start.unwrap()];
+        let pl = polish(&so, p, &settings);
+        let pass = p.kkt_passed && pl.as_ref().is_none_or(|q| q.passed);
+        a9 &= pass;
+        rows.push(json!({
+            "source": p.source.as_str(), "lambda_rel": p.lambda_alpha / f.f_static, "eps": p.eps(), "F_fit": p.fit,
+            "pg": sel.pg, "pg_tol": sel.pg_tol, "kkt_passed": p.kkt_passed, "spg_status": sel.status.as_str(),
+            "iterations": sel.iterations, "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(),
+            "starts": p.starts.len(), "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
+            "polish_mu_rel_err": pl.as_ref().map(|q| q.mu_rel_err), "polish_passed": pl.as_ref().map(|q| q.passed),
+            "pass": pass,
+        }));
+    }
+    let polish_s = clock.elapsed().as_secs_f64();
+    let out = json!({
+        "preset": preset, "n_vars": so.n_vars(), "times": so.n_times(), "F_static": f_static,
+        "static_kkt_passed": best.kkt.passed, "A7": if a7 { "pass" } else { "fail" },
+        "A9": if a9 { "pass" } else { "fail" }, "static_wall_s": static_s, "front_wall_s": front_s,
+        "polish_wall_s": polish_s, "points": rows,
+    });
+    println!("{}", serde_json::to_string_pretty(&out).unwrap());
+}

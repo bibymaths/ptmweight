@@ -193,3 +193,118 @@ pub fn back_beta(
         }
     }
 }
+
+// The smooth mode (spec §6, §7): the same operations with a per-t weight row in place of a scalar weight. Weight
+// rows have `tp` values like the series; their padding is 0.
+
+/// `act` with per-t β: Aⱼ = Σₛ βⱼₛ ⊙ Xⱼₛ (`beta`: one row per component).
+pub fn act_t(k: Kernel, x: &[f64], comp_ptr: &[usize], beta: &[f64], tp: usize, a: &mut [f64]) {
+    for j in 0..comp_ptr.len() - 1 {
+        let row = &mut a[j * tp..(j + 1) * tp];
+        let (c0, c1) = (comp_ptr[j], comp_ptr[j + 1]);
+        k.vmul(
+            row,
+            &beta[c0 * tp..(c0 + 1) * tp],
+            &x[c0 * tp..(c0 + 1) * tp],
+        );
+        for c in c0 + 1..c1 {
+            k.vaxpy(row, &beta[c * tp..(c + 1) * tp], &x[c * tp..(c + 1) * tp]);
+        }
+    }
+}
+
+/// `pred` with per-t α and b: zₖ = bₖ + Σⱼ αₖⱼ ⊙ Aⱼ (`alpha`: one row per edge; `b`: one row per target).
+pub fn pred_t(
+    k: Kernel,
+    a: &[f64],
+    edge_ptr: &[usize],
+    edge_reg: &[usize],
+    alpha: &[f64],
+    b: Option<&[f64]>,
+    tp: usize,
+    z: &mut [f64],
+) {
+    for i in 0..edge_ptr.len() - 1 {
+        let row = &mut z[i * tp..(i + 1) * tp];
+        match b {
+            Some(b) => row.copy_from_slice(&b[i * tp..(i + 1) * tp]),
+            None => row.iter_mut().for_each(|v| *v = 0.0),
+        }
+        for e in edge_ptr[i]..edge_ptr[i + 1] {
+            let j = edge_reg[e];
+            k.vaxpy(row, &alpha[e * tp..(e + 1) * tp], &a[j * tp..(j + 1) * tp]);
+        }
+    }
+}
+
+/// `back_alpha` per t: ∂F/∂αₖⱼ(t) = rₖ(t) Aⱼ(t); with a baseline share, ∂F/∂bₖ(t) = rₖ(t).
+pub fn back_alpha_t(
+    k: Kernel,
+    r: &[f64],
+    a: &[f64],
+    edge_ptr: &[usize],
+    edge_reg: &[usize],
+    tp: usize,
+    g_alpha: &mut [f64],
+    g_b: Option<&mut [f64]>,
+) {
+    for i in 0..edge_ptr.len() - 1 {
+        let ri = &r[i * tp..(i + 1) * tp];
+        for e in edge_ptr[i]..edge_ptr[i + 1] {
+            let j = edge_reg[e];
+            k.vmul(
+                &mut g_alpha[e * tp..(e + 1) * tp],
+                ri,
+                &a[j * tp..(j + 1) * tp],
+            );
+        }
+    }
+    if let Some(g_b) = g_b {
+        g_b.copy_from_slice(&r[..g_b.len()]);
+    }
+}
+
+/// `back_u` with per-t α: uⱼ = Σₖ αₖⱼ ⊙ rₖ, targets and edges in order.
+pub fn back_u_t(
+    k: Kernel,
+    r: &[f64],
+    alpha: &[f64],
+    edge_ptr: &[usize],
+    edge_reg: &[usize],
+    tp: usize,
+    u: &mut [f64],
+) {
+    u.iter_mut().for_each(|v| *v = 0.0);
+    for i in 0..edge_ptr.len() - 1 {
+        let ri = &r[i * tp..(i + 1) * tp];
+        for e in edge_ptr[i]..edge_ptr[i + 1] {
+            let j = edge_reg[e];
+            k.vaxpy(
+                &mut u[j * tp..(j + 1) * tp],
+                &alpha[e * tp..(e + 1) * tp],
+                ri,
+            );
+        }
+    }
+}
+
+/// `back_beta` per t: ∂F/∂βⱼₛ(t) = uⱼ(t) Xⱼₛ(t), one row per component.
+pub fn back_beta_t(
+    k: Kernel,
+    u: &[f64],
+    x: &[f64],
+    comp_ptr: &[usize],
+    tp: usize,
+    g_comp: &mut [f64],
+) {
+    for j in 0..comp_ptr.len() - 1 {
+        let uj = &u[j * tp..(j + 1) * tp];
+        for c in comp_ptr[j]..comp_ptr[j + 1] {
+            k.vmul(
+                &mut g_comp[c * tp..(c + 1) * tp],
+                uj,
+                &x[c * tp..(c + 1) * tp],
+            );
+        }
+    }
+}

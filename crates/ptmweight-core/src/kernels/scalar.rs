@@ -14,6 +14,20 @@ pub fn axpy(dst: &mut [f64], a: f64, x: &[f64]) {
     }
 }
 
+/// dst = a ⊙ x (per-t weights, smooth mode)
+pub fn vmul(dst: &mut [f64], a: &[f64], x: &[f64]) {
+    for ((d, &w), &v) in dst.iter_mut().zip(a).zip(x) {
+        *d = w * v;
+    }
+}
+
+/// dst += a ⊙ x
+pub fn vaxpy(dst: &mut [f64], a: &[f64], x: &[f64]) {
+    for ((d, &w), &v) in dst.iter_mut().zip(a).zip(x) {
+        *d += w * v;
+    }
+}
+
 /// Σₜ a(t)·b(t): 4 accumulators by t mod 4, combined as (s0 + s1) + (s2 + s3).
 pub fn dot4(a: &[f64], b: &[f64]) -> f64 {
     let mut s = [0.0f64; 4];

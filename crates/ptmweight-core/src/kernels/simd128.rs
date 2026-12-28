@@ -56,6 +56,37 @@ pub fn axpy(dst: &mut [f64], a: f64, x: &[f64]) {
 }
 
 #[target_feature(enable = "simd128")]
+pub fn vmul(dst: &mut [f64], a: &[f64], x: &[f64]) {
+    for ((d, w), v) in dst
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(a.as_chunks::<2>().0)
+        .zip(x.as_chunks::<2>().0)
+    {
+        // SAFETY: the chunks hold 2 f64.
+        unsafe { st(d.as_mut_ptr(), f64x2_mul(ld(w.as_ptr()), ld(v.as_ptr()))) };
+    }
+}
+
+#[target_feature(enable = "simd128")]
+pub fn vaxpy(dst: &mut [f64], a: &[f64], x: &[f64]) {
+    for ((d, w), v) in dst
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(a.as_chunks::<2>().0)
+        .zip(x.as_chunks::<2>().0)
+    {
+        // SAFETY: the chunks hold 2 f64. mul then add: two roundings, as the scalar reference.
+        unsafe {
+            let p = f64x2_mul(ld(w.as_ptr()), ld(v.as_ptr()));
+            st(d.as_mut_ptr(), f64x2_add(ld(d.as_ptr()), p));
+        }
+    }
+}
+
+#[target_feature(enable = "simd128")]
 pub fn dot4(a: &[f64], b: &[f64]) -> f64 {
     let (mut lo, mut hi) = (f64x2_splat(0.0), f64x2_splat(0.0));
     for (ca, cb) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0) {

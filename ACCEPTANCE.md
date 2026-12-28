@@ -27,3 +27,10 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    max(1e-6 |g_fd|, 1e-9)). Measured before the amendment (`gates/results/a2_gradient.json`, commit 6f8bc4b): 17 of
    the central-difference entries missed the relative rule, all with |g| ≤ 2.2e-4 and absolute error ≤ 5.3e-10;
    max relative error vs num-dual 9.7e-13 (pass).
+2. 2026-12-28, A10 reference: the (prox-)projection must equal an independent bisection on τ (200 steps on
+   S(τ) = Σ clip(soft(vᵢ − τ, c), lo, hi) = 1) within 1e-12, for c = 0 and c > 0; the distance to basin SLSQP (the
+   QP directly for c = 0, the split form x = p − n for c > 0) is recorded as information. Measured before the
+   amendment (`gates/results/a10_projection.json`, commit f86b345): 2 of 2895 sweep cases (c = 0, n ≈ 31) at
+   1.06e-12 and 1.92e-12 from SLSQP, where SLSQP sat 1.5e-13 off its own active bounds and our point matched the
+   bisection to 8.9e-16; L1 prox vs bisection 6.6e-15, vs split-form SLSQP up to 4.3e-6; sum 1.1e-16,
+   idempotence 1.1e-16.

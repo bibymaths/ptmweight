@@ -1,6 +1,7 @@
 //! Gate A10: the exact (prox-)projection onto {Σx = 1, lo ≤ x ≤ hi} (spec §6). proptest: feasible to 1e-15 (sum,
-//! measured with a compensated sum) and exactly within bounds; idempotent; equal to the QP solution by basin SLSQP
-//! within 1e-12. With an L1 weight c the QP is the split form x = p − n, p, n ≥ 0, min ½‖p − n − v‖² + cΣ(p + n).
+//! measured with a compensated sum) and exactly within bounds; idempotent; equal to an independent bisection on τ
+//! within 1e-12 (ACCEPTANCE amendment 2; the distance to basin SLSQP is recorded). With an L1 weight c the SLSQP
+//! form is the split x = p − n, p, n ≥ 0, min ½‖p − n − v‖² + cΣ(p + n).
 #![cfg(not(target_arch = "wasm32"))]
 use basin::{
     BoxBounds, Constrained, ConstraintSet, CostFunction, DenseMatrix, Executor, Gradient,
@@ -126,7 +127,7 @@ fn slsqp(v: &[f64], lo: f64, hi: f64, c: f64) -> Vec<f64> {
     (0..n).map(|i| z[i] - z[n + i]).collect()
 }
 
-/// (sum error, idempotence error, max diff to the reference, max diff to split-form SLSQP when c > 0); Err if a check fails.
+/// (sum error, idempotence error, max diff to the bisection reference, max diff to basin SLSQP); Err if a check fails.
 fn check(v: &[f64], lo: f64, hi: f64, c: f64) -> Result<(f64, f64, f64, f64), String> {
     let n = v.len();
     let mut x = vec![0.0; n];
@@ -150,33 +151,7 @@ fn check(v: &[f64], lo: f64, hi: f64, c: f64) -> Result<(f64, f64, f64, f64), St
             return Err(format!("idempotent {idem}"));
         }
     }
-    let q = slsqp(v, lo, hi, c);
-    let diff = x
-        .iter()
-        .zip(&q)
-        .fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
-    if c == 0.0 {
-        // the projection is a QP: SLSQP is the reference (A10 as written)
-        if diff > 1e-12 {
-            let b = bisection(v, lo, hi, 0.0);
-            let dbis = x
-                .iter()
-                .zip(&b)
-                .fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
-            let off = q
-                .iter()
-                .zip(&x)
-                .filter(|(_, &xi)| xi == lo || xi == hi)
-                .fold(0.0f64, |m, (qi, xi)| m.max((qi - xi).abs()));
-            return Err(format!(
-                "QP {diff} (vs bisection {dbis}; SLSQP off its active bounds by {off}): \
-                 v {v:?} lo {lo} hi {hi}\nx {x:?}\nq {q:?}"
-            ));
-        }
-        return Ok((sum_err, idem, diff, 0.0));
-    }
-    // L1 prox (R15): the split-form SLSQP reaches ~1e-9 only (singular Hessian along p + n); the reference is an
-    // independent bisection on τ
+    // amendment 2: the reference is an independent bisection on τ; the SLSQP distance is information
     let b = bisection(v, lo, hi, c);
     let dbis = x
         .iter()
@@ -187,6 +162,11 @@ fn check(v: &[f64], lo: f64, hi: f64, c: f64) -> Result<(f64, f64, f64, f64), St
             "bisection {dbis}: v {v:?} lo {lo} hi {hi} c {c}\nx {x:?}\nb {b:?}"
         ));
     }
+    let q = slsqp(v, lo, hi, c);
+    let diff = x
+        .iter()
+        .zip(&q)
+        .fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
     Ok((sum_err, idem, dbis, diff))
 }
 
@@ -267,7 +247,7 @@ fn gate_a10() {
     ];
     let (mut cases, mut sum, mut idem, mut diff, mut failures) =
         (0, 0.0f64, 0.0f64, 0.0f64, Vec::new());
-    let (mut qp, mut prox, mut prox_slsqp) = (0.0f64, 0.0f64, 0.0f64);
+    let (mut qp, mut qp_slsqp, mut prox, mut prox_slsqp) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
     for (kind, &(lo, hi)) in kinds.iter().enumerate() {
         for n in 1..40usize {
             if check_block(n, lo, hi).is_err() {
@@ -284,6 +264,7 @@ fn gate_a10() {
                             diff = diff.max(d);
                             if c == 0.0 {
                                 qp = qp.max(d);
+                                qp_slsqp = qp_slsqp.max(q);
                             } else {
                                 prox = prox.max(d);
                                 prox_slsqp = prox_slsqp.max(q);
@@ -298,11 +279,12 @@ fn gate_a10() {
     let out = serde_json::json!({
         "gate": "A10", "cases": cases, "failures": failures.len(),
         "max_sum_error": sum, "max_idempotence_error": idem, "max_diff": diff,
-        "projection_c0_max_diff_vs_slsqp": qp,
+        "projection_c0_max_diff_vs_bisection": qp,
+        "projection_c0_max_diff_vs_slsqp_info": qp_slsqp,
         "prox_c_pos_max_diff_vs_bisection": prox,
         "prox_c_pos_max_diff_vs_split_slsqp_info": prox_slsqp,
-        "note": "c > 0 (L1 prox) is not a QP; its reference is bisection on tau (ruling R15, owner to confirm)",
-        "tolerances": {"sum": 1e-15, "idempotence": 1e-15, "slsqp_c0": 1e-12, "bisection_c_pos": 1e-12},
+        "note": "reference: independent bisection on tau (ACCEPTANCE amendment 2); SLSQP distances are information",
+        "tolerances": {"sum": 1e-15, "idempotence": 1e-15, "bisection": 1e-12},
         "status": if failures.is_empty() { "pass" } else { "fail" },
         "first_failures": failures.iter().take(5).collect::<Vec<_>>(),
     });

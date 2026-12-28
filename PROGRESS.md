@@ -73,8 +73,5 @@ tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits 
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- A10 (task 9a): 2 of 2895 projection cases (c = 0, n ≈ 31) miss "= QP by basin SLSQP within 1e-12" (1.06e-12,
-  1.92e-12). In both, SLSQP leaves coordinates 1.5e-13 off their active bound and our point matches an independent
-  bisection to 8.9e-16. Amend the reference (bisection, or SLSQP within 1e-12 *or* our point satisfies KKT
-  exactly), or keep A10 failing? Also confirm R15.
+- (resolved 2026-12-28: A10 reference = bisection, ACCEPTANCE amendment 2; R15 confirmed)
 (none)

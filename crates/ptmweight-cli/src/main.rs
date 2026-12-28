@@ -1,1 +1,3 @@
-fn main() { println!("ptmweight {}", env!("CARGO_PKG_VERSION")); }
+fn main() {
+    println!("ptmweight {}", env!("CARGO_PKG_VERSION"));
+}

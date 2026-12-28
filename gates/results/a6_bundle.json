@@ -1,8 +1,8 @@
 {
  "gate": "A6",
- "status": "not run",
+ "status": "pass",
  "contract": "1.2",
- "note": "kinopt cases only: tfopt bundles not written yet",
+ "command": ".ref-env/bin/python -I gates/a6_bundle.py",
  "results": [
   {
    "case": "kinopt Pinto2023 defaults",
@@ -125,10 +125,120 @@
     "kinase_without_data",
     "kinases_without_data"
    ]
+  },
+  {
+   "case": "tfopt Pinto2023 defaults",
+   "check_bundle_ok": true,
+   "errors": [],
+   "warnings": [],
+   "tables": 17,
+   "missing": [
+    "logs",
+    "table regulatory_effect_summary",
+    "table protein_phosphosite_components",
+    "table target_dominant_regulators",
+    "table regulatory_load",
+    "table knockout_effects",
+    "table edge_contributions",
+    "table beta_bound_pressure",
+    "table alpha_summary",
+    "table fit_quality",
+    "table network_edges",
+    "table network_nodes",
+    "table curve_similarity"
+   ],
+   "manifest_warning_codes": [
+    "export_id_changed",
+    "target_without_edge"
+   ]
+  },
+  {
+   "case": "tfopt Pinto2023 baseline_share",
+   "check_bundle_ok": true,
+   "errors": [],
+   "warnings": [],
+   "tables": 17,
+   "missing": [
+    "logs",
+    "table regulatory_effect_summary",
+    "table protein_phosphosite_components",
+    "table target_dominant_regulators",
+    "table regulatory_load",
+    "table knockout_effects",
+    "table edge_contributions",
+    "table beta_bound_pressure",
+    "table alpha_summary",
+    "table fit_quality",
+    "table network_edges",
+    "table network_nodes",
+    "table curve_similarity"
+   ],
+   "manifest_warning_codes": [
+    "export_id_changed",
+    "target_without_edge"
+   ]
+  },
+  {
+   "case": "tfopt Pinto2023 penalties, cauchy, softplus",
+   "check_bundle_ok": true,
+   "errors": [],
+   "warnings": [],
+   "tables": 17,
+   "missing": [
+    "logs",
+    "table regulatory_effect_summary",
+    "table protein_phosphosite_components",
+    "table target_dominant_regulators",
+    "table regulatory_load",
+    "table knockout_effects",
+    "table edge_contributions",
+    "table beta_bound_pressure",
+    "table alpha_summary",
+    "table fit_quality",
+    "table network_edges",
+    "table network_nodes",
+    "table curve_similarity"
+   ],
+   "manifest_warning_codes": [
+    "export_id_changed",
+    "target_without_edge"
+   ]
+  },
+  {
+   "case": "tfopt fixture files, MAE",
+   "check_bundle_ok": true,
+   "errors": [],
+   "warnings": [],
+   "tables": 17,
+   "missing": [
+    "logs",
+    "table regulatory_effect_summary",
+    "table protein_phosphosite_components",
+    "table target_dominant_regulators",
+    "table regulatory_load",
+    "table knockout_effects",
+    "table edge_contributions",
+    "table beta_bound_pressure",
+    "table alpha_summary",
+    "table fit_quality",
+    "table network_edges",
+    "table network_nodes",
+    "table curve_similarity"
+   ],
+   "manifest_warning_codes": [
+    "conditional_alpha",
+    "conditional_weights",
+    "dropped_edge",
+    "export_id_changed",
+    "target_without_edge",
+    "tf_data_fallback",
+    "tf_mrna_fallback"
+   ]
   }
  ],
  "tamper_checks": [
   {
+   "tool": "kinopt",
    "tamper": "changed table",
    "check_ok": false,
    "errors": [
@@ -137,6 +247,24 @@
    ]
   },
   {
+   "tool": "kinopt",
+   "tamper": "unlisted file",
+   "check_ok": false,
+   "errors": [
+    "tables/extra.parquet: file is not listed in the manifest"
+   ]
+  },
+  {
+   "tool": "tfopt",
+   "tamper": "changed table",
+   "check_ok": false,
+   "errors": [
+    "tables/edge_weights.parquet: sha256 does not match the manifest (file changed)",
+    "edge_weights: not a readable Parquet file (Could not open Parquet input source '<Buffer>': Couldn't deserialize thrift: No more data to read.\n)"
+   ]
+  },
+  {
+   "tool": "tfopt",
    "tamper": "unlisted file",
    "check_ok": false,
    "errors": [
@@ -145,57 +273,111 @@
   }
  ],
  "reference_comparison_information": {
-  "sheets": {
-   "order_equal": true,
-   "Alpha Values": "equal",
-   "Beta Values": "equal",
-   "Summary": "Value: 8 rows differ",
-   "Observed": "equal",
-   "Estimated": "equal",
-   "Residuals": "equal",
-   "KKT": "equal",
-   "KKT Multipliers": "equal",
-   "Prediction Check": "equal",
-   "Dropped Kinase Edges": "equal",
-   "Metadata": "value: 1 rows differ"
+  "kinopt": {
+   "sheets": {
+    "order_equal": true,
+    "Alpha Values": "equal",
+    "Beta Values": "equal",
+    "Summary": "Value: 8 rows differ",
+    "Observed": "equal",
+    "Estimated": "equal",
+    "Residuals": "equal",
+    "KKT": "equal",
+    "KKT Multipliers": "equal",
+    "Prediction Check": "equal",
+    "Dropped Kinase Edges": "equal",
+    "Metadata": "value: 1 rows differ"
+   },
+   "tables_only_in_reference": [
+    "tables/bound_pressure.parquet",
+    "tables/contributions.parquet",
+    "tables/control_dag.parquet",
+    "tables/curve_similarity.parquet",
+    "tables/edge_load.parquet",
+    "tables/kinase_activity.parquet",
+    "tables/kinase_activity_summary.parquet",
+    "tables/kinase_load.parquet",
+    "tables/kinase_site_detail.parquet",
+    "tables/knockout_matrix.parquet",
+    "tables/knockouts.parquet",
+    "tables/network_edges.parquet",
+    "tables/network_nodes.parquet",
+    "tables/observed_vs_reconstructed.parquet",
+    "tables/target_dominance.parquet",
+    "tables/target_fragility.parquet"
+   ],
+   "tables": {
+    "provenance/network/edges.parquet": "equal",
+    "provenance/network/nodes.parquet": "equal",
+    "resim/kinase_series.parquet": "equal",
+    "tables/constraint_checks.parquet": "equal",
+    "tables/convergence.parquet": "rank: max diff 59; runtime_s: max diff 9.06; param_l2_norm: max diff 4.71e-06",
+    "tables/dropped_kinase_edges.parquet": "equal",
+    "tables/edge_weights.parquet": "equal",
+    "tables/estimated.parquet": "equal",
+    "tables/excluded_edges.parquet": "equal",
+    "tables/kkt_conditions.parquet": "equal",
+    "tables/kkt_multipliers.parquet": "equal",
+    "tables/metrics.parquet": "value: max diff 1",
+    "tables/multistart.parquet": "kkt_stationarity: max diff 9.84e-06; selected: 2 rows differ",
+    "tables/multistart_parameters.parquet": "value: max diff 1.33e-05",
+    "tables/observed.parquet": "equal",
+    "tables/prediction_check.parquet": "equal",
+    "tables/reconstruction.parquet": "equal",
+    "tables/regulator_weights.parquet": "equal"
+   }
   },
-  "tables_only_in_reference": [
-   "tables/bound_pressure.parquet",
-   "tables/contributions.parquet",
-   "tables/control_dag.parquet",
-   "tables/curve_similarity.parquet",
-   "tables/edge_load.parquet",
-   "tables/kinase_activity.parquet",
-   "tables/kinase_activity_summary.parquet",
-   "tables/kinase_load.parquet",
-   "tables/kinase_site_detail.parquet",
-   "tables/knockout_matrix.parquet",
-   "tables/knockouts.parquet",
-   "tables/network_edges.parquet",
-   "tables/network_nodes.parquet",
-   "tables/observed_vs_reconstructed.parquet",
-   "tables/target_dominance.parquet",
-   "tables/target_fragility.parquet"
-  ],
-  "tables": {
-   "provenance/network/edges.parquet": "equal",
-   "provenance/network/nodes.parquet": "equal",
-   "resim/kinase_series.parquet": "equal",
-   "tables/constraint_checks.parquet": "equal",
-   "tables/convergence.parquet": "rank: max diff 59; runtime_s: max diff 9.06; param_l2_norm: max diff 4.71e-06",
-   "tables/dropped_kinase_edges.parquet": "equal",
-   "tables/edge_weights.parquet": "equal",
-   "tables/estimated.parquet": "equal",
-   "tables/excluded_edges.parquet": "equal",
-   "tables/kkt_conditions.parquet": "equal",
-   "tables/kkt_multipliers.parquet": "equal",
-   "tables/metrics.parquet": "value: max diff 1",
-   "tables/multistart.parquet": "kkt_stationarity: max diff 9.84e-06; selected: 2 rows differ",
-   "tables/multistart_parameters.parquet": "value: max diff 1.33e-05",
-   "tables/observed.parquet": "equal",
-   "tables/prediction_check.parquet": "equal",
-   "tables/reconstruction.parquet": "equal",
-   "tables/regulator_weights.parquet": "equal"
+  "tfopt": {
+   "sheets": {
+    "order_equal": true,
+    "Alpha Values": "equal",
+    "Beta Values": "equal",
+    "Residuals": "equal",
+    "Observed": "equal",
+    "Estimated": "equal",
+    "Optimization Results": "Value: 7 rows differ",
+    "KKT Diagnostics": "equal",
+    "KKT Multipliers": "equal",
+    "Prediction Check": "equal",
+    "Entities": "equal",
+    "Metadata": "value: 1 rows differ"
+   },
+   "tables_only_in_reference": [
+    "tables/alpha_summary.parquet",
+    "tables/beta_bound_pressure.parquet",
+    "tables/curve_similarity.parquet",
+    "tables/edge_contributions.parquet",
+    "tables/fit_quality.parquet",
+    "tables/knockout_effects.parquet",
+    "tables/network_edges.parquet",
+    "tables/network_nodes.parquet",
+    "tables/protein_phosphosite_components.parquet",
+    "tables/regulatory_effect_summary.parquet",
+    "tables/regulatory_load.parquet",
+    "tables/target_dominant_regulators.parquet"
+   ],
+   "tables": {
+    "provenance/network/edges.parquet": "equal",
+    "provenance/network/nodes.parquet": "equal",
+    "resim/tf_series.parquet": "equal",
+    "tables/constraint_checks.parquet": "equal",
+    "tables/contributions.parquet": "equal",
+    "tables/convergence.parquet": "rank: max diff 51; objective: max diff 2.24; delta_from_best: max diff 2.24; success: 1 rows differ; runtime_s: max diff 7.26; param_l2_norm: max diff 1.62; nit: max diff 71; final_error: max diff 8.05e-05; kkt_passed: 10 rows differ; kkt_stationarity: max diff 0.39",
+    "tables/edge_weights.parquet": "equal",
+    "tables/entities.parquet": "equal",
+    "tables/estimated.parquet": "equal",
+    "tables/kkt_conditions.parquet": "equal",
+    "tables/kkt_multipliers.parquet": "equal",
+    "tables/metrics.parquet": "equal",
+    "tables/multistart.parquet": "objective: max diff 2.24; success: 1 rows differ; accepted: 10 rows differ; selected: 2 rows differ",
+    "tables/multistart_parameters.parquet": "value: max diff 7",
+    "tables/observed.parquet": "equal",
+    "tables/prediction_check.parquet": "equal",
+    "tables/reconstruction.parquet": "equal",
+    "tables/regulator_weights.parquet": "equal",
+    "tables/residuals.parquet": "equal",
+    "tables/tf_activity.parquet": "equal"
+   }
   }
  }
 }

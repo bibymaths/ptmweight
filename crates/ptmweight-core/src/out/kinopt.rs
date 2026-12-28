@@ -169,7 +169,7 @@ impl PyLayout {
 
 /// The reported α (shares of the rest with a baseline; equal shares when nothing is left) and b, per Alpha Values
 /// row, and β per Beta Values row (KinOpt's `split_baseline`).
-fn reported(fit: &StaticFit, theta: &[f64]) -> (Vec<f64>, Option<Vec<f64>>, Vec<f64>) {
+pub(crate) fn reported(fit: &StaticFit, theta: &[f64]) -> (Vec<f64>, Option<Vec<f64>>, Vec<f64>) {
     let l = fit.objective.layer();
     let ne = l.edge_reg.len();
     let mut alpha = theta[..ne].to_vec();
@@ -347,7 +347,7 @@ fn mixed(v: impl Into<Value>) -> Value {
     v.into()
 }
 
-fn nan_null(x: f64) -> Value {
+pub(crate) fn nan_null(x: f64) -> Value {
     if x.is_finite() {
         json!(x)
     } else {

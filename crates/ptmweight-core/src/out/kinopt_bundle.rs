@@ -15,9 +15,9 @@ use crate::warning::Warning;
 /// `CONSTRAINT_TOL` of `optimality.checks`.
 const CONSTRAINT_TOL: f64 = 1e-10;
 /// `DEFAULT_MAX_INPUT_BYTES`.
-const MAX_INPUT_BYTES: u64 = 50 * 1024 * 1024;
+pub(crate) const MAX_INPUT_BYTES: u64 = 50 * 1024 * 1024;
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -25,29 +25,29 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// `_site`: None for a protein row.
-fn site(s: &Option<String>) -> Option<String> {
+pub(crate) fn site(s: &Option<String>) -> Option<String> {
     s.clone().filter(|v| !v.trim().is_empty())
 }
 
-fn strs(t: &Table, c: &str) -> Vec<Option<String>> {
+pub(crate) fn strs(t: &Table, c: &str) -> Vec<Option<String>> {
     match t.get(c) {
         Some(Col::Str(v)) => v.clone(),
         _ => panic!("column {c} is not text"),
     }
 }
-fn f64s(t: &Table, c: &str) -> Vec<Option<f64>> {
+pub(crate) fn f64s(t: &Table, c: &str) -> Vec<Option<f64>> {
     match t.get(c) {
         Some(Col::F64(v)) => v.clone(),
         _ => panic!("column {c} is not a number"),
     }
 }
-fn bools(t: &Table, c: &str) -> Vec<Option<bool>> {
+pub(crate) fn bools(t: &Table, c: &str) -> Vec<Option<bool>> {
     match t.get(c) {
         Some(Col::Bool(v)) => v.clone(),
         _ => panic!("column {c} is not a boolean"),
     }
 }
-fn i64s(t: &Table, c: &str) -> Vec<Option<i64>> {
+pub(crate) fn i64s(t: &Table, c: &str) -> Vec<Option<i64>> {
     match t.get(c) {
         Some(Col::I64(v)) => v.clone(),
         _ => panic!("column {c} is not an integer"),
@@ -131,7 +131,7 @@ fn tidy(sheet: &Table, times: &[f64]) -> Table {
 }
 
 /// The arrow type name pyarrow gives an extra column.
-fn arrow_name(c: &Col) -> &'static str {
+pub(crate) fn arrow_name(c: &Col) -> &'static str {
     match c {
         Col::Str(_) | Col::Mixed(_) => "string",
         Col::I64(_) => "int64",

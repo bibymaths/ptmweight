@@ -22,6 +22,8 @@ import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "crates/ptmweight-core/tests/fixtures/kinopt/files"
+TF_FIXTURE = ROOT / "crates/ptmweight-core/tests/fixtures/tfopt/example_files/data"
+STUDY = f'study = "{ROOT / "data/Pinto2023"}"\n'
 KINOPT_CASES = [
     ("kinopt Pinto2023 defaults", ROOT / "data/Pinto2023", ""),
     ("kinopt Pinto2023 baseline_share", ROOT / "data/Pinto2023", "baseline_share = true\n"),
@@ -31,22 +33,36 @@ KINOPT_CASES = [
     ("kinopt fixture files, clip, cauchy", FIXTURE,
      'time_unit = "min"\nvalue_type = "linear_fc"\nprediction_transform = "clip"\nloss_type = "cauchy"\nn_starts = 8\n'),
 ]
+# tfopt_run reads the settings' paths relative to its first argument
+TFOPT_CASES = [
+    ("tfopt Pinto2023 defaults", ROOT, STUDY),
+    ("tfopt Pinto2023 baseline_share", ROOT, STUDY + "baseline_share = true\n"),
+    ("tfopt Pinto2023 penalties, cauchy, softplus", ROOT,
+     STUDY + 'alpha_uniform_strength = 0.5\nbeta_uniform_strength = 0.5\nderivative_strength = 0.1\nloss_type = 3\n'
+     'prediction_transform = "softplus"\n'),
+    ("tfopt fixture files, MAE", TF_FIXTURE,
+     'input1 = "input1.csv"\ninput3 = "input3.csv"\nnetwork = "network"\ntime_unit = "min"\nvalue_type = "linear_fc"\n'
+     'loss_type = 1\nn_starts = 8\n'),
+]
 
 
-def check(path):
-    from kinopt.bundle.contract import check_bundle
+def check(path, tool):
+    if tool == "kinopt":
+        from kinopt.bundle.contract import check_bundle
+    else:
+        from tfopt.bundle.contract import check_bundle
     r = check_bundle(path)
     return {"ok": bool(r.ok), "errors": list(r.errors), "warnings": list(r.warnings)}
 
 
-def tampered(zpath, tmp):
+def tampered(zpath, tmp, tool):
     """Two copies of the bundle that must fail: one table byte changed, one unlisted file added."""
     src = zipfile.ZipFile(zpath)
     names = src.namelist()
     table = next(n for n in names if n.endswith("tables/edge_weights.parquet"))
     out = []
     for kind in ("changed table", "unlisted file"):
-        p = tmp / f"{kind.replace(' ', '_')}.zip"
+        p = tmp / f"{tool}_{kind.replace(' ', '_')}.zip"
         with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z:
             for n in names:
                 data = src.read(n)
@@ -55,22 +71,22 @@ def tampered(zpath, tmp):
                 z.writestr(n, data)
             if kind == "unlisted file":
                 z.writestr(names[0].split("/")[0] + "/tables/extra.parquet", b"x")
-        r = check(p)
-        out.append({"tamper": kind, "check_ok": r["ok"], "errors": r["errors"][:3]})
+        r = check(p, tool)
+        out.append({"tool": tool, "tamper": kind, "check_ok": r["ok"], "errors": r["errors"][:3]})
     return out
 
 
-def compare_reference(ours_dir, zpath):
-    """Workbook sheets and bundle tables against runs/ref/Pinto2023/kinopt (values at 1e-6; information)."""
-    ref = ROOT / "runs/ref/Pinto2023/kinopt"
+def compare_reference(ours_dir, zpath, tool):
+    """Workbook sheets and bundle tables against runs/ref/Pinto2023/<tool> (values at 1e-6; information)."""
+    ref = ROOT / f"runs/ref/Pinto2023/{tool}"
     if not ref.exists():
-        return "runs/ref/Pinto2023/kinopt not present"
-    R = pd.read_excel(ref / "kinopt_results.xlsx", sheet_name=None)
-    O = pd.read_excel(ours_dir / "kinopt_results.xlsx", sheet_name=None)
+        return f"runs/ref/Pinto2023/{tool} not present"
+    R = pd.read_excel(ref / f"{tool}_results.xlsx", sheet_name=None)
+    O = pd.read_excel(ours_dir / f"{tool}_results.xlsx", sheet_name=None)
     sheets = {"order_equal": list(R) == list(O)}
     for n in R:
         sheets[n] = _frame_diff(R[n], O[n])
-    rz, oz = zipfile.ZipFile(ref / "kinopt.kinopt.zip"), zipfile.ZipFile(zpath)
+    rz, oz = zipfile.ZipFile(ref / f"{tool}.{tool}.zip"), zipfile.ZipFile(zpath)
 
     def tables(z):
         return {n.split("/", 1)[1]: pq.read_table(io.BytesIO(z.read(n))).to_pandas() for n in z.namelist()
@@ -103,32 +119,33 @@ def _frame_diff(r, o):
 
 
 def main():
-    subprocess.run(["cargo", "build", "-q", "--release", "-p", "ptmweight-core", "--example", "kinopt_run"], cwd=ROOT,
-                   check=True)
-    results, tamper, reference = [], [], None
+    for ex in ("kinopt_run", "tfopt_run"):
+        subprocess.run(["cargo", "build", "-q", "--release", "-p", "ptmweight-core", "--example", ex], cwd=ROOT,
+                       check=True)
+    results, tamper, reference = [], [], {}
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        for i, (case, src, toml) in enumerate(KINOPT_CASES):
-            run = tmp / f"run{i}"
-            cfg = tmp / f"run{i}.toml"
-            cfg.write_text(toml)
-            subprocess.run([str(ROOT / "target/release/examples/kinopt_run"), str(src), str(run), str(cfg)], check=True)
-            zpath = run / f"{run.name}.kinopt.zip"
-            r = check(zpath)
-            m = json.loads(zipfile.ZipFile(zpath).read(f"{run.name}.kinopt/manifest.json"))
-            results.append({"case": case, "check_bundle_ok": r["ok"], "errors": r["errors"], "warnings": r["warnings"],
-                            "tables": sum(f["kind"] == "table" for f in m["files"]),
-                            "missing": [x["item"] for x in m["missing"]],
-                            "manifest_warning_codes": sorted({w.get("code") for w in m["warnings"]})})
-            print(f"{case:50} check_bundle {r['ok']} {r['errors'][:2]}", file=sys.stderr)
-            if i == 0:
-                tamper = tampered(zpath, tmp)
-                reference = compare_reference(run, zpath)
-    ok = all(r["check_bundle_ok"] for r in results) and not any(t["check_ok"] for t in tamper)
-    # TFOpt bundles are part of the gate; until they are written the gate is not complete
-    status = "fail" if not ok else "not run"
-    out = {"gate": "A6", "status": status, "contract": "1.2",
-           "note": "kinopt cases only: tfopt bundles not written yet" if ok else None,
+        for tool, cases in (("kinopt", KINOPT_CASES), ("tfopt", TFOPT_CASES)):
+            for i, (case, src, toml) in enumerate(cases):
+                run = tmp / f"{tool}{i}"
+                cfg = tmp / f"{tool}{i}.toml"
+                cfg.write_text(toml)
+                subprocess.run([str(ROOT / f"target/release/examples/{tool}_run"), str(src), str(run), str(cfg)],
+                               check=True)
+                zpath = run / f"{run.name}.{tool}.zip"
+                r = check(zpath, tool)
+                m = json.loads(zipfile.ZipFile(zpath).read(f"{run.name}.{tool}/manifest.json"))
+                results.append({"case": case, "check_bundle_ok": r["ok"], "errors": r["errors"],
+                                "warnings": r["warnings"], "tables": sum(f["kind"] == "table" for f in m["files"]),
+                                "missing": [x["item"] for x in m["missing"]],
+                                "manifest_warning_codes": sorted({w.get("code") for w in m["warnings"]})})
+                print(f"{case:50} check_bundle {r['ok']} {r['errors'][:2]}", file=sys.stderr)
+                if i == 0:
+                    tamper += tampered(zpath, tmp, tool)
+                    reference[tool] = compare_reference(run, zpath, tool)
+    ok = all(r["check_bundle_ok"] for r in results) and tamper and not any(t["check_ok"] for t in tamper)
+    status = "pass" if ok else "fail"
+    out = {"gate": "A6", "status": status, "contract": "1.2", "command": ".ref-env/bin/python -I gates/a6_bundle.py",
            "results": results, "tamper_checks": tamper, "reference_comparison_information": reference}
     (ROOT / "gates/results/a6_bundle.json").write_text(json.dumps(out, indent=1))
     print(status)

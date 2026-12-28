@@ -9,10 +9,13 @@ Task 3 (objective, scalar): objective + analytic gradient done; A2 num-dual pass
 Task 4 (kernels): avx2, neon, simd128 + dispatch; A4 avx2 and simd128 pass, neon compiled only (not run).
 Task 5 (static solve): RNG, geometry, starts of both presets, basin SLSQP per start, KKT, acceptance, selection,
 tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits for task 2 (inputs).
-Task 6 (outputs): KinOpt done: workbook (11 sheets), run_config.json, General/multistart files, network exports
-by default, bundle 1.2 (`out::kinopt::write_results`). A6 KinOpt cases pass `check_bundle` (4 cases, tampered
-copies fail); A6 stays `not run` until the TFOpt bundles exist. The 16 analysis tables are listed in `missing`
-("not produced") until task 7. Next: TFOpt outputs.
+Task 6 (outputs): done for both presets (`out::kinopt::write_results`, `out::tfopt::write_results`): the
+workbooks (11 sheets each, the tools' order), run_config.json, the multistart files, TFOpt's diagnostics.json and
+unresolved_entities.csv, network exports by default, bundles 1.2. A6 pass: 8 cases (4 per tool) pass the tools'
+own `check_bundle`; the tampered copies fail. On Pinto2023 every workbook sheet and bundle table equals the
+reference run except the per-start values (another start selected: same objective to 1e-11) and the version
+text. The analysis tables (KinOpt 16, TFOpt 12) are listed in `missing` ("not produced") until task 7.
+Next: task 7 (analyses).
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -69,6 +72,23 @@ copies fail); A6 stays `not run` until the TFOpt bundles exist. The 16 analysis 
   bundle's `kinase_series` is the fitted components of each kinase, time by time (KinOpt melts all of the
   kinase's rows of fitted_series.csv: the same rows). No `logs/` (listed in `missing`); every input Warning and
   export id change is in `manifest.warnings` (rule 10). `producer.repository` is ptmweight's; no `doi`.
+- R21 (task 6, TFOpt runs): TFOpt writes the model tables it reads to `<results>/inputs/{input1,input3,input4}.csv`
+  and lists them in `run_config.inputs`; ptmweight writes no such intermediates (as R19): `inputs` lists the files
+  the user gave (`data_source`, `input1_source`, ..., `ids`), the bundle copies those (`source_inputs`) and its
+  `inputs` is empty. The bundle's tf_activity, contributions, reconstruction and resim tf_series are computed from
+  the series in memory (TFOpt re-reads input1/input3), with TFOpt's source labels. Cost if wrong: a reader that
+  re-opens `inputs/input1.csv` of a run finds nothing.
+- R22 (task 6, TFOpt KKT and per-start values): the KKT sheets are computed in TFOpt's padded vector (padding
+  fixed at 0 with gradient 0, the single-series and constant-series beta from `fixed_grad`) with TFOpt's estimated
+  lambda; `final_error`/`projected_gradient_inf` are max|x - P(x - grad)| in our layout (the fixed entries project
+  onto themselves exactly; TFOpt's bisection may leave ~1e-16 there). Dual feasibility is written -0.0 when it is 0,
+  as TFOpt's `max(-min(mu), ..., 0.0)` gives. The run message is `_Engine.run`'s, built from SciPy's text. Metadata
+  `tool` stays `TFOpt` (the preset); `version` and `tfopt_version` are `ptmweight <ver>` (spec section 5).
+- R23 (task 6, TFOpt bundle): `parameter_order_sha256` hashes TFOpt's own labels, where pandas' `map(_site)`
+  turns a TF-level row's None into NaN, written `beta <TF> nan` (the KKT labels say `TF`); ptmweight writes the
+  same text, so the hash equals the reference's (rule 4). The bundle's run_config/config record shareable paths
+  (`_shared_paths`, `os.path.abspath` against the working folder). As R20: no `logs/`, Warnings in the manifest,
+  ptmweight's repository, no `doi`.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 

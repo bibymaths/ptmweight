@@ -17,7 +17,7 @@ tests passing is not validation.
 | A4 | neon = scalar | not run (no aarch64 machine or emulator here; `cargo check`/`clippy` for aarch64 pass) | | `cargo test -p ptmweight-core --release --test kernels` on aarch64 |
 | A5 | determinism, threads part: every start's x and F bit-identical for 1, 2 and 48 threads (fixtures), Xeon E5-2687W v4 | pass | `gates/results/a5_threads.txt` | `cargo test -p ptmweight-core --release --test solve results_do_not_depend_on_the_thread_count` |
 | A5 | determinism, bundle tables and native vs wasm (Node) | not run (tasks 6, 10) | | |
-| A6 | bundle check | not run (KinOpt part: 4 cases pass `check_bundle`, tampered copies fail; TFOpt bundles not written yet) | `gates/results/a6_bundle.json` | `.ref-env/bin/python -I gates/a6_bundle.py` |
+| A6 | bundle check | pass (8 cases, 4 per tool, pass the tools' own `check_bundle`; changed-table and unlisted-file copies fail) | `gates/results/a6_bundle.json` | `.ref-env/bin/python -I gates/a6_bundle.py` |
 | A7 | smooth λ = ∞ = static | not run | | |
 | A8 | synthetic recovery | not run | | |
 | A9 | smooth KKT / polish | not run | | |

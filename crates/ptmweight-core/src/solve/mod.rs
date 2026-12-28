@@ -601,7 +601,7 @@ fn kinopt_select(outcomes: &[StartOutcome]) -> usize {
 }
 
 /// TFOpt's `_result_sort_key`, the run time replaced by start order (stable sort; R10).
-fn tfopt_cmp(a: &StartOutcome, b: &StartOutcome) -> std::cmp::Ordering {
+pub fn tfopt_cmp(a: &StartOutcome, b: &StartOutcome) -> std::cmp::Ordering {
     let key = |o: &StartOutcome| {
         let obj = if o.fun.is_finite() {
             o.fun

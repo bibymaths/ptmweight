@@ -385,6 +385,15 @@ pub fn npy_i64(v: &[i64], shape: &[usize]) -> Vec<u8> {
     )
 }
 
+/// A bool `.npy`.
+pub fn npy_bool(v: &[bool], shape: &[usize]) -> Vec<u8> {
+    npy_raw(
+        "|b1",
+        &v.iter().map(|b| *b as u8).collect::<Vec<_>>(),
+        shape,
+    )
+}
+
 /// A zip of `(path, bytes)`, deflated, every entry at the zip epoch.
 pub fn zip_files(files: &[(String, Vec<u8>)]) -> Vec<u8> {
     use zip::write::SimpleFileOptions;

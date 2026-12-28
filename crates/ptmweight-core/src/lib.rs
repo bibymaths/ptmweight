@@ -14,6 +14,7 @@ pub mod inputs;
 pub mod kernels;
 pub mod objective;
 pub mod pchip;
+pub mod presets;
 pub mod problem;
 pub mod rng;
 pub mod smooth;

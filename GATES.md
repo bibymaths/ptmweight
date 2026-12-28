@@ -7,7 +7,7 @@ tests passing is not validation.
 |---|---|---|---|---|
 | A0 | kinopt inputs = KinOpt 0.14.0 (Pinto2023 + 7 invented cases; sheets, in-memory arrays bit for bit, records) | pass | `gates/results/a0_kinopt.json` | `.ref-env/bin/python -I gates/a0_kinopt.py` |
 | A0 | tfopt inputs = TFOpt 0.4.0 (Pinto2023 + invented example under 4 settings; 65 checks, 61 under A0 exact; `penalty_scale` 1 ulp off JAX in 2 cases, info) | pass | `gates/results/a0_tfopt.json` | `.ref-env/bin/python -I gates/a0_tfopt.py` |
-| A1 | objective at fixed points | not run | | |
+| A1 | objective at fixed points: Python's selected x + 100 random feasible x, every loss × transform of both presets, Pinto2023 (36 cases, 3636 points) | pass (max 1.1e-15 ≤ 1e-12·max(1,\|F\|)) | `gates/results/a1_objective.json` | `.ref-env/bin/python -I gates/a1_objective.py` |
 | A1 | PCHIP vs SciPy 1.18.1 (2000 random cases, 41834 values, all bit-equal) | pass | `gates/results/a1_pchip.json` | `.ref-env/bin/python -I gates/a1_pchip.py` |
 | A2 | gradient vs num-dual, 144 loss × transform × penalty settings, 8226 entries (2809 at kinks) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |
 | A2 | gradient vs central differences (h = 1e-6), ≤ 1e-6 relative or ≤ 1e-9 absolute (owner amendment 1) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |

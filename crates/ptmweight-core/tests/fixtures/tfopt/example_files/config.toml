@@ -1,0 +1,28 @@
+# TFOpt example project (written by `tfopt example`). Every setting not given here has its default.
+[paths]
+data_dir    = "data"
+results_dir = "results"
+
+[tfopt]
+input1   = "input1.csv"
+input3   = "input3.csv"
+network  = "network"
+out_file = "tfopt_results.xlsx"
+time_unit  = "min"
+value_type = "linear_fc"
+tf_protein_source = "protein_then_mrna"
+ms_alignment = "by_time"
+start_seed = 0
+prediction_transform = "clip"
+lower_bound = -4.0
+upper_bound = 4.0
+loss_type = 0
+
+[tfopt.modes.local]
+method = "scipy-slsqp"
+n_starts = 4
+jitter_scale = 0.10
+seed = 123
+maxiter = 20000
+tol = 1e-10
+n_jobs = 1

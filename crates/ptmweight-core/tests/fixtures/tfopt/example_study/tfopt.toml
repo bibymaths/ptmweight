@@ -1,0 +1,5 @@
+# TFOpt's settings for this study (written by `tfopt example`); every one not given here has its default.
+[tfopt]
+loss_type = 0
+n_starts = 4
+n_jobs = 1

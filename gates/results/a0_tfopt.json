@@ -1,0 +1,442 @@
+{
+ "gate": "A0-tfopt",
+ "status": "pass",
+ "rule": "exact equality (ACCEPTANCE A0)",
+ "study": "/home/abhinav/Documents/ptmweight/data/Pinto2023",
+ "ref_run": "/home/abhinav/Documents/ptmweight/runs/ref/Pinto2023/tfopt",
+ "checks": 65,
+ "failed": [],
+ "info_outside_rule": [
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": false,
+   "detail": "python 22.50358378088433, rust 22.503583780884334, relative 1.58e-16",
+   "info": true
+  },
+  {
+   "case": "example study, defaults",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": false,
+   "detail": "python 0.07740289017910668, rust 0.07740289017910666, relative 1.79e-16",
+   "info": true
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.08809122908940265, rust 0.08809122908940265, relative 0",
+   "info": true
+  }
+ ],
+ "details": [
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "Observed: mRNA ids and order",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "Observed: time columns",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "Observed: times = run_config time_points",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "Observed: values (as the sheet stores them, %.16G)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "Alpha Values: edges, order, ids, genes, Conditional",
+   "pass": true,
+   "detail": "62 sheet rows, 62 ours"
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "Beta Values: components, order, Source, site_id, Status",
+   "pass": true,
+   "detail": "11 sheet rows, 11 ours"
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "Entities sheet",
+   "pass": true,
+   "detail": "895 sheet rows, 895 ours"
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "unresolved_entities.csv",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json study",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json time",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json values",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json identifiers",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json genes",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json tf_sources",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json gaps",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json tf_data",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json network_provenance",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json network_folder",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json weight_signs",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (reference run)",
+   "check": "run_config.json inputs (the user's files)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": false,
+   "detail": "python 22.50358378088433, rust 22.503583780884334, relative 1.58e-16",
+   "info": true
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "tf_data record",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "entities",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "Pinto2023 (TFOpt in memory)",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "example study, defaults",
+   "check": "tf_data record",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "entities",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, defaults",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": false,
+   "detail": "python 0.07740289017910668, rust 0.07740289017910666, relative 1.79e-16",
+   "info": true
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "tf_data record",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "entities",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_protein_source = mrna",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.08809122908940265, rust 0.08809122908940265, relative 0",
+   "info": true
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "tf_data record",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "entities",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = drop_targets",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "example study, tf_data_fallback = error",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: 1 TF(s) without data: Z9ZZT4 (no series; targets Z9ZZG4). Add their series, or set tf_data_fallback to drop or drop_targets; rust: 1 TF(s) without data: Z9ZZT4 (no series; targets Z9ZZG4). Add their series, or set tf_data_fallback to drop or drop_targets"
+  }
+ ],
+ "tfopt": "0.4.0",
+ "numpy": "2.5.5",
+ "pandas": "3.1.2",
+ "jax": "0.12.2",
+ "not_compared": [
+  "inputs/input1.csv, input3.csv, input4.csv and their sha256 (ptmweight writes no model input files; their contents are compared through the arrays TFOpt reads from them)"
+ ]
+}

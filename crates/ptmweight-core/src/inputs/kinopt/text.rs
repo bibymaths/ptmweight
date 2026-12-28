@@ -282,11 +282,16 @@ pub fn py_json_dumps_sorted(v: &serde_json::Value) -> String {
 
 /// `json.dumps(v, indent=2)`: ASCII, floats as `repr`, `", "`-free item separators at line ends.
 pub fn py_json_dumps(v: &serde_json::Value) -> String {
-    fn go(out: &mut String, v: &serde_json::Value, depth: usize) {
+    py_json_dumps_indent(v, 2)
+}
+
+/// `json.dumps(v, indent=n)`.
+pub fn py_json_dumps_indent(v: &serde_json::Value, indent: usize) -> String {
+    fn go(out: &mut String, v: &serde_json::Value, depth: usize, indent: usize) {
         use serde_json::Value;
         let pad = |out: &mut String, d: usize| {
             out.push('\n');
-            out.push_str(&"  ".repeat(d));
+            out.push_str(&" ".repeat(d * indent));
         };
         match v {
             Value::Null => out.push_str("null"),
@@ -306,7 +311,7 @@ pub fn py_json_dumps(v: &serde_json::Value) -> String {
                         out.push(',');
                     }
                     pad(out, depth + 1);
-                    go(out, x, depth + 1);
+                    go(out, x, depth + 1, indent);
                 }
                 pad(out, depth);
                 out.push(']');
@@ -320,7 +325,7 @@ pub fn py_json_dumps(v: &serde_json::Value) -> String {
                     pad(out, depth + 1);
                     py_json_str(out, k);
                     out.push_str(": ");
-                    go(out, x, depth + 1);
+                    go(out, x, depth + 1, indent);
                 }
                 pad(out, depth);
                 out.push('}');
@@ -328,7 +333,7 @@ pub fn py_json_dumps(v: &serde_json::Value) -> String {
         }
     }
     let mut out = String::new();
-    go(&mut out, v, 0);
+    go(&mut out, v, 0, indent);
     out
 }
 

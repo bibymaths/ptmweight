@@ -1480,9 +1480,16 @@ dependencies = [
 name = "ptmweight-cli"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "clap",
  "indicatif",
+ "parquet",
  "ptmweight-core",
+ "rayon",
+ "serde_json",
+ "time",
+ "toml",
+ "zip",
 ]
 
 [[package]]

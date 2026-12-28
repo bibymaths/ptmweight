@@ -11,6 +11,7 @@ pub const SLSQP_MAXITER: u64 = 20_000;
 
 pub mod analysis;
 pub mod config;
+pub mod examples;
 pub mod inputs;
 pub mod kernels;
 pub mod objective;

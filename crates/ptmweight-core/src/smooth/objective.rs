@@ -1,0 +1,509 @@
+//! The smooth-mode objective Φ_λ = F_fit + λ_α F_α + λ_β F_β (spec §3, §6) and its analytic gradient.
+//!
+//! **F_fit (ruling R30):** the static data term with ŷ(·, t) from θ(t) (same ρ, time weights, normaliser), the
+//! derivative penalty on ŷ as in static mode, and each penalty on θ (uniform α, uniform β, KinOpt's α prior, TFOpt's β
+//! regularisation) averaged over t, (1/T) Σₜ P(θ(t)). Then F_fit(θ tiled over t) = F_static(θ): every term is the
+//! static term bit for bit, as the mean over t is taken as P(θ(t₀)) + Σₜ (P(θ(t)) − P(θ(t₀))) / T, exact when the
+//! P(θ(t)) are equal.
+//!
+//! **Θ layout (parameter-major):** for every parameter of the static layout (R5: α of the edges in target order, b
+//! per target, then the β of the regulators with several components), its T values in time order, Θ[p·T + m]. With
+//! `weight_time_vary = "alpha"` β is shared over t and stored once per parameter after the α/b rows. Reason: each
+//! weight is then a series laid out like the data rows the kernels read (one copy into a padded row), the static
+//! solution tiles by repeating each entry, and F_α, F_β are differences within contiguous rows.
+//!
+//! The gradient this module returns is that of the smooth part of Φ: with TFOpt's loss 5 the L1 term s·λ₁ Σ|β| is
+//! left to the proximal step (`l1_weights` gives its weight per entry of Θ); its value is in F_fit.
+use crate::config::{FitMode, WeightTimeConfig};
+use crate::kernels::ops;
+use crate::objective::{Objective, Terms, Workspace};
+use crate::smooth::project::{check_block, prox_project_with, Scratch};
+use crate::solve::Geometry;
+
+/// `weight_time_vary`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Vary {
+    /// α(t), b(t); β shared over t.
+    Alpha,
+    /// α(t), b(t), β(t).
+    AlphaBeta,
+}
+
+/// One projection block of Θ: its entries sum to 1 within [lo, hi]; `c` is the L1 weight of each entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    pub idx: Vec<usize>,
+    pub lo: f64,
+    pub hi: f64,
+    pub c: f64,
+}
+
+/// The parts of Φ at a point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SmoothValue {
+    pub phi: f64,
+    pub fit: f64,
+    pub f_alpha: f64,
+    pub f_beta: f64,
+}
+
+/// The smooth-mode objective of one layer.
+#[derive(Debug, Clone)]
+pub struct SmoothObjective {
+    obj: Objective,
+    vary: Vary,
+    tau: Vec<f64>,
+    dtau: Vec<f64>,
+    n_alpha: usize,
+    n_beta: usize,
+    blocks: Vec<Block>,
+    lower: Vec<f64>,
+    upper: Vec<f64>,
+    l1: Vec<f64>,
+}
+
+/// Scratch space of one evaluation; one per thread.
+#[derive(Debug, Clone)]
+pub struct SmoothWorkspace {
+    ws: Workspace,
+    alpha: Vec<f64>,
+    b: Vec<f64>,
+    beta: Vec<f64>,
+    ga: Vec<f64>,
+    gb: Vec<f64>,
+    gc: Vec<f64>,
+    th: Vec<f64>,
+    gt: Vec<f64>,
+    pub(crate) vbuf: Vec<f64>,
+    pub(crate) xbuf: Vec<f64>,
+    pub(crate) scratch: Scratch,
+}
+
+/// The time coordinate τ of `weight_time_metric` (times in minutes): ln(1 + t/min) or t.
+pub fn time_coordinate(times: &[f64], metric: &str) -> Vec<f64> {
+    times
+        .iter()
+        .map(|&t| {
+            if metric == "linear" {
+                t
+            } else {
+                libm::log1p(t)
+            }
+        })
+        .collect()
+}
+
+impl SmoothObjective {
+    /// The smooth objective over the static objective and geometry of a fit. Refused with fewer than 4 time
+    /// points, times that do not increase, or a block that cannot sum to 1 within its bounds.
+    pub fn new(obj: Objective, geometry: &Geometry, wt: &WeightTimeConfig) -> Result<Self, String> {
+        let l = obj.layer();
+        let t = l.t;
+        if t < 4 {
+            return Err(format!(
+                "weight_time_mode = 'smooth' needs at least 4 time points, got {t}"
+            ));
+        }
+        if wt.mode != FitMode::Smooth {
+            return Err("the smooth objective needs weight_time_mode = 'smooth'".into());
+        }
+        let vary = if wt.vary == "alpha_beta" {
+            Vary::AlphaBeta
+        } else {
+            Vary::Alpha
+        };
+        let tau = time_coordinate(&l.times, &wt.metric);
+        let dtau: Vec<f64> = tau.windows(2).map(|p| p[1] - p[0]).collect();
+        if dtau.iter().any(|d| !(d.is_finite() && *d > 0.0)) {
+            return Err("weight_time_mode = 'smooth' needs increasing time points".into());
+        }
+        let (n_alpha, n_beta) = (l.n_alpha(), l.n_params() - l.n_alpha());
+        let mut s = SmoothObjective {
+            vary,
+            tau,
+            dtau,
+            n_alpha,
+            n_beta,
+            blocks: Vec::new(),
+            lower: Vec::new(),
+            upper: Vec::new(),
+            l1: Vec::new(),
+            obj,
+        };
+        let n = s.n_vars();
+        let (mut lower, mut upper, mut l1) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+        let c_beta = s.obj.l1_weight()
+            / match vary {
+                Vary::AlphaBeta => t as f64,
+                Vary::Alpha => 1.0,
+            };
+        let mut blocks = Vec::new();
+        for (idx, target) in &geometry.groups {
+            debug_assert_eq!(*target, 1.0);
+            let (lo, hi) = (geometry.lower[idx[0]], geometry.upper[idx[0]]);
+            if idx
+                .iter()
+                .any(|&i| geometry.lower[i] != lo || geometry.upper[i] != hi)
+            {
+                return Err("smooth mode needs the same bounds within a sum group".into());
+            }
+            check_block(idx.len(), lo, hi)?;
+            let is_beta = idx[0] >= n_alpha;
+            let c = if is_beta { c_beta } else { 0.0 };
+            let times: Vec<Option<usize>> = if is_beta && vary == Vary::Alpha {
+                vec![None]
+            } else {
+                (0..t).map(Some).collect()
+            };
+            for m in times {
+                let bidx: Vec<usize> = idx.iter().map(|&p| s.index(p, m)).collect();
+                for &i in &bidx {
+                    (lower[i], upper[i], l1[i]) = (lo, hi, c);
+                }
+                blocks.push(Block {
+                    idx: bidx,
+                    lo,
+                    hi,
+                    c,
+                });
+            }
+        }
+        (s.lower, s.upper, s.l1, s.blocks) = (lower, upper, l1, blocks);
+        Ok(s)
+    }
+
+    pub fn objective(&self) -> &Objective {
+        &self.obj
+    }
+
+    pub fn vary(&self) -> Vary {
+        self.vary
+    }
+
+    /// τ at the used times.
+    pub fn tau(&self) -> &[f64] {
+        &self.tau
+    }
+
+    pub fn n_times(&self) -> usize {
+        self.obj.layer().t
+    }
+
+    /// Length of Θ.
+    pub fn n_vars(&self) -> usize {
+        let t = self.n_times();
+        self.n_alpha * t
+            + self.n_beta
+                * match self.vary {
+                    Vary::AlphaBeta => t,
+                    Vary::Alpha => 1,
+                }
+    }
+
+    /// The entry of Θ that holds static parameter `p` at time index `m` (`None`: a shared β).
+    pub fn index(&self, p: usize, m: Option<usize>) -> usize {
+        let t = self.n_times();
+        if p < self.n_alpha {
+            p * t + m.expect("α and b vary over t")
+        } else {
+            let q = p - self.n_alpha;
+            match self.vary {
+                Vary::AlphaBeta => self.n_alpha * t + q * t + m.expect("β varies over t"),
+                Vary::Alpha => self.n_alpha * t + q,
+            }
+        }
+    }
+
+    /// The entry of Θ that holds parameter `p` at time index `m`, shared β included.
+    fn at(&self, p: usize, m: usize) -> usize {
+        if p >= self.n_alpha && self.vary == Vary::Alpha {
+            self.index(p, None)
+        } else {
+            self.index(p, Some(m))
+        }
+    }
+
+    /// θ (static layout) tiled over t.
+    pub fn tile(&self, theta: &[f64]) -> Vec<f64> {
+        let mut x = vec![0.0; self.n_vars()];
+        for (p, &v) in theta.iter().enumerate() {
+            for m in 0..self.n_times() {
+                x[self.at(p, m)] = v;
+            }
+        }
+        x
+    }
+
+    /// θ(t_m) in the static layout.
+    pub fn theta_at(&self, x: &[f64], m: usize, out: &mut [f64]) {
+        for (p, o) in out.iter_mut().enumerate() {
+            *o = x[self.at(p, m)];
+        }
+    }
+
+    /// The projection blocks (α ∪ {b} per target and t; β per regulator and t, or once when shared).
+    pub fn blocks(&self) -> &[Block] {
+        &self.blocks
+    }
+
+    pub fn lower(&self) -> &[f64] {
+        &self.lower
+    }
+
+    pub fn upper(&self) -> &[f64] {
+        &self.upper
+    }
+
+    /// The L1 weight of each entry of Θ (TFOpt loss 5: s·λ₁ on β, divided by T when β varies; else 0).
+    pub fn l1_weights(&self) -> &[f64] {
+        &self.l1
+    }
+
+    pub fn has_l1(&self) -> bool {
+        self.l1.iter().any(|&c| c > 0.0)
+    }
+
+    /// h(x) = Σ cᵢ |xᵢ|, the part of F_fit the proximal step takes.
+    pub fn h(&self, x: &[f64]) -> f64 {
+        let mut s = 0.0;
+        for b in &self.blocks {
+            if b.c > 0.0 {
+                for &i in &b.idx {
+                    s += b.c * x[i].abs();
+                }
+            }
+        }
+        s
+    }
+
+    /// out = argmin ½‖y − v‖² + step·h(y) over the blocks (the projection when there is no L1 term).
+    pub fn prox(&self, v: &[f64], step: f64, out: &mut [f64], ws: &mut SmoothWorkspace) {
+        for b in &self.blocks {
+            ws.vbuf.clear();
+            ws.vbuf.extend(b.idx.iter().map(|&i| v[i]));
+            ws.xbuf.clear();
+            ws.xbuf.resize(b.idx.len(), 0.0);
+            prox_project_with(
+                &ws.vbuf,
+                b.lo,
+                b.hi,
+                step * b.c,
+                &mut ws.xbuf,
+                &mut ws.scratch,
+            );
+            for (&i, &y) in b.idx.iter().zip(&ws.xbuf) {
+                out[i] = y;
+            }
+        }
+    }
+
+    pub fn workspace(&self) -> SmoothWorkspace {
+        let l = self.obj.layer();
+        let (tp, t) = (l.tp, l.t);
+        let (ne, nt, nc) = (l.edge_reg.len(), l.n_targets(), l.component_names.len());
+        let mut beta = vec![0.0; nc * tp];
+        for j in 0..l.regulators.len() {
+            let c0 = l.comp_ptr[j];
+            if l.comp_ptr[j + 1] - c0 == 1 {
+                beta[c0 * tp..c0 * tp + t].fill(1.0);
+            }
+        }
+        SmoothWorkspace {
+            ws: self.obj.workspace(),
+            alpha: vec![0.0; ne * tp],
+            b: vec![0.0; nt * tp],
+            beta,
+            ga: vec![0.0; ne * tp],
+            gb: vec![0.0; nt * tp],
+            gc: vec![0.0; nc * tp],
+            th: vec![0.0; l.n_params()],
+            gt: vec![0.0; l.n_params()],
+            vbuf: Vec::new(),
+            xbuf: Vec::new(),
+            scratch: Scratch::default(),
+        }
+    }
+
+    /// F_α and F_β at x; with `grad`, adds λ_α ∇F_α + λ_β ∇F_β.
+    pub fn variation(
+        &self,
+        x: &[f64],
+        lam: (f64, f64),
+        mut grad: Option<&mut [f64]>,
+    ) -> (f64, f64) {
+        let t = self.n_times();
+        let rows = |n0: usize, n: usize, lam: f64, grad: &mut Option<&mut [f64]>| {
+            let mut f = 0.0;
+            for p in n0..n0 + n {
+                let r = p * t;
+                for m in 0..t - 1 {
+                    let v = (x[r + m + 1] - x[r + m]) / self.dtau[m];
+                    f += v * v;
+                    if let Some(g) = grad.as_deref_mut() {
+                        let d = lam * (2.0 * v / self.dtau[m]);
+                        g[r + m + 1] += d;
+                        g[r + m] -= d;
+                    }
+                }
+            }
+            f
+        };
+        let fa = rows(0, self.n_alpha, lam.0, &mut grad);
+        let fb = match self.vary {
+            Vary::AlphaBeta => rows(self.n_alpha, self.n_beta, lam.1, &mut grad),
+            Vary::Alpha => 0.0,
+        };
+        (fa, fb)
+    }
+
+    /// Φ_λ at x with its parts; with `grad`, the gradient of the smooth part of Φ (module doc).
+    pub fn eval(
+        &self,
+        x: &[f64],
+        lam: (f64, f64),
+        mut grad: Option<&mut [f64]>,
+        sw: &mut SmoothWorkspace,
+    ) -> SmoothValue {
+        let l = self.obj.layer();
+        let (t, tp) = (l.t, l.tp);
+        let k = self.obj.kernel();
+        let (ne, nt) = (l.edge_reg.len(), l.n_targets());
+        let want_grad = grad.is_some();
+        // the weight rows
+        for e in 0..ne {
+            sw.alpha[e * tp..e * tp + t].copy_from_slice(&x[e * t..(e + 1) * t]);
+        }
+        if l.baseline_share {
+            for i in 0..nt {
+                let p = ne + i;
+                sw.b[i * tp..i * tp + t].copy_from_slice(&x[p * t..(p + 1) * t]);
+            }
+        }
+        for j in 0..l.regulators.len() {
+            let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
+            if c1 - c0 > 1 {
+                for c in c0..c1 {
+                    let p = l.beta_ptr[j] + (c - c0);
+                    for m in 0..t {
+                        sw.beta[c * tp + m] = x[self.at(p, m)];
+                    }
+                }
+            }
+        }
+        let ws = &mut sw.ws;
+        ops::act_t(k, &l.x, &l.comp_ptr, &sw.beta, tp, &mut ws.a);
+        ops::pred_t(
+            k,
+            &ws.a,
+            &l.edge_ptr,
+            &l.edge_reg,
+            &sw.alpha,
+            l.baseline_share.then_some(&sw.b[..]),
+            tp,
+            &mut ws.z,
+        );
+        ops::transform(
+            k,
+            &ws.z,
+            self.obj.settings().transform,
+            &mut ws.yhat,
+            want_grad.then_some(&mut ws.gp[..]),
+        );
+        ws.terms = Terms::default();
+        let mut fit = self.obj.fit_on_yhat(ws, want_grad);
+        if let Some(g) = grad.as_deref_mut() {
+            g.iter_mut().for_each(|v| *v = 0.0);
+            ops::back_alpha_t(
+                k,
+                &ws.r,
+                &ws.a,
+                &l.edge_ptr,
+                &l.edge_reg,
+                tp,
+                &mut sw.ga,
+                l.baseline_share.then_some(&mut sw.gb[..]),
+            );
+            ops::back_u_t(k, &ws.r, &sw.alpha, &l.edge_ptr, &l.edge_reg, tp, &mut ws.u);
+            ops::back_beta_t(k, &ws.u, &l.x, &l.comp_ptr, tp, &mut sw.gc);
+            for e in 0..ne {
+                g[e * t..(e + 1) * t].copy_from_slice(&sw.ga[e * tp..e * tp + t]);
+            }
+            if l.baseline_share {
+                for i in 0..nt {
+                    let p = ne + i;
+                    g[p * t..(p + 1) * t].copy_from_slice(&sw.gb[i * tp..i * tp + t]);
+                }
+            }
+            for j in 0..l.regulators.len() {
+                let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
+                if c1 - c0 > 1 {
+                    for c in c0..c1 {
+                        let p = l.beta_ptr[j] + (c - c0);
+                        let row = &sw.gc[c * tp..(c + 1) * tp];
+                        match self.vary {
+                            Vary::AlphaBeta => {
+                                for m in 0..t {
+                                    g[self.index(p, Some(m))] = row[m];
+                                }
+                            }
+                            Vary::Alpha => g[self.index(p, None)] = k.sum4(row),
+                        }
+                    }
+                }
+            }
+        }
+        // the penalties on θ, averaged over t (R30)
+        let s = self.obj.settings();
+        let any = s.alpha_uniform.is_some()
+            || s.beta_uniform.is_some()
+            || s.alpha_prior.is_some()
+            || self.obj.has_tf_reg();
+        if any {
+            let inv_t = 1.0 / t as f64;
+            let mut first = Terms::default();
+            let mut acc = [0.0f64; 4];
+            for m in 0..t {
+                self.theta_at(x, m, &mut sw.th);
+                let gt = grad.is_some().then(|| {
+                    sw.gt.iter_mut().for_each(|v| *v = 0.0);
+                    &mut sw.gt[..]
+                });
+                let p = self.obj.penalties(&sw.th, gt, inv_t, true);
+                if m == 0 {
+                    first = p;
+                } else {
+                    for (a, (v, v0)) in acc
+                        .iter_mut()
+                        .zip(term_list(&p).iter().zip(term_list(&first)))
+                    {
+                        if let (Some(v), Some(v0)) = (v, v0) {
+                            *a += v - v0;
+                        }
+                    }
+                }
+                if let Some(g) = grad.as_deref_mut() {
+                    for (p, &v) in sw.gt.iter().enumerate() {
+                        g[self.at(p, m)] += v;
+                    }
+                }
+            }
+            for (v0, a) in term_list(&first).into_iter().zip(acc) {
+                if let Some(v0) = v0 {
+                    fit += v0 + a / t as f64;
+                }
+            }
+        }
+        let (f_alpha, f_beta) = self.variation(x, lam, grad);
+        SmoothValue {
+            phi: fit + lam.0 * f_alpha + lam.1 * f_beta,
+            fit,
+            f_alpha,
+            f_beta,
+        }
+    }
+}
+
+/// The penalty terms in the order the static objective adds them.
+fn term_list(p: &Terms) -> [Option<f64>; 4] {
+    [p.tf_reg, p.alpha_prior, p.alpha_uniform, p.beta_uniform]
+}

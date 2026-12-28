@@ -134,31 +134,43 @@ pub fn reference<T: DualNum<Primitive = f64> + Copy>(
     set: &ObjectiveSettings,
     th: &[T],
 ) -> T {
+    let yhat = reference_yhat(s, set, &|p, _| th[p]);
+    reference_data(s, set, &yhat) + reference_penalties(s, set, th)
+}
+
+/// ŷ per target and time, with parameter p (our static layout) at time index i given by `par(p, i)`.
+pub fn reference_yhat<T: DualNum<Primitive = f64> + Copy>(
+    s: &LayerSpec,
+    set: &ObjectiveSettings,
+    par: &dyn Fn(usize, usize) -> T,
+) -> Vec<Vec<T>> {
     let zero = T::from(0.0);
     let (nt, t) = (s.targets.len(), s.times.len());
     let n_edges: usize = s.edges.iter().map(|e| e.len()).sum();
-    // β per regulator (fixed 1 for a single component)
+    // β position per regulator (None: a single component, β = 1)
     let mut pos = n_edges + if s.baseline_share { nt } else { 0 };
-    let beta: Vec<Vec<T>> = s
+    let beta_at: Vec<Option<usize>> = s
         .components
         .iter()
         .map(|c| {
-            if c.len() == 1 {
-                vec![T::from(1.0)]
-            } else {
-                let v = th[pos..pos + c.len()].to_vec();
+            (c.len() > 1).then(|| {
                 pos += c.len();
-                v
-            }
+                pos - c.len()
+            })
         })
         .collect();
     let act: Vec<Vec<T>> = s
         .components
         .iter()
-        .zip(&beta)
+        .zip(&beta_at)
         .map(|(c, b)| {
             (0..t)
-                .map(|i| c.iter().zip(b).fold(zero, |a, ((_, x), &bb)| a + bb * x[i]))
+                .map(|i| {
+                    c.iter().enumerate().fold(zero, |a, (q, (_, x))| {
+                        let bb = b.map_or(T::from(1.0), |b0| par(b0 + q, i));
+                        a + bb * x[i]
+                    })
+                })
                 .collect()
         })
         .collect();
@@ -167,17 +179,40 @@ pub fn reference<T: DualNum<Primitive = f64> + Copy>(
     for k in 0..nt {
         for i in 0..t {
             let mut z = if s.baseline_share {
-                th[n_edges + k]
+                par(n_edges + k, i)
             } else {
                 zero
             };
             for (q, &j) in s.edges[k].iter().enumerate() {
-                z += th[e + q] * act[j][i];
+                z += par(e + q, i) * act[j][i];
             }
             yhat[k][i] = g(z, set.transform);
         }
         e += s.edges[k].len();
     }
+    yhat
+}
+
+fn obs_var_time(s: &LayerSpec) -> f64 {
+    s.observed.iter().map(|r| var(r)).sum::<f64>() / s.targets.len() as f64
+}
+
+/// The penalty scale s of the settings.
+fn scale(s: &LayerSpec, set: &ObjectiveSettings) -> f64 {
+    match set.loss {
+        LossKind::Kinopt(KinoptLoss::Weighted) => 1.0,
+        _ => obs_var_time(s),
+    }
+}
+
+/// The data term and the derivative penalty from ŷ.
+pub fn reference_data<T: DualNum<Primitive = f64> + Copy>(
+    s: &LayerSpec,
+    set: &ObjectiveSettings,
+    yhat: &[Vec<T>],
+) -> T {
+    let zero = T::from(0.0);
+    let (nt, t) = (s.targets.len(), s.times.len());
     let d: Vec<Vec<T>> = (0..nt)
         .map(|k| {
             (0..t)
@@ -185,12 +220,11 @@ pub fn reference<T: DualNum<Primitive = f64> + Copy>(
                 .collect()
         })
         .collect();
-    let obs_var_time = s.observed.iter().map(|r| var(r)).sum::<f64>() / nt as f64;
     let sum_all = |f: &dyn Fn(T) -> T| d.iter().flatten().fold(zero, |a, &x| a + f(x));
-    let (mut total, scale) = match set.loss {
+    let mut total = match set.loss {
         LossKind::Kinopt(l) => {
             let n = nt as f64;
-            let f = match l {
+            match l {
                 KinoptLoss::Base => sum_all(&|x| x * x) / n,
                 KinoptLoss::Weighted => {
                     let var_t: Vec<f64> = (0..t)
@@ -209,15 +243,7 @@ pub fn reference<T: DualNum<Primitive = f64> + Copy>(
                 KinoptLoss::Softl1 => sum_all(&|x| ((x * x * 0.5 + 1.0).sqrt() - 1.0) * 2.0) / n,
                 KinoptLoss::Cauchy => sum_all(&|x| (x * x * 0.5 + 1.0).ln()) / n,
                 KinoptLoss::Arctan => sum_all(&|x| (x * x).atan()) / n,
-            };
-            (
-                f,
-                if l == KinoptLoss::Weighted {
-                    1.0
-                } else {
-                    obs_var_time
-                },
-            )
+            }
         }
         LossKind::Tfopt(l) => {
             let m = (nt * t) as f64;
@@ -227,25 +253,76 @@ pub fn reference<T: DualNum<Primitive = f64> + Copy>(
                 TfoptLoss::Cauchy => sum_all(&|x| (x * x).ln_1p()),
                 TfoptLoss::Arctan => sum_all(&|x| (x * x).atan()),
                 _ => sum_all(&|x| x * x),
-            } / m;
-            let all_beta: Vec<T> = beta
-                .iter()
-                .flatten()
-                .copied()
-                .chain(s.baseline_share.then(|| T::from(1.0)))
-                .collect();
-            let (l1, l2) = (1e-6, 1e-6);
-            let reg = match l {
-                TfoptLoss::ElasticNet => {
-                    all_beta.iter().fold(zero, |a, &b| a + abs(b)) * l1
-                        + all_beta.iter().fold(zero, |a, &b| a + b * b) * l2
-                }
-                TfoptLoss::Tikhonov => all_beta.iter().fold(zero, |a, &b| a + b * b) * l1,
-                _ => zero,
             };
-            (f + reg * obs_var_time, obs_var_time)
+            f / m
         }
     };
+    if let Some(lam) = set.derivative {
+        let (t0, t1) = (s.times[0], s.times[t - 1]);
+        let tau: Vec<f64> = s.times.iter().map(|x| (x - t0) / (t1 - t0)).collect();
+        let dtau: Vec<f64> = tau.windows(2).map(|w| w[1] - w[0]).collect();
+        let obs: Vec<Vec<f64>> = s
+            .observed
+            .iter()
+            .map(|r| (0..t - 1).map(|i| (r[i + 1] - r[i]) / dtau[i]).collect())
+            .collect();
+        let v = obs.iter().map(|r| var(r)).sum::<f64>() / nt as f64;
+        let mut acc = zero;
+        for k in 0..nt {
+            for i in 0..t - 1 {
+                let ps = (yhat[k][i + 1] - yhat[k][i]) / dtau[i];
+                let dd = ps * -1.0 + obs[k][i];
+                acc += dd * dd;
+            }
+        }
+        total += acc / ((nt * (t - 1)) as f64) * lam * scale(s, set) / v;
+    }
+    total
+}
+
+/// The penalties on θ (our static layout): TFOpt's β regularisation, the α prior, uniform α, uniform β.
+pub fn reference_penalties<T: DualNum<Primitive = f64> + Copy>(
+    s: &LayerSpec,
+    set: &ObjectiveSettings,
+    th: &[T],
+) -> T {
+    let zero = T::from(0.0);
+    let nt = s.targets.len();
+    let n_edges: usize = s.edges.iter().map(|e| e.len()).sum();
+    let mut pos = n_edges + if s.baseline_share { nt } else { 0 };
+    let beta: Vec<Vec<T>> = s
+        .components
+        .iter()
+        .map(|c| {
+            if c.len() == 1 {
+                vec![T::from(1.0)]
+            } else {
+                let v = th[pos..pos + c.len()].to_vec();
+                pos += c.len();
+                v
+            }
+        })
+        .collect();
+    let scale = scale(s, set);
+    let mut total = zero;
+    if let LossKind::Tfopt(l) = set.loss {
+        let all_beta: Vec<T> = beta
+            .iter()
+            .flatten()
+            .copied()
+            .chain(s.baseline_share.then(|| T::from(1.0)))
+            .collect();
+        let (l1, l2) = (1e-6, 1e-6);
+        let reg = match l {
+            TfoptLoss::ElasticNet => {
+                all_beta.iter().fold(zero, |a, &b| a + abs(b)) * l1
+                    + all_beta.iter().fold(zero, |a, &b| a + b * b) * l2
+            }
+            TfoptLoss::Tikhonov => all_beta.iter().fold(zero, |a, &b| a + b * b) * l1,
+            _ => zero,
+        };
+        total += reg * scale;
+    }
     if let Some((strength, mean)) = &set.alpha_prior {
         let mut acc = zero;
         for (q, m) in mean.iter().enumerate() {
@@ -284,25 +361,65 @@ pub fn reference<T: DualNum<Primitive = f64> + Copy>(
         }
         total += acc * lam * scale / (multi.len().max(1)) as f64;
     }
-    if let Some(lam) = set.derivative {
-        let (t0, t1) = (s.times[0], s.times[t - 1]);
-        let tau: Vec<f64> = s.times.iter().map(|x| (x - t0) / (t1 - t0)).collect();
-        let dtau: Vec<f64> = tau.windows(2).map(|w| w[1] - w[0]).collect();
-        let obs: Vec<Vec<f64>> = s
-            .observed
-            .iter()
-            .map(|r| (0..t - 1).map(|i| (r[i + 1] - r[i]) / dtau[i]).collect())
-            .collect();
-        let v = obs.iter().map(|r| var(r)).sum::<f64>() / nt as f64;
-        let mut acc = zero;
-        for k in 0..nt {
-            for i in 0..t - 1 {
-                let ps = (yhat[k][i + 1] - yhat[k][i]) / dtau[i];
-                let dd = ps * -1.0 + obs[k][i];
-                acc += dd * dd;
+    total
+}
+
+/// Θ (parameter-major: parameter p at time m is p·T + m; a shared β, `vary_beta = false`, once after the α/b rows)
+/// as a function of (p, m), for a layer with `n_alpha` α/b parameters.
+pub fn smooth_index(n_alpha: usize, t: usize, vary_beta: bool) -> impl Fn(usize, usize) -> usize {
+    move |p, m| {
+        if p < n_alpha {
+            p * t + m
+        } else if vary_beta {
+            n_alpha * t + (p - n_alpha) * t + m
+        } else {
+            n_alpha * t + (p - n_alpha)
+        }
+    }
+}
+
+/// The smooth objective Φ_λ (ruling R30): the data term with θ(t), the penalties averaged over t, and λ_α F_α +
+/// λ_β F_β with Δτ from `tau`.
+pub fn smooth_reference<T: DualNum<Primitive = f64> + Copy>(
+    s: &LayerSpec,
+    set: &ObjectiveSettings,
+    vary_beta: bool,
+    tau: &[f64],
+    x: &[T],
+    lam: (f64, f64),
+) -> T {
+    let zero = T::from(0.0);
+    let (nt, t) = (s.targets.len(), s.times.len());
+    let n_edges: usize = s.edges.iter().map(|e| e.len()).sum();
+    let n_alpha = n_edges + if s.baseline_share { nt } else { 0 };
+    let n_beta: usize = s
+        .components
+        .iter()
+        .filter(|c| c.len() > 1)
+        .map(|c| c.len())
+        .sum();
+    let at = smooth_index(n_alpha, t, vary_beta);
+    let yhat = reference_yhat(s, set, &|p, i| x[at(p, i)]);
+    let mut total = reference_data(s, set, &yhat);
+    let mut pen = zero;
+    for m in 0..t {
+        let th: Vec<T> = (0..n_alpha + n_beta).map(|p| x[at(p, m)]).collect();
+        pen += reference_penalties(s, set, &th);
+    }
+    total += pen / t as f64;
+    let variation = |n0: usize, n: usize| {
+        let mut f = zero;
+        for p in n0..n0 + n {
+            for m in 0..t - 1 {
+                let v = (x[at(p, m + 1)] - x[at(p, m)]) / (tau[m + 1] - tau[m]);
+                f += v * v;
             }
         }
-        total += acc / ((nt * (t - 1)) as f64) * lam * scale / v;
+        f
+    };
+    total += variation(0, n_alpha) * lam.0;
+    if vary_beta {
+        total += variation(n_alpha, n_beta) * lam.1;
     }
     total
 }

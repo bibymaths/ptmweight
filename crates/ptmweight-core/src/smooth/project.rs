@@ -47,11 +47,24 @@ fn exact_sum(x: &[f64]) -> f64 {
     s + e
 }
 
+/// Reusable buffers of `prox_project_with` (no allocation once they have grown).
+#[derive(Debug, Clone, Default)]
+pub struct Scratch {
+    b: Vec<f64>,
+    terms: Vec<f64>,
+}
+
 /// The prox-projection of `v` into `x` (c = 0: the Euclidean projection). The block must pass `check_block`.
 pub fn prox_project(v: &[f64], lo: f64, hi: f64, c: f64, x: &mut [f64]) {
+    prox_project_with(v, lo, hi, c, x, &mut Scratch::default())
+}
+
+/// `prox_project` with caller-owned buffers.
+pub fn prox_project_with(v: &[f64], lo: f64, hi: f64, c: f64, x: &mut [f64], s: &mut Scratch) {
     let n = v.len();
     debug_assert!(check_block(n, lo, hi).is_ok() && c >= 0.0);
-    let mut b: Vec<f64> = Vec::with_capacity(6 * n);
+    let b = &mut s.b;
+    b.clear();
     for &vi in v {
         for k in [hi + c, hi - c, c, -c, lo + c, lo - c] {
             b.push(vi - k);
@@ -79,7 +92,8 @@ pub fn prox_project(v: &[f64], lo: f64, hi: f64, c: f64, x: &mut [f64]) {
         // the linear piece on (b[j−1], b[j]): S(τ) = C + Σ_active (vᵢ − c·sgn uᵢ − τ)
         let (a, z) = (b[j - 1], b[j]);
         let mid = 0.5 * (a + z);
-        let mut terms = Vec::with_capacity(2 * n + 1);
+        let terms = &mut s.terms;
+        terms.clear();
         let mut na = 0usize;
         for &vi in v {
             let u = vi - mid;
@@ -99,7 +113,7 @@ pub fn prox_project(v: &[f64], lo: f64, hi: f64, c: f64, x: &mut [f64]) {
             // S is flat at 1 on this piece (every weight at a bound or 0; rounding put its ends at 1 ± ulp)
             mid
         } else {
-            (exact_sum(&terms) / na as f64).clamp(a, z)
+            (exact_sum(terms) / na as f64).clamp(a, z)
         }
     };
     for (xi, &vi) in x.iter_mut().zip(v) {

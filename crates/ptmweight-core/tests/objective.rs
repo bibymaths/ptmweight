@@ -288,3 +288,176 @@ fn penalty_terms_add_up_to_the_objective() {
     assert!((fa - f0 - got.iter().sum::<f64>()).abs() <= 1e-12);
     assert!(ta.tf_reg.is_none());
 }
+
+fn smooth_config(vary: &str) -> ptmweight_core::config::WeightTimeConfig {
+    ptmweight_core::config::WeightTimeConfig {
+        mode: ptmweight_core::config::FitMode::Smooth,
+        vary: vary.into(),
+        ..Default::default()
+    }
+}
+
+/// A feasible Θ: θ(t) = θ_a + s_t (θ_b − θ_a) between two feasible points, s_t uniform in [0, 1) per time (β from
+/// t₀ when shared), laid out by `common::smooth_index`. (Independent random θ(t) per t make |Φ| ≈ 20 through F_β, and
+/// central differences at h = 1e-6 then carry ~1e-9 of round-off.)
+fn smooth_point(spec: &LayerSpec, vary_beta: bool, seed: u64) -> Vec<f64> {
+    let l = Layer::new(spec.clone()).unwrap();
+    let (t, na, np) = (l.t, l.n_alpha(), l.n_params());
+    let at = common::smooth_index(na, t, vary_beta);
+    let n = na * t + (np - na) * if vary_beta { t } else { 1 };
+    let mut x = vec![f64::NAN; n];
+    let (a, b) = (
+        feasible_theta(spec, seed),
+        feasible_theta(spec, seed ^ 0xF00D),
+    );
+    let mut r = Rng(seed ^ 0xBEEF);
+    for m in 0..t {
+        let s = r.next();
+        let th: Vec<f64> = a.iter().zip(&b).map(|(u, v)| u + s * (v - u)).collect();
+        for p in 0..np {
+            if p < na || vary_beta || m == 0 {
+                x[at(p, m)] = th[p];
+            }
+        }
+    }
+    assert!(x.iter().all(|v| v.is_finite()));
+    x
+}
+
+fn smooth_objective(
+    spec: &LayerSpec,
+    set: &ObjectiveSettings,
+    vary: &str,
+) -> ptmweight_core::smooth::objective::SmoothObjective {
+    let obj = Objective::new(Layer::new(spec.clone()).unwrap(), set.clone()).unwrap();
+    let g = ptmweight_core::solve::Geometry::new(obj.layer(), -4.0, 4.0);
+    ptmweight_core::smooth::objective::SmoothObjective::new(obj, &g, &smooth_config(vary)).unwrap()
+}
+
+/// The smooth objective's gradient (spec §3.1 per t, F_α, F_β; ruling R30) against num-dual on an independent dense
+/// reference and against central differences, with A2's tolerances, every loss × transform × penalty, both
+/// `weight_time_vary`. The L1 term of loss 5 is the proximal step's: its gradient c·sign(x) is added here.
+#[test]
+fn smooth_gradient_matches_num_dual_and_central_differences() {
+    let lam = (0.37, 0.21);
+    let (mut entries, mut worst_dual, mut worst_fd, mut floor_only) =
+        (0usize, 0.0f64, 0.0f64, 0usize);
+    let mut failures = Vec::new();
+    for (i, set) in all_settings().iter().enumerate() {
+        for vary_beta in [false, true] {
+            let bs = i % 2 == 1 && set.alpha_uniform.is_none();
+            let spec = layer(7000 + i as u64, 5, 4, 5, bs);
+            let so = smooth_objective(&spec, set, if vary_beta { "alpha_beta" } else { "alpha" });
+            let x = smooth_point(&spec, vary_beta, 9000 + 3 * i as u64);
+            assert_eq!(x.len(), so.n_vars());
+            let tau = so.tau().to_vec();
+            let mut sw = so.workspace();
+            let mut g = vec![0.0; x.len()];
+            let v = so.eval(&x, lam, Some(&mut g), &mut sw);
+            let want_v: f64 = common::smooth_reference(&spec, set, vary_beta, &tau, &x, lam);
+            if !rel_close(v.phi, want_v, 1e-13, 0.0) {
+                failures.push(format!(
+                    "{set:?} vary_beta {vary_beta}: value {} vs {want_v}",
+                    v.phi
+                ));
+            }
+            assert_eq!(
+                so.eval(&x, lam, None, &mut sw),
+                v,
+                "value and value with gradient differ"
+            );
+            for (gi, (&c, &xi)) in g.iter_mut().zip(so.l1_weights().iter().zip(&x)) {
+                *gi += c * if xi >= 0.0 { 1.0 } else { -1.0 };
+            }
+            let h = 1e-6;
+            for q in 0..x.len() {
+                let dual: Vec<Dual64> = x
+                    .iter()
+                    .enumerate()
+                    .map(|(p, &v)| Dual64::new(v, if p == q { 1.0 } else { 0.0 }))
+                    .collect();
+                let want = common::smooth_reference(&spec, set, vary_beta, &tau, &dual, lam).eps;
+                entries += 1;
+                if !rel_close(g[q], want, 1e-12, 1e-14) {
+                    failures.push(format!(
+                        "{set:?} vary_beta {vary_beta} entry {q}: {} vs num-dual {want}",
+                        g[q]
+                    ));
+                }
+                if want.abs() > 1e-14 {
+                    worst_dual = worst_dual.max((g[q] - want).abs() / want.abs());
+                }
+                let (mut up, mut dn) = (x.clone(), x.clone());
+                up[q] += h;
+                dn[q] -= h;
+                let fd = (so.eval(&up, lam, None, &mut sw).phi
+                    - so.eval(&dn, lam, None, &mut sw).phi)
+                    / (2.0 * h);
+                if !rel_close(g[q], fd, 1e-6, 1e-9) {
+                    failures.push(format!(
+                        "{set:?} vary_beta {vary_beta} entry {q}: {} vs central {fd}",
+                        g[q]
+                    ));
+                }
+                if fd.abs() > 1e-9 {
+                    worst_fd = worst_fd.max((g[q] - fd).abs() / fd.abs());
+                }
+                floor_only += (!rel_close(g[q], fd, 1e-6, 0.0)) as usize;
+            }
+        }
+    }
+    eprintln!(
+        "smooth gradient: {} settings x 2, {entries} entries, max rel vs num-dual {worst_dual:.3e}, max rel vs central \
+         {worst_fd:.3e}, {floor_only} central entries pass only by the 1e-9 floor, {} failures",
+        all_settings().len(),
+        failures.len()
+    );
+    assert!(
+        failures.is_empty(),
+        "{} failures: {:?}",
+        failures.len(),
+        failures
+    );
+}
+
+/// R30: F_fit(θ tiled over t) = F_static(θ) bit for bit, F_α = F_β = 0, and the gradient summed over t is the static
+/// gradient.
+#[test]
+fn smooth_fit_of_a_tiled_point_is_the_static_objective() {
+    for (i, set) in all_settings().iter().enumerate() {
+        for vary in ["alpha", "alpha_beta"] {
+            let bs = i % 2 == 0 && set.alpha_uniform.is_none();
+            let spec = layer(300 + i as u64, 6, 5, 7, bs);
+            let so = smooth_objective(&spec, set, vary);
+            let th = feasible_theta(&spec, 77 + i as u64);
+            let obj = so.objective();
+            let mut ws = obj.workspace();
+            let mut gs = vec![0.0; th.len()];
+            let f = obj.value_grad(&th, &mut gs, &mut ws);
+            let x = so.tile(&th);
+            let mut sw = so.workspace();
+            let mut g = vec![0.0; x.len()];
+            let v = so.eval(&x, (1.0, 1.0), Some(&mut g), &mut sw);
+            assert_eq!(v.fit.to_bits(), f.to_bits(), "{set:?} {vary}");
+            assert_eq!(
+                (v.f_alpha, v.f_beta, v.phi.to_bits()),
+                (0.0, 0.0, f.to_bits())
+            );
+            for (gi, (&c, &xi)) in g.iter_mut().zip(so.l1_weights().iter().zip(&x)) {
+                *gi += c * if xi >= 0.0 { 1.0 } else { -1.0 };
+            }
+            let t = obj.layer().t;
+            for (p, &want) in gs.iter().enumerate() {
+                let sum: f64 = if p >= obj.layer().n_alpha() && vary == "alpha" {
+                    g[so.index(p, None)]
+                } else {
+                    (0..t).map(|m| g[so.index(p, Some(m))]).sum()
+                };
+                assert!(
+                    rel_close(sum, want, 1e-12, 1e-14),
+                    "{set:?} {vary} p {p}: {sum} vs {want}"
+                );
+            }
+        }
+    }
+}

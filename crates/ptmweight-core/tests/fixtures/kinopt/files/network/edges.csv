@@ -1,0 +1,10 @@
+source_id,target_id,edge_type,sign,score,evidence_class,source_db,licence
+P0ZZK2,Q0ZZS1-S-10-phospho,enzyme->site,1,1.0,curated,inv,CC0-1.0
+P0ZZK1,Q0ZZS1-S-10-phospho,enzyme->site,1,1.0,curated,inv,CC0-1.0
+Q0ZZP1,Q0ZZS1-S-10-phospho,enzyme->site,-1,1.0,curated,inv,CC0-1.0
+P0ZZK1,Q0ZZS2-Y-20-phospho,enzyme->site,0,1.0,curated,inv,CC0-1.0
+P0ZZK2,Q0ZZS2-Y-20-phospho,enzyme->site,1,1.0,curated,inv,CC0-1.0
+P0ZZK3,Q0ZZS1-T-11-phospho,enzyme->site,1,1.0,curated,inv,CC0-1.0
+P0ZZK1,Q0ZZS1-T-11-phospho,enzyme->site,1,1.0,curated,inv,CC0-1.0
+P0ZZK2,P0ZZK1-S-5-phospho,enzyme->site,1,1.0,curated,inv,CC0-1.0
+P0ZZK2,Q0ZZS2,tf->gene,1,1.0,curated,inv,CC0-1.0

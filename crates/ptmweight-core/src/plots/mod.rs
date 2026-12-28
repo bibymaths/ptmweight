@@ -15,6 +15,7 @@
 //! input makes a file that is not well-formed XML. Degenerate data (no rows, only NaN) give a "no data" plot.
 
 pub mod common;
+pub mod kinopt;
 pub mod style;
 pub mod tfopt;
 

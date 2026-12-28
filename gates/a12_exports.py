@@ -8,7 +8,9 @@ fixture (three transforms):
 Needs python-libsbml and lxml (this interpreter), SBGN.xsd with render.xsd (--xsd) and TabularQual's `to-sbml`
 (--to-sbml). Without TabularQual the gate is `not run`; the other checks are still recorded.
 
-Run: python3 -I gates/a12_exports.py --xsd <dir>/SBGN.xsd [--to-sbml <path to to-sbml>]
+Run (a scratch venv, outside the repo: `python3.13 -m venv V && V/bin/pip install tabularqual==0.1.7 lxml`):
+    V/bin/python -I gates/a12_exports.py --xsd <dir>/SBGN.xsd --to-sbml V/bin/to-sbml
+(SBGN.xsd and render.xsd from https://github.com/sbgn/libsbgn/tree/master/resources)
 """
 import argparse
 import json
@@ -79,7 +81,7 @@ def check(case, folder, expected, xsd, to_sbml):
     else:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "qual.sbml"
-            p = subprocess.run([to_sbml, str(folder / "qual"), "-o", str(out)], capture_output=True, text=True)
+            p = subprocess.run([to_sbml, str(folder / "qual"), str(out)], capture_output=True, text=True)
             if p.returncode != 0 or not out.exists():
                 res["tabularqual"] = f"failed: {p.returncode} {p.stderr.strip()[-300:]}"
             else:

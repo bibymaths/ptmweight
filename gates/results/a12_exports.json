@@ -1,9 +1,9 @@
 {
  "gate": "A12",
- "status": "not run",
+ "status": "pass",
  "tolerance": 1e-12,
  "libsbml": "5.22.0",
- "note": "TabularQual not available: its check is not run",
+ "note": null,
  "results": [
   {
    "case": "Pinto2023 kinopt static",
@@ -23,7 +23,7 @@
    ],
    "sbgn_valid": true,
    "sbgn_errors": [],
-   "tabularqual": "not run",
+   "tabularqual": "ok",
    "passed": true,
    "export_warnings": 34
   },
@@ -45,7 +45,7 @@
    ],
    "sbgn_valid": true,
    "sbgn_errors": [],
-   "tabularqual": "not run",
+   "tabularqual": "ok",
    "passed": true,
    "export_warnings": 6
   },
@@ -67,7 +67,7 @@
    ],
    "sbgn_valid": true,
    "sbgn_errors": [],
-   "tabularqual": "not run",
+   "tabularqual": "ok",
    "passed": true
   },
   {
@@ -88,7 +88,7 @@
    ],
    "sbgn_valid": true,
    "sbgn_errors": [],
-   "tabularqual": "not run",
+   "tabularqual": "ok",
    "passed": true
   },
   {
@@ -109,7 +109,7 @@
    ],
    "sbgn_valid": true,
    "sbgn_errors": [],
-   "tabularqual": "not run",
+   "tabularqual": "ok",
    "passed": true
   }
  ]

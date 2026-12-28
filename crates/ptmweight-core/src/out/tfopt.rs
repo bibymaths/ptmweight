@@ -794,8 +794,14 @@ pub fn tfopt_report(
     }
 }
 
-/// A whole run's results into `dir`, as `tfopt.api.run` leaves them: the files of `TfoptReport::write`, the network
-/// exports (spec §5) and, with `bundle` (default), `<dir name>.tfopt.zip`. Returns the export warnings.
+/// The formats of the plots `write_results` writes. PNG is the CLI's `--png` (task 10): add it here.
+#[cfg(feature = "plots")]
+pub const PLOT_FORMATS: &[crate::plots::PlotFormat] =
+    &[crate::plots::PlotFormat::Pdf, crate::plots::PlotFormat::Svg];
+
+/// A whole run's results into `dir`, as `tfopt.api.run` leaves them: the files of `TfoptReport::write`, with
+/// `plots` (feature `plots`) TFOpt's static plots (`plots::tfopt`; TFOpt's bundle neither holds nor lists them), the
+/// network exports (spec §5) and, with `bundle` (default), `<dir name>.tfopt.zip`. Returns the export warnings.
 pub fn write_results(
     dir: &std::path::Path,
     cfg: &TfoptConfig,
@@ -810,6 +816,19 @@ pub fn write_results(
     };
     let report = tfopt_report(cfg, inputs, fit, sol, &meta);
     report.write(dir, &cfg.out_file)?;
+    #[cfg(feature = "plots")]
+    if cfg.plots {
+        let e = |x: std::io::Error| x.to_string();
+        for (path, bytes) in
+            crate::plots::tfopt::tfopt_plots(cfg, inputs, &report, PLOT_FORMATS)?.files
+        {
+            let path = dir.join(path);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(e)?;
+            }
+            std::fs::write(path, bytes).map_err(e)?;
+        }
+    }
     let run = dir
         .file_name()
         .map_or("tfopt".into(), |n| n.to_string_lossy().to_string());

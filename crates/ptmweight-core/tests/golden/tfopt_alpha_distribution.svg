@@ -1,0 +1,84 @@
+<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg" class="charton" role="img" aria-roledescription="chart" aria-labelledby="charton-01940059-title">
+<title id="charton-01940059-title">mRNA: G1</title>
+<defs><clipPath id="charton-01940059-clip-0"><rect x="16" y="43.6" width="548" height="526.2" /></clipPath>
+<clipPath id="charton-01940059-clip-1"><rect x="564" y="0" width="76" height="640" /></clipPath>
+</defs>
+<g class="charton-background">
+<rect x="0" y="0" width="640" height="640" fill="#ffffff" />
+</g>
+<g class="charton-title">
+<text x="290" y="26.8" font-size="18" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle">mRNA: G1</text>
+</g>
+<g class="charton-plot" clip-path="url(#charton-01940059-clip-0)">
+<g class="charton-mark charton-mark-0 charton-mark-point" data-layer="0" data-mark="point">
+<g class="charton-series" data-series="TF2">
+<circle cx="63.554" cy="306.7" r="6" fill="#000000" stroke="#000000" stroke-width="0" />
+</g>
+</g>
+<g class="charton-mark charton-mark-1 charton-mark-point" data-layer="1" data-mark="point">
+<g class="charton-series" data-series="TF3">
+<polygon points="214.518,297.37 222.598,311.365 206.438,311.365" fill="#e69f00" stroke="#000000" stroke-width="0" />
+</g>
+</g>
+<g class="charton-mark charton-mark-2 charton-mark-point" data-layer="2" data-mark="point">
+<g class="charton-series" data-series="TF1">
+<rect x="511.129" y="301.383" width="10.635" height="10.635" fill="#56b4e9" stroke="#000000" stroke-width="0" />
+</g>
+</g>
+</g>
+<g class="charton-axis charton-axis-x" data-axis="x">
+<g class="charton-axis-line">
+<path d="M 16 569.8 L 564 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 63.554 569.8 L 63.554 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 139.036 569.8 L 139.036 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 214.518 569.8 L 214.518 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 290 569.8 L 290 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 365.482 569.8 L 365.482 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 440.964 569.8 L 440.964 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 516.446 569.8 L 516.446 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="63.554" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.20">0.20</text>
+<text x="139.036" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.25">0.25</text>
+<text x="214.518" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.30">0.30</text>
+<text x="290" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.35">0.35</text>
+<text x="365.482" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.40">0.40</text>
+<text x="440.964" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.45">0.45</text>
+<text x="516.446" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="0.50">0.50</text>
+</g>
+<g class="charton-axis-title">
+<text x="290" y="601.8" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="hanging">Alpha Value</text>
+</g>
+</g>
+<g class="charton-legend" data-series="TFs" clip-path="url(#charton-01940059-clip-1)">
+<g class="charton-legend-title">
+<text x="579" y="49.6" font-size="13.2" font-family="Inter, sans-serif" fill="#333333" font-weight="bold" dominant-baseline="central">TFs</text>
+</g>
+<g class="charton-legend-entry">
+<g class="charton-legend-swatch">
+<circle cx="588" cy="72.8" r="5" fill="#000000" />
+</g>
+<g class="charton-legend-label">
+<text x="605" y="72.8" font-size="12" font-family="Inter, sans-serif" fill="#333333" dominant-baseline="central">TF2</text>
+</g>
+</g>
+<g class="charton-legend-entry">
+<g class="charton-legend-swatch">
+<circle cx="588" cy="93.8" r="5" fill="#e69f00" />
+</g>
+<g class="charton-legend-label">
+<text x="605" y="93.8" font-size="12" font-family="Inter, sans-serif" fill="#333333" dominant-baseline="central">TF3</text>
+</g>
+</g>
+<g class="charton-legend-entry">
+<g class="charton-legend-swatch">
+<circle cx="588" cy="114.8" r="5" fill="#56b4e9" />
+</g>
+<g class="charton-legend-label">
+<text x="605" y="114.8" font-size="12" font-family="Inter, sans-serif" fill="#333333" dominant-baseline="central">TF1</text>
+</g>
+</g>
+</g>
+</svg>

@@ -16,6 +16,7 @@
 
 pub mod common;
 pub mod style;
+pub mod tfopt;
 
 use std::sync::{Arc, OnceLock};
 

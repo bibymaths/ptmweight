@@ -4,7 +4,7 @@
 //! their normalisers and their scales are the sources'. A regulator with one component has β = 1 (not in θ); TFOpt's
 //! L1/L2 term on β still counts it (and the baseline's β with `baseline_share`), as a constant.
 use crate::config::{KinoptLoss, TfoptLoss, Transform};
-use crate::kernels::{scalar, Rho};
+use crate::kernels::{ops, Kernel, Rho};
 use crate::problem::Layer;
 
 /// The loss of a preset.
@@ -58,6 +58,7 @@ pub struct Objective {
     derivative: Option<Derivative>,
     /// TFOpt: (λ₁, λ₂) of the β regularisation, and its constant from the fixed β = 1
     tf_reg: Option<(f64, f64, f64)>,
+    kernel: Kernel,
 }
 
 /// Scratch space for one evaluation; one per thread.
@@ -215,7 +216,18 @@ impl Objective {
             n_multi,
             derivative,
             tf_reg,
+            kernel: Kernel::auto(),
         })
+    }
+
+    /// The same objective on another kernel (bit-identical results, spec §7).
+    pub fn with_kernel(mut self, kernel: Kernel) -> Self {
+        self.kernel = kernel;
+        self
+    }
+
+    pub fn kernel(&self) -> Kernel {
+        self.kernel
     }
 
     pub fn layer(&self) -> &Layer {
@@ -267,8 +279,9 @@ impl Objective {
         let b = l
             .baseline_share
             .then(|| &theta[n_edges..n_edges + l.n_targets()]);
-        scalar::act(&l.x, &l.comp_ptr, &ws.beta, l.tp, &mut ws.a);
-        scalar::pred(
+        ops::act(self.kernel, &l.x, &l.comp_ptr, &ws.beta, l.tp, &mut ws.a);
+        ops::pred(
+            self.kernel,
             &ws.a,
             &l.edge_ptr,
             &l.edge_reg,
@@ -277,7 +290,8 @@ impl Objective {
             l.tp,
             &mut ws.z,
         );
-        scalar::transform(
+        ops::transform(
+            self.kernel,
             &ws.z,
             self.settings.transform,
             &mut ws.yhat,
@@ -307,7 +321,8 @@ impl Objective {
         let want_grad = grad.is_some();
         self.forward(theta, ws, want_grad);
         let q = want_grad.then_some(&mut ws.q[..]);
-        scalar::resid(
+        ops::resid(
+            self.kernel,
             &l.y,
             &ws.yhat,
             &self.w,
@@ -344,7 +359,8 @@ impl Objective {
                 ws.r[i] = ws.q[i] * ws.gp[i];
             }
             let (ga, gb) = g[..l.n_alpha()].split_at_mut(n_edges);
-            scalar::back_alpha(
+            ops::back_alpha(
+                self.kernel,
                 &ws.r,
                 &ws.a,
                 &l.edge_ptr,
@@ -353,7 +369,8 @@ impl Objective {
                 ga,
                 l.baseline_share.then_some(gb),
             );
-            scalar::back_u(
+            ops::back_u(
+                self.kernel,
                 &ws.r,
                 &theta[..n_edges],
                 &l.edge_ptr,
@@ -361,7 +378,7 @@ impl Objective {
                 tp,
                 &mut ws.u,
             );
-            scalar::back_beta(&ws.u, &l.x, &l.comp_ptr, tp, &mut ws.g_comp);
+            ops::back_beta(self.kernel, &ws.u, &l.x, &l.comp_ptr, tp, &mut ws.g_comp);
             for j in 0..l.regulators.len() {
                 let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
                 if c1 - c0 > 1 {

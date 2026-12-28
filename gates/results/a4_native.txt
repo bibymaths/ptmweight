@@ -1,0 +1,5 @@
+test this_machine_has_a_simd_kernel ... ok
+test objective_is_bit_identical ... ok
+test ops_are_bit_identical ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.27s
+cpu:  Intel(R) Xeon(R) CPU E5-2687W v4 @ 3.00GHz

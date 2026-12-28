@@ -11,7 +11,9 @@ tests passing is not validation.
 | A2 | gradient vs num-dual, 144 loss × transform × penalty settings, 8226 entries (2809 at kinks) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |
 | A2 | gradient vs central differences (h = 1e-6), ≤ 1e-6 relative or ≤ 1e-9 absolute (owner amendment 1) | pass | `gates/results/a2_gradient.json` | `cargo test -p ptmweight-core --release --test objective gate_a2_gradient` |
 | A3 | same optimum (static) | not run | | |
-| A4 | kernel bit-identity | not run | | |
+| A4 | avx2 = scalar, bit for bit (proptest 256 cases × 2: every kernel output, objective, gradient; T ∈ 1..40, all losses, transforms, penalties), Xeon E5-2687W v4 | pass | `gates/results/a4_native.txt` | `cargo test -p ptmweight-core --release --test kernels` |
+| A4 | simd128 = scalar under Node 26.2 (1404 settings × T ∈ 1..40) | pass | `gates/results/a4_wasm.txt` | CLAUDE.md "wasm kernel tests" |
+| A4 | neon = scalar | not run (no aarch64 machine or emulator here; `cargo check`/`clippy` for aarch64 pass) | | `cargo test -p ptmweight-core --release --test kernels` on aarch64 |
 | A5 | determinism (threads, native vs wasm) | not run | | |
 | A6 | bundle check | not run | | |
 | A7 | smooth λ = ∞ = static | not run | | |

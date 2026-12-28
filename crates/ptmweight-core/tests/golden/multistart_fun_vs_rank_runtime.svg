@@ -1,8 +1,8 @@
-<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg" class="charton" role="img" aria-roledescription="chart" aria-labelledby="charton-5de83a1f-title">
-<title id="charton-5de83a1f-title">Multistart: final objective by rank</title>
-<defs><clipPath id="charton-5de83a1f-clip-0"><rect x="72.2" y="43.6" width="465.42" height="526.2" /></clipPath>
-<clipPath id="charton-5de83a1f-clip-1"><rect x="537.62" y="0" width="102.38" height="640" /></clipPath>
-<linearGradient id="charton-5de83a1f-grad-0" x1="0%" y1="0%" x2="0%" y2="100%" data-field="Runtime (s)"><stop offset="0%" stop-color="#fde725" /><stop offset="6.667%" stop-color="#d2e21b" /><stop offset="13.333%" stop-color="#a5db36" /><stop offset="20%" stop-color="#7ad151" /><stop offset="26.667%" stop-color="#54c568" /><stop offset="33.333%" stop-color="#35b779" /><stop offset="40%" stop-color="#22a884" /><stop offset="46.667%" stop-color="#1f988b" /><stop offset="53.333%" stop-color="#23888e" /><stop offset="60%" stop-color="#2a788e" /><stop offset="66.667%" stop-color="#31688e" /><stop offset="73.333%" stop-color="#39568c" /><stop offset="80%" stop-color="#414487" /><stop offset="86.667%" stop-color="#472f7d" /><stop offset="93.333%" stop-color="#481a6c" /><stop offset="100%" stop-color="#440154" /></linearGradient></defs>
+<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg" class="charton" role="img" aria-roledescription="chart" aria-labelledby="charton-4349e9fe-title">
+<title id="charton-4349e9fe-title">Multistart: final objective by rank</title>
+<defs><clipPath id="charton-4349e9fe-clip-0"><rect x="72.2" y="43.6" width="465.42" height="526.2" /></clipPath>
+<clipPath id="charton-4349e9fe-clip-1"><rect x="537.62" y="0" width="102.38" height="640" /></clipPath>
+<linearGradient id="charton-4349e9fe-grad-0" x1="0%" y1="0%" x2="0%" y2="100%" data-field="Runtime (s)"><stop offset="0%" stop-color="#fde725" /><stop offset="6.667%" stop-color="#d2e21b" /><stop offset="13.333%" stop-color="#a5db36" /><stop offset="20%" stop-color="#7ad151" /><stop offset="26.667%" stop-color="#54c568" /><stop offset="33.333%" stop-color="#35b779" /><stop offset="40%" stop-color="#22a884" /><stop offset="46.667%" stop-color="#1f988b" /><stop offset="53.333%" stop-color="#23888e" /><stop offset="60%" stop-color="#2a788e" /><stop offset="66.667%" stop-color="#31688e" /><stop offset="73.333%" stop-color="#39568c" /><stop offset="80%" stop-color="#414487" /><stop offset="86.667%" stop-color="#472f7d" /><stop offset="93.333%" stop-color="#481a6c" /><stop offset="100%" stop-color="#440154" /></linearGradient></defs>
 <g class="charton-background">
 <rect x="0" y="0" width="640" height="640" fill="#ffffff" />
 </g>
@@ -20,16 +20,9 @@
 <line x1="400.11" y1="43.6" x2="400.11" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
 <line x1="442.42" y1="43.6" x2="442.42" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
 <line x1="484.731" y1="43.6" x2="484.731" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="556.095" x2="537.62" y2="556.095" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="508.591" x2="537.62" y2="508.591" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="461.087" x2="537.62" y2="461.087" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="413.584" x2="537.62" y2="413.584" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="366.08" x2="537.62" y2="366.08" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="437.336" x2="537.62" y2="437.336" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
 <line x1="72.2" y1="318.576" x2="537.62" y2="318.576" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="271.072" x2="537.62" y2="271.072" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="223.568" x2="537.62" y2="223.568" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="176.064" x2="537.62" y2="176.064" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
-<line x1="72.2" y1="128.561" x2="537.62" y2="128.561" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="72.2" y1="199.816" x2="537.62" y2="199.816" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
 <line x1="72.2" y1="81.057" x2="537.62" y2="81.057" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
 <g class="charton-frame">
 <line x1="72.2" y1="43.6" x2="537.62" y2="43.6" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
@@ -38,7 +31,7 @@
 <line x1="72.2" y1="569.8" x2="72.2" y2="43.6" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
 </g>
 </g>
-<g class="charton-plot" clip-path="url(#charton-5de83a1f-clip-0)">
+<g class="charton-plot" clip-path="url(#charton-4349e9fe-clip-0)">
 <g class="charton-mark charton-mark-0 charton-mark-point" data-layer="0" data-mark="point">
 <g class="charton-series">
 <circle cx="103.933" cy="532.343" r="4" fill="#fde725" />
@@ -68,7 +61,7 @@
 </g>
 </g>
 <g class="charton-mark charton-mark-2 charton-mark-text" data-layer="2" data-mark="text">
-<text x="125.089" y="518.805" font-size="11" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', Ubuntu, Cantarell, 'Noto Sans', sans-serif" fill="#000000" text-anchor="middle" dominant-baseline="middle">best: 1.1</text>
+<text x="125.089" y="518.805" font-size="11" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', Ubuntu, Cantarell, 'Noto Sans', sans-serif" fill="#000000" dominant-baseline="middle">best: 1.1</text>
 </g>
 </g>
 <g class="charton-axis charton-axis-x" data-axis="x">
@@ -108,41 +101,27 @@
 <path d="M 72.2 43.6 L 72.2 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
 </g>
 <g class="charton-tick">
-<path d="M 72.2 556.095 L 66.2 556.095" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
-<path d="M 72.2 508.591 L 66.2 508.591" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
-<path d="M 72.2 461.087 L 66.2 461.087" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
-<path d="M 72.2 413.584 L 66.2 413.584" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
-<path d="M 72.2 366.08 L 66.2 366.08" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 437.336 L 66.2 437.336" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
 <path d="M 72.2 318.576 L 66.2 318.576" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
-<path d="M 72.2 271.072 L 66.2 271.072" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
-<path d="M 72.2 223.568 L 66.2 223.568" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
-<path d="M 72.2 176.064 L 66.2 176.064" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
-<path d="M 72.2 128.561 L 66.2 128.561" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 72.2 199.816 L 66.2 199.816" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
 <path d="M 72.2 81.057 L 66.2 81.057" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
 </g>
 <g class="charton-tick-label">
-<text x="63.2" y="556.095" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.0">1.0</text>
-<text x="63.2" y="508.591" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.2">1.2</text>
-<text x="63.2" y="461.087" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.4">1.4</text>
-<text x="63.2" y="413.584" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.6">1.6</text>
-<text x="63.2" y="366.08" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.8">1.8</text>
-<text x="63.2" y="318.576" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="2.0">2.0</text>
-<text x="63.2" y="271.072" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="2.2">2.2</text>
-<text x="63.2" y="223.568" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="2.4">2.4</text>
-<text x="63.2" y="176.064" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="2.6">2.6</text>
-<text x="63.2" y="128.561" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="2.8">2.8</text>
-<text x="63.2" y="81.057" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="3.0">3.0</text>
+<text x="63.2" y="437.336" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.5">1.5</text>
+<text x="63.2" y="318.576" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="2">2</text>
+<text x="63.2" y="199.816" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="2.5">2.5</text>
+<text x="63.2" y="81.057" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="3">3</text>
 </g>
 <g class="charton-axis-title">
 <text x="27.5" y="306.7" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle" transform="rotate(-90 27.5 306.7)">Final objective</text>
 </g>
 </g>
-<g class="charton-legend" data-series="Runtime (s)" clip-path="url(#charton-5de83a1f-clip-1)">
+<g class="charton-legend" data-series="Runtime (s)" clip-path="url(#charton-4349e9fe-clip-1)">
 <g class="charton-legend-title">
 <text x="552.62" y="49.6" font-size="13.2" font-family="Inter, sans-serif" fill="#333333" font-weight="bold" dominant-baseline="central">Runtime (s)</text>
 </g>
 <g class="charton-colorbar">
-<rect x="552.620" y="63.800" width="15.000" height="200.000" fill="url(#charton-5de83a1f-grad-0)" />
+<rect x="552.620" y="63.800" width="15.000" height="200.000" fill="url(#charton-4349e9fe-grad-0)" />
 <line x1="552.62" y1="263.8" x2="555.62" y2="263.8" fill="none" stroke="#ffffff" />
 <line x1="564.62" y1="263.8" x2="567.62" y2="263.8" fill="none" stroke="#ffffff" />
 <text x="575.62" y="263.8" font-size="12" font-family="Inter, sans-serif" fill="#333333" dominant-baseline="central">0.0</text>

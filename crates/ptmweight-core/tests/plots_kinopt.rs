@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use ptmweight_core::config::KinoptConfig;
 use ptmweight_core::plots::common::StartRow;
 use ptmweight_core::plots::kinopt::stats::norm_ppf;
-use ptmweight_core::plots::kinopt::{kinopt_plots, pca_groups, Sheets};
+use ptmweight_core::plots::kinopt::{goodness_of_fit_band, kinopt_plots, pca_groups, Sheets};
 use ptmweight_core::plots::PlotFormat;
 
 fn cfg(extra: &str) -> KinoptConfig {
@@ -139,7 +139,6 @@ fn paths_follow_kinopt_gating_and_report() {
     assert_eq!(all.len(), 1 + 2 * 5 + 2 + 2 + 4 + 8);
     assert!(all.contains(&"GA/GA_fit_.svg".to_string()));
     assert!(all.contains(&"General/PCA_K1.svg".to_string()));
-    // the protein-series β has no label: no group of its own (pandas drops the NaN key)
     let groups: Vec<String> = pca_groups(&sheets()).into_iter().map(|g| g.0).collect();
     assert_eq!(groups, ["GA", "GB", "K1", "K2"]);
     assert!(names("report = false").contains(&"GA_fit_.svg".to_string()));
@@ -289,4 +288,43 @@ fn write_results_writes_the_figures() {
     got.sort();
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(got, want);
+}
+
+/// A protein-series β (no psite) is a parameter like any other: labelled `β_<kinase>`, in its kinase's group
+/// (KinOpt loses it, its label being NaN in pandas: corrected, R32).
+#[test]
+fn protein_series_beta_is_in_its_kinase_group() {
+    let groups = pca_groups(&sheets());
+    let labels = |g: &str| -> Vec<String> {
+        groups
+            .iter()
+            .find(|x| x.0 == g)
+            .unwrap()
+            .1
+            .iter()
+            .map(|r| r.label.clone())
+            .collect()
+    };
+    assert_eq!(labels("K1"), ["β_K1", "β_K1_S_3"]);
+    assert_eq!(labels("K2"), ["β_K2", "β_K2_T_2", "β_K2_Y_7"]);
+}
+
+/// The 95 % band is 1.96 × the sample standard deviation of fitted − observed (KinOpt uses the spread of the
+/// observed values, which says nothing about the fit: corrected, R32).
+#[test]
+fn goodness_of_fit_band_is_from_the_residuals() {
+    let d = sheets();
+    let r: Vec<f64> = (0..d.gene.len())
+        .flat_map(|i| (0..d.times.len()).map(move |j| (i, j)))
+        .map(|(i, j)| d.estimated[i][j] - d.observed[i][j])
+        .collect();
+    let n = r.len() as f64;
+    let m = r.iter().sum::<f64>() / n;
+    let sd = (r.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / (n - 1.0)).sqrt();
+    let band = goodness_of_fit_band(&d);
+    assert!(
+        (band - 1.96 * sd).abs() <= 1e-12 * band,
+        "{band} vs {}",
+        1.96 * sd
+    );
 }

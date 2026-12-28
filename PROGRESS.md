@@ -17,7 +17,10 @@ Task 7 (analyses): done. KinOpt's 16 and TFOpt's 12 analysis tables are in the b
 `gates/analysis_kinopt.py` pass (16/16 tables, max rel diff 0, all 4 cases, ties stable: R25);
 `gates/analysis_tfopt.py` pass (all 4 cases; `reconstruction_max_error`, a residual, also within 1e-12 absolute:
 owner's decision, as one target is 2.2e-16 in TFOpt's glibc softplus vs 0 in ours).
-Next: task 8 (plots).
+Task 8 (plots): done for both presets behind the `plots` feature (R29, R31, R33): KinOpt 188 and TFOpt 92
+figure names on Pinto2023, identical to the references' PNG lists minus t-SNE / PCA; goldens per kind;
+inherited mistakes corrected (R32). PNG output waits for the CLI's `--png` (task 10).
+Next: task 9 (smooth mode; 9b-9c in progress).
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -118,6 +121,21 @@ Next: task 8 (plots).
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R33 (task 8a, KinOpt plots): (a) `norm.ppf` is Wichura's AS241 on libm (no stats crate in spec §8; within
+  1e-14 of scipy at the points tested). (b) Corrected (R32): a protein-series β (no psite) is labelled `β_<kinase>`
+  and is in its kinase's PCA group and in the distribution, box and CDF plots; KinOpt loses it (its label is NaN
+  in pandas, so groupby drops it). (c) Corrected (R32): Goodness_of_Fit's bands are 1.96 / 2.576 × the sample
+  standard deviation of fitted − observed; KinOpt uses the spread of the observed values. (d) ▼ is a diamond
+  (charton has no down triangle). (e) adjustText not ported: labels beside their points. (f) Ties in stable order
+  (as R25). (g) Okabe-Ito and viridis colours, KinOpt's groupings kept. (h) A constant violin is a line at its
+  mean. (i) Legends shown or hidden as in KinOpt. (j) Constraint bars on a log axis floored at 1e-13; "sum_k",
+  "sum_j" and "mean" for Σ and x̄ (no glyphs in the Inter subset). (k) Lines clipped to the axes (Liang-Barsky).
+  Pinto2023: 188 figure names, the reference's PNG list minus t-SNE, identical. Figure values are not checked
+  against matplotlib (no gate). Cost if wrong: layout only, except (b) and (c), which are deliberate.
+  (l) The shared multistart plot's y ticks are ours (`common::value_ticks`): when they need more than 6
+  significant digits the first is an offset named in the axis title, as matplotlib's offset notation (charton
+  drew no labels on Pinto2023, where the 64 objectives agree to 10 digits); the "best" label starts at its
+  anchor.
 - R32 (owner, 2026-12-28): "ptmweight will be correct, and correct predated mistakes." Mistakes inherited from
   KinOpt/TFOpt are corrected, each recorded here with what the tool did. Where a correction would change a static
   result that rule 4 and the gates (A0-A3, A6) hold equal to the tools (equations, objective, defaults, reported

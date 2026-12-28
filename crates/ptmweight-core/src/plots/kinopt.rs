@@ -246,12 +246,8 @@ pub fn kinopt_plots(cfg: &KinoptConfig, sheets: &Sheets, fmts: &[PlotFormat]) ->
                 fmts,
             )?);
         }
-        // `reshape_alpha_beta`'s β label is missing for a protein series (pandas 3 keeps NaN through
-        // `astype(str)`): those β are left out of these three figures (and of the PCA groups)
-        let beta: Vec<f64> = (0..d.beta.len())
-            .filter(|&i| d.b_psite[i].is_some())
-            .map(|i| d.beta[i])
-            .collect();
+        // every β, the protein series' included (KinOpt loses those: its label is NaN in pandas; R32)
+        let beta = d.beta.clone();
         let alpha = d.alpha.clone();
         set.extend(distribution(
             &path("distribution_parameters"),
@@ -1157,9 +1153,23 @@ fn observed_range(path_: &str, d: &Sheets, fmts: &[PlotFormat]) -> Result<PlotSe
 
 // ------------------------------------------------------------------------------------------- fit analysis
 
+/// 1.96 × the sample standard deviation of fitted − observed over the finite pairs: the 95% band of
+/// Goodness_of_Fit. KinOpt takes the spread of the observed values, which says nothing about the fit; corrected
+/// (R32).
+pub fn goodness_of_fit_band(d: &Sheets) -> f64 {
+    let r: Vec<f64> = d
+        .observed
+        .iter()
+        .zip(&d.estimated)
+        .flat_map(|(o, e)| o.iter().zip(e).map(|(o, e)| e - o))
+        .filter(|v| v.is_finite())
+        .collect();
+    1.96 * libm::sqrt(var(&r, 1))
+}
+
 /// `goodnessoffit` (first figure): fitted against observed for every site and time point, coloured by protein;
-/// y = x and the bands ±1.96 and ±2.576 standard deviations of all observed values; a protein is labelled at
-/// its first point outside the 95% band.
+/// y = x and the bands ±1.96 and ±2.576 sample standard deviations of the residuals (`goodness_of_fit_band`); a
+/// protein is labelled at its first point outside the 95% band.
 fn goodness_of_fit(path_: &str, d: &Sheets, fmts: &[PlotFormat]) -> Result<PlotSet> {
     let all_obs: Vec<f64> = d.observed.iter().flatten().copied().collect();
     let all_est: Vec<f64> = d.estimated.iter().flatten().copied().collect();
@@ -1168,9 +1178,8 @@ fn goodness_of_fit(path_: &str, d: &Sheets, fmts: &[PlotFormat]) -> Result<PlotS
     else {
         return finish_no_data(path_, "", fmts);
     };
-    let fin: Vec<f64> = all_obs.iter().copied().filter(|v| v.is_finite()).collect();
-    let sd = libm::sqrt(var(&fin, 0));
-    let (c95, c99) = (1.96 * sd, 2.576 * sd);
+    let c95 = goodness_of_fit_band(d);
+    let c99 = c95 / 1.96 * 2.576;
     let genes: Vec<String> = unique(&d.gene).iter().map(|g| clean_label(g)).collect();
     let (mut x, mut y, mut c) = (vec![], vec![], vec![]);
     let (mut tx, mut ty, mut tt) = (vec![], vec![], vec![]);
@@ -1308,7 +1317,7 @@ pub struct PcaRow {
 }
 
 /// `reshape_alpha_beta` + `perform_pca` + the grouping of `plot_pca`: α labelled `α_<Gene>_<Psite>_<Kinase>`,
-/// β `β_<Kinase>_<Psite>`; the values standardized (population std) and projected on one principal component,
+/// β `β_<Kinase>_<Psite>` (`β_<Kinase>` for the protein series); the values standardized (population std) and projected on one principal component,
 /// which for one column is the centred standardized value (sklearn's `svd_flip` makes the sign +); grouped by
 /// the text after the first `_` up to the next, groups sorted, α rows before β rows.
 pub fn pca_groups(d: &Sheets) -> Vec<(String, Vec<PcaRow>)> {
@@ -1322,7 +1331,7 @@ pub fn pca_groups(d: &Sheets) -> Vec<(String, Vec<PcaRow>)> {
         .collect();
     labels.extend((0..d.beta.len()).map(|i| match &d.b_psite[i] {
         Some(p) => (format!("β_{}_{p}", d.b_kinase[i]), false),
-        None => (String::new(), false),
+        None => (format!("β_{}", d.b_kinase[i]), false),
     }));
     let vals: Vec<f64> = d.alpha.iter().chain(&d.beta).copied().collect();
     if vals.is_empty() {
@@ -1335,9 +1344,6 @@ pub fn pca_groups(d: &Sheets) -> Vec<(String, Vec<PcaRow>)> {
     let ms = mean(&s);
     let mut groups: Vec<(String, Vec<PcaRow>)> = Vec::new();
     for ((label, alpha), v) in labels.into_iter().zip(&s) {
-        if label.is_empty() {
-            continue; // a missing label: no group (pandas' groupby drops NaN keys)
-        }
         let rest = &label[label.find('_').map_or(0, |i| i + 1)..];
         let group = rest.split('_').next().unwrap_or("").to_string();
         let row = PcaRow {

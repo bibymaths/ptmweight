@@ -52,3 +52,34 @@ fn multistart_fun_vs_rank_runtime_golden() {
     let none = multistart_fun_vs_rank_runtime("m", &[], &[PlotFormat::Svg]).unwrap();
     assert!(String::from_utf8_lossy(&none.files[0].1).contains("no data"));
 }
+
+/// Objectives that agree to 10 digits (all starts at one optimum, as on Pinto2023) still get y tick labels: short
+/// offsets from a base value named in the axis title (as matplotlib's offset notation), each distinct and naming
+/// its value.
+#[test]
+fn near_equal_objectives_get_distinct_y_ticks() {
+    let (lo, hi) = (1.229553678996152, 1.2295536790845643);
+    let (offset, ticks) = ptmweight_core::plots::common::value_ticks(lo, hi);
+    let offset = offset.expect("an offset for 10 agreeing digits");
+    let base: f64 = offset.parse().unwrap();
+    assert!(ticks.len() >= 3, "{ticks:?}");
+    for w in ticks.windows(2) {
+        assert!(w[0].0 < w[1].0 && w[0].1 != w[1].1, "{ticks:?}");
+    }
+    for (v, label) in &ticks {
+        assert!(*v >= lo && *v <= hi, "{v} outside");
+        assert!(label.len() <= 6, "{label} too long");
+        let back = base + label.parse::<f64>().unwrap();
+        assert!(
+            (back - v).abs() <= 1e-3 * (hi - lo),
+            "{offset} + {label} for {v}"
+        );
+    }
+    // an ordinary range: no offset, short labels
+    let (offset, t) = ptmweight_core::plots::common::value_ticks(0.5, 2.3);
+    assert_eq!(offset, None);
+    assert_eq!(
+        t.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(),
+        ["0.5", "1", "1.5", "2"]
+    );
+}

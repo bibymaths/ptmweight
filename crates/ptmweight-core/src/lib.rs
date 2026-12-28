@@ -13,3 +13,4 @@ pub mod config;
 pub mod pchip;
 pub mod problem;
 pub mod warning;
+pub mod inputs;

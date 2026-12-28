@@ -388,3 +388,25 @@ fn every_format_twice_gives_the_same_bytes() {
         assert!(f.1.starts_with(head), "{}", f.0);
     }
 }
+
+/// Every point outside the 95 % band is labelled with its own target (TFOpt labels only the first n flattened
+/// points, with the n target names: corrected, owner's decision); a missing value does not remove the band.
+#[test]
+fn goodness_of_fit_labels_each_outlier_with_its_own_target() {
+    let t = s(&["0", "5", "15", "30", "60"]);
+    let mut o = Series {
+        rows: s(&["A", "B", "C"]),
+        times: t.clone(),
+        values: vec![vec![1.0; 5]; 3],
+    };
+    let mut e = o.clone();
+    for (i, row) in e.values.iter_mut().enumerate() {
+        for (j, v) in row.iter_mut().enumerate() {
+            *v += 0.01 * (((i * 5 + j) % 3) as f64 - 1.0);
+        }
+    }
+    e.values[2][3] = 3.0; // C at 30 min, flattened index 13
+    o.values[0][4] = f64::NAN; // a missing observation
+    let out = goodness_of_fit_outliers(&o, &e);
+    assert_eq!(out, vec![(1.0, 3.0, "C".to_string())]);
+}

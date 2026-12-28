@@ -166,6 +166,7 @@ fn start_rows(t: &Table) -> Vec<StartRow> {
 }
 
 /// A series sheet (Residuals, Observed, Estimated): mRNA rows, time columns.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Series {
     pub rows: Vec<String>,
     pub times: Vec<String>,
@@ -186,10 +187,6 @@ impl Series {
             times,
             values,
         }
-    }
-
-    fn flat(&self) -> Vec<f64> {
-        self.values.iter().flatten().copied().collect()
     }
 }
 
@@ -606,31 +603,51 @@ fn np_sum(x: &[f64]) -> f64 {
     crate::inputs::kinopt::text::np_sum(x)
 }
 
-/// `plot_goodness_of_fit`: estimated against observed, a colour per target; y = x and the ±95 % / ±99 % bands
-/// (1.96 and 2.576 × the sample standard deviation of estimated − observed); labelled as TFOpt labels them: the
-/// first n values of the flattened arrays, paired with the n targets, outside the 95 % band.
-pub fn goodness_of_fit(obs: &Series, est: &Series, fmts: &[PlotFormat]) -> Result<PlotSet> {
-    const PATH: &str = "Goodness_of_Fit";
-    const TITLE: &str = "Goodness of Fit";
-    let (o, e) = (obs.flat(), est.flat());
-    let finite: Vec<usize> = (0..o.len())
-        .filter(|&i| o[i].is_finite() && e[i].is_finite())
-        .collect();
-    if finite.is_empty() {
-        return finish_no_data(PATH, TITLE, fmts);
-    }
-    let names: Vec<String> = obs.rows.iter().map(|s| super::clean_label(s)).collect();
-    let (mut px, mut py, mut pc) = (vec![], vec![], vec![]);
+/// The (observed, estimated) pairs where both are finite, row-major, with their target's label.
+fn finite_pairs(obs: &Series, est: &Series) -> Vec<(f64, f64, String)> {
+    let mut out = Vec::new();
     for (i, row) in obs.values.iter().enumerate() {
-        for (j, ov) in row.iter().enumerate() {
-            let ev = est.values[i][j];
-            if ov.is_finite() && ev.is_finite() {
-                px.push(*ov);
-                py.push(ev);
-                pc.push(names[i].clone());
+        for (j, &o) in row.iter().enumerate() {
+            let e = est.values[i][j];
+            if o.is_finite() && e.is_finite() {
+                out.push((o, e, super::clean_label(&obs.rows[i])));
             }
         }
     }
+    out
+}
+
+/// 1.96 × the sample standard deviation of estimated − observed over the finite pairs.
+fn band95(pairs: &[(f64, f64, String)]) -> f64 {
+    let d: Vec<f64> = pairs.iter().map(|(o, e, _)| e - o).collect();
+    1.96 * std_ddof1(&d)
+}
+
+/// The points of Goodness_of_Fit outside the 95 % band, each with its own target. TFOpt tests only the first n
+/// values of the flattened arrays and labels them with the n target names in order, and a single missing value
+/// makes its band and range NaN; both corrected (owner's decision: ptmweight corrects inherited mistakes).
+pub fn goodness_of_fit_outliers(obs: &Series, est: &Series) -> Vec<(f64, f64, String)> {
+    let pairs = finite_pairs(obs, est);
+    let ci95 = band95(&pairs);
+    pairs
+        .into_iter()
+        .filter(|(o, e, _)| (e - o).abs() > ci95)
+        .collect()
+}
+
+/// `plot_goodness_of_fit`: estimated against observed, a colour per target; y = x and the ±95 % / ±99 % bands
+/// (1.96 and 2.576 × the sample standard deviation of estimated − observed, over the finite pairs); every point
+/// outside the 95 % band labelled with its target (`goodness_of_fit_outliers`).
+pub fn goodness_of_fit(obs: &Series, est: &Series, fmts: &[PlotFormat]) -> Result<PlotSet> {
+    const PATH: &str = "Goodness_of_Fit";
+    const TITLE: &str = "Goodness of Fit";
+    let pairs = finite_pairs(obs, est);
+    if pairs.is_empty() {
+        return finish_no_data(PATH, TITLE, fmts);
+    }
+    let px: Vec<f64> = pairs.iter().map(|p| p.0).collect();
+    let py: Vec<f64> = pairs.iter().map(|p| p.1).collect();
+    let pc: Vec<String> = pairs.iter().map(|p| p.2.clone()).collect();
     let ds = Dataset::new().with_column("Observed Values", px).plot()?;
     let ds = ds.with_column("Estimated Values", py).plot()?;
     let ds = ds.with_column("mRNA", pc).plot()?;
@@ -645,53 +662,34 @@ pub fn goodness_of_fit(obs: &Series, est: &Series, fmts: &[PlotFormat]) -> Resul
             alt::color("mRNA"),
         ));
     let mut layers: Vec<LayeredChart> = vec![ch.plot()?.into()];
-    let diffs: Vec<f64> = e.iter().zip(&o).map(|(a, b)| a - b).collect();
-    let sd = std_ddof1(&diffs);
-    let (ci95, ci99) = (1.96 * sd, 2.576 * sd);
-    // `ndarray.min()` / `max()`: NaN if any value is NaN (then no line is drawn)
-    let nan = o.iter().chain(&e).any(|v| v.is_nan());
-    let (lo, hi) = if nan {
-        (f64::NAN, f64::NAN)
-    } else {
-        o.iter()
-            .chain(&e)
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
-                (a.min(*v), b.max(*v))
-            })
-    };
+    let ci95 = band95(&pairs);
+    let ci99 = ci95 / 1.96 * 2.576;
+    let (lo, hi) = pairs
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (o, e, _)| {
+            (a.min(o.min(*e)), b.max(o.max(*e)))
+        });
     let xy = ("Observed Values", "Estimated Values");
     let mut ends: Vec<(f64, f64, String)> = Vec::new();
-    if lo.is_finite() && hi.is_finite() {
-        let xs = [lo, hi];
-        layers.push(line_layer(&xs, &xs, xy, GREY, &[], 1.0, 1.5)?);
-        ends.push((hi, hi, "y = x".into()));
-        if ci95.is_finite() {
-            for (off, c, label) in [(ci95, VERMILION, "±95%"), (ci99, GREY, "±99%")] {
-                for s in [1.0, -1.0] {
-                    let ys = [lo + s * off, hi + s * off];
-                    layers.push(line_layer(&xs, &ys, xy, c, &[4.0, 3.0], 1.0, 1.0)?);
-                }
-                ends.push((hi, hi + off, label.into()));
+    let xs = [lo, hi];
+    layers.push(line_layer(&xs, &xs, xy, GREY, &[], 1.0, 1.5)?);
+    ends.push((hi, hi, "y = x".into()));
+    if ci95.is_finite() {
+        for (off, c, label) in [(ci95, VERMILION, "±95%"), (ci99, GREY, "±99%")] {
+            for s in [1.0, -1.0] {
+                let ys = [lo + s * off, hi + s * off];
+                layers.push(line_layer(&xs, &ys, xy, c, &[4.0, 3.0], 1.0, 1.0)?);
             }
+            ends.push((hi, hi + off, label.into()));
         }
     }
-    let n = o.len().min(names.len());
     let (mut lx, mut ly, mut lt) = (vec![], vec![], vec![]);
-    for k in 0..n {
-        if (e[k] - o[k]).abs() > ci95 {
-            lx.push(o[k]);
-            ly.push(e[k]);
-            lt.push(names[k].clone());
-        }
-    }
-    for (x, y, t) in ends {
+    for (x, y, t) in goodness_of_fit_outliers(obs, est).into_iter().chain(ends) {
         lx.push(x);
         ly.push(y);
         lt.push(t);
     }
-    if !lx.is_empty() {
-        layers.push(text_layer(&lx, &ly, &lt, xy, 10.0)?);
-    }
+    layers.push(text_layer(&lx, &ly, &lt, xy, 10.0)?);
     let chart = stack(layers)
         .with_x_label("Observed Values")
         .with_y_label("Estimated Values")

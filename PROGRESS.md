@@ -118,10 +118,14 @@ Next: task 8 (plots).
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R32 (owner, 2026-12-28): "ptmweight will be correct, and correct predated mistakes." Mistakes inherited from
+  KinOpt/TFOpt are corrected, each recorded here with what the tool did. Where a correction would change a static
+  result that rule 4 and the gates (A0-A3, A6) hold equal to the tools (equations, objective, defaults, reported
+  values), it is listed for the owner before it is made.
 - R31 (task 8b, TFOpt plots): (a) `β₀` is written `β0` (the embedded Inter subset has no U+2080). (b) Plotter
-  figures read `TfoptReport`'s sheets, not the xlsx read back (same values). (c) Goodness_of_Fit reproduces
-  TFOpt's labelling: it zips the flattened arrays with the n target names, so only the first n points are tested
-  against the 95% band and labelled with the wrong target (kept for faithfulness; open question to the owner).
+  figures read `TfoptReport`'s sheets, not the xlsx read back (same values). (c) Goodness_of_Fit: every finite point outside the 95% band is labelled with its own target, and the band and
+  range use the finite pairs (TFOpt tests only the first n flattened points, labelled with the n target names,
+  and one missing value removes its lines): corrected by the owner's policy R32.
   (d) charton legends come only from encoded channels: the y = x and ±95/99% lines are labelled at their ends;
   alpha_distribution's legend shows colour, not marker shape. (e) Ties in pandas' `sort_values` keep sheet order
   (as R25). (f) `sns.barplot` with a repeated PSite draws the mean without seaborn's bootstrapped (random) CI bar.
@@ -153,8 +157,7 @@ Next: task 8 (plots).
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- (open, task 8b) TFOpt's Goodness_of_Fit labels outliers wrongly (it checks only the first n flattened points,
-  labelled with the n target names). ptmweight reproduces it (R31c). Keep, or label the points correctly?
+- (resolved 2026-12-28: correct it, R32) TFOpt's Goodness_of_Fit labels outliers wrongly.
 - (resolved 2026-12-28: owner chose the floor; `reconstruction_max_error` also passes within 1e-12 absolute)
   `gates/analysis_tfopt.py`, softplus case: `reconstruction_max_error` of one target is 2.2e-16
   in TFOpt's analysis of our run and 0 in ours (TFOpt's glibc softplus is one ulp from our libm softplus, which

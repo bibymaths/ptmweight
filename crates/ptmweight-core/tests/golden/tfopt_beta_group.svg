@@ -1,0 +1,83 @@
+<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg" class="charton" role="img" aria-roledescription="chart" aria-labelledby="charton-2deb99db-title">
+<title id="charton-2deb99db-title">Effect of Phosphorylation on Transcription Factor TF1 Activity</title>
+<defs><clipPath id="charton-2deb99db-clip-0"><rect x="76.1" y="43.6" width="551.1" height="526.2" /></clipPath>
+</defs>
+<g class="charton-background">
+<rect x="0" y="0" width="640" height="640" fill="#ffffff" />
+</g>
+<g class="charton-title">
+<text x="351.65" y="26.8" font-size="18" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle">Effect of Phosphorylation on Transcription Factor TF1 Activity</text>
+</g>
+<g class="charton-grid">
+<line x1="167.95" y1="43.6" x2="167.95" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="351.65" y1="43.6" x2="351.65" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="535.35" y1="43.6" x2="535.35" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="569.8" x2="627.2" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="498.208" x2="627.2" y2="498.208" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="426.616" x2="627.2" y2="426.616" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="355.024" x2="627.2" y2="355.024" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="283.433" x2="627.2" y2="283.433" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="211.841" x2="627.2" y2="211.841" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="140.249" x2="627.2" y2="140.249" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="68.657" x2="627.2" y2="68.657" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<g class="charton-frame">
+<line x1="76.1" y1="43.6" x2="627.2" y2="43.6" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="627.2" y1="43.6" x2="627.2" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="627.2" y1="569.8" x2="76.1" y2="569.8" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+<line x1="76.1" y1="569.8" x2="76.1" y2="43.6" fill="none" stroke="#bdbdbd" stroke-opacity="0.5" />
+</g>
+</g>
+<g class="charton-plot" clip-path="url(#charton-2deb99db-clip-0)">
+<g class="charton-mark charton-mark-0 charton-mark-bar" data-layer="0" data-mark="bar">
+<rect x="122.025" y="68.657" width="91.85" height="214.776" fill="#000000" stroke="#000000" stroke-width="0.5" data-value="β0" data-series="β0" />
+<rect x="305.725" y="283.433" width="91.85" height="286.367" fill="#e69f00" stroke="#000000" stroke-width="0.5" data-value="S_10" data-series="S_10" />
+<rect x="489.425" y="211.841" width="91.85" height="71.592" fill="#56b4e9" stroke="#000000" stroke-width="0.5" data-value="T_22" data-series="T_22" />
+</g>
+</g>
+<g class="charton-axis charton-axis-x" data-axis="x">
+<g class="charton-axis-line">
+<path d="M 76.1 569.8 L 627.2 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 167.95 569.8 L 167.95 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 351.65 569.8 L 351.65 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 535.35 569.8 L 535.35 575.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="167.95" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="β0">β0</text>
+<text x="351.65" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="S_10">S_10</text>
+<text x="535.35" y="578.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" dominant-baseline="hanging" data-value="T_22">T_22</text>
+</g>
+<g class="charton-axis-title">
+<text x="351.65" y="601.8" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="hanging">Phosphorylation - Residue Position</text>
+</g>
+</g>
+<g class="charton-axis charton-axis-y" data-axis="y">
+<g class="charton-axis-line">
+<path d="M 76.1 43.6 L 76.1 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick">
+<path d="M 76.1 569.8 L 70.1 569.8" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 498.208 L 70.1 498.208" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 426.616 L 70.1 426.616" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 355.024 L 70.1 355.024" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 283.433 L 70.1 283.433" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 211.841 L 70.1 211.841" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 140.249 L 70.1 140.249" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M 76.1 68.657 L 70.1 68.657" fill="none" stroke="#000000" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<g class="charton-tick-label">
+<text x="67.1" y="569.8" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-2.0">-2.0</text>
+<text x="67.1" y="498.208" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-1.5">-1.5</text>
+<text x="67.1" y="426.616" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-1.0">-1.0</text>
+<text x="67.1" y="355.024" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="-0.5">-0.5</text>
+<text x="67.1" y="283.433" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.0">0.0</text>
+<text x="67.1" y="211.841" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="0.5">0.5</text>
+<text x="67.1" y="140.249" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.0">1.0</text>
+<text x="67.1" y="68.657" font-size="13" font-family="Inter, sans-serif" fill="#333333" text-anchor="end" dominant-baseline="central" data-value="1.5">1.5</text>
+</g>
+<g class="charton-axis-title">
+<text x="27.5" y="306.7" font-size="15" font-family="Inter, sans-serif" fill="#333333" text-anchor="middle" font-weight="bold" dominant-baseline="middle" transform="rotate(-90 27.5 306.7)">β</text>
+</g>
+</g>
+</svg>

@@ -5,7 +5,8 @@ For each case, ptmweight's `tfopt_run` writes a results folder and bundle. TFOpt
 as `tfopt.bundle.build.build_tables` does; the series of each β row are the ones the model used, read from the
 bundle's resim/tf_series.parquet (ptmweight writes no inputs/input1.csv: ruling R21), patched in for
 `workbook_signals`. Every analysis table of the bundle must equal TFOpt's: strings, integers, booleans and nulls
-exactly, floats with |a - b| <= 1e-9 max(|a|, |b|); the analysis warnings must be equal too.
+exactly, floats with |a - b| <= 1e-9 max(|a|, |b|) (reconstruction_max_error, a residual: or |a - b| <= 1e-12,
+the owner's decision); the analysis warnings must be equal too.
 
 Information only: the same tables against the reference run runs/ref/Pinto2023/tfopt (another start selected).
 
@@ -31,6 +32,10 @@ TABLES = ["regulatory_effect_summary", "protein_phosphosite_components", "target
           "regulatory_load", "knockout_effects", "edge_contributions", "beta_bound_pressure", "alpha_summary",
           "fit_quality", "network_edges", "network_nodes", "curve_similarity"]
 RTOL = 1e-9
+# owner's decision (2026-12-28): a residual of two reconstructions is rounding noise near 0, where a relative test
+# cannot pass; it also passes within this absolute floor
+ATOL_RESIDUAL = 1e-12
+RESIDUAL_COLUMNS = {"reconstruction_max_error"}
 
 
 def bundle_tables(zpath):
@@ -92,6 +97,8 @@ def compare(r, o):
             x, y = av.to_numpy(float), bv.to_numpy(float)
             scale = np.maximum(np.abs(x), np.abs(y))
             rel = np.where(scale > 0, np.abs(x - y) / np.where(scale > 0, scale, 1), 0.0)
+            if c in RESIDUAL_COLUMNS:
+                rel = np.where(np.abs(x - y) <= ATOL_RESIDUAL, 0.0, rel)
             if len(rel):
                 worst = max(worst, float(rel.max()))
                 if (rel > RTOL).any():
@@ -139,7 +146,7 @@ def main():
                 ref, _ = bundle_tables(ROOT / "runs/ref/Pinto2023/tfopt/tfopt.tfopt.zip")
                 info = {n: compare(ref[n], ours[n])[1] for n in TABLES if n in ref and n in ours}
             cases.append({"case": case, "pass": case_ok, "tables": per, "reference_information": info})
-    out = {"check": "task 7b analysis values", "status": "pass" if ok else "fail", "rtol": RTOL,
+    out = {"check": "task 7b analysis values", "status": "pass" if ok else "fail", "rtol": RTOL, "atol_residual": ATOL_RESIDUAL,
            "command": ".ref-env/bin/python -I gates/analysis_tfopt.py", "cases": cases}
     (ROOT / "gates/results/analysis_tfopt.json").write_text(json.dumps(out, indent=1))
     print(out["status"])

@@ -1,7 +1,8 @@
 {
  "check": "task 7b analysis values",
- "status": "fail",
+ "status": "pass",
  "rtol": 1e-09,
+ "atol_residual": 1e-12,
  "command": ".ref-env/bin/python -I gates/analysis_tfopt.py",
  "cases": [
   {
@@ -67,7 +68,7 @@
    "reference_information": {
     "regulatory_effect_summary": "protein_signed_auc: rel diff 1.73e-08 (row 3: np.float64(-3102.778630901232) vs np.float64(-3102.7785772527686)); phosphosite_signed_auc: rel diff 9.79e-09 (row 3: np.float64(6947.971849566013) vs np.float64(6947.971781572464)); effective_signed_auc: rel diff 3.73e-09 (row 3: np.float64(3845.1932186647805) vs np.float64(3845.1932043196966)); effective_absolute_auc: rel diff 3.73e-09 (row 3: np.float64(3845.1932186647805) vs np.float64(3845.1932043196966)); effective_peak_abs: rel diff 7.32e-09 (row 3: np.float64(2.8106027705332277) vs np.float64(2.8106027499471606))",
     "protein_phosphosite_components": "beta: rel diff 1.73e-08 (row 6: np.float64(-1.304055608470129) vs np.float64(-1.30405558592241)); signed_auc: rel diff 1.73e-08 (row 6: np.float64(-3102.778630901232) vs np.float64(-3102.7785772527686)); absolute_auc: rel diff 1.73e-08 (row 6: np.float64(3102.778630901232) vs np.float64(3102.7785772527686))",
-    "target_dominant_regulators": "reconstruction_max_error: rel diff 1 (row 0: np.float64(4.440892098500626e-16) vs np.float64(0.0)); dominant_overall_share: rel diff 1.14e-08 (row 12: np.float64(0.6977608501636265) vs np.float64(0.6977608421821002)); dominant_early_share: rel diff 1.77e-08 (row 12: np.float64(0.5313643383223051) vs np.float64(0.5313643477466792)); dominant_late_share: rel diff 7.64e-09 (row 12: np.float64(0.7981416457508184) vs np.float64(0.7981416396532679))",
+    "target_dominant_regulators": "dominant_overall_share: rel diff 1.14e-08 (row 12: np.float64(0.6977608501636265) vs np.float64(0.6977608421821002)); dominant_early_share: rel diff 1.77e-08 (row 12: np.float64(0.5313643383223051) vs np.float64(0.5313643477466792)); dominant_late_share: rel diff 7.64e-09 (row 12: np.float64(0.7981416457508184) vs np.float64(0.7981416396532679))",
     "regulatory_load": "n_targets: 4 rows differ, first 0: np.int64(26) vs np.int64(28); total_load_auc_abs: rel diff 6.45e-09 (row 4: np.float64(3063.700968102012) vs np.float64(3063.700987877613)); known_load_auc_abs: rel diff 6.45e-09 (row 4: np.float64(3063.700968102012) vs np.float64(3063.700987877613)); activating_auc: rel diff 6.45e-09 (row 4: np.float64(2369.1408673216165) vs np.float64(2369.14088261411)); suppressing_auc: rel diff 6.45e-09 (row 4: np.float64(-694.560100780396) vs np.float64(-694.560105263503)); absolute_auc_early: rel diff 6.48e-09 (row 3: np.float64(392.82428402806147) vs np.float64(392.824286572797)); absolute_auc_late: rel diff 6.45e-09 (row 4: np.float64(1374.5744402879047) vs np.float64(1374.5744491604169))",
     "knockout_effects": "baseline_auc: rel diff 9.52e-09 (row 23: np.float64(2685.628102777795) vs np.float64(2685.6280772056375)); knockout_auc: rel diff 1 (row 2: np.float64(1.6085038806991228e-12) vs np.float64(0.0)); delta_auc: rel diff 1 (row 4: np.float64(6.195044477408373e-13) vs np.float64(0.0)); delta_peak: rel diff 1 (row 4: np.float64(2.220446049250313e-16) vs np.float64(0.0)); peak_effect: rel diff 1 (row 4: np.float64(2.220446049250313e-16) vs np.float64(0.0))",
     "edge_contributions": "alpha: rel diff 1 (row 4: np.float64(1.765352599249336e-16) vs np.float64(0.0)); signed_auc: rel diff 1 (row 4: np.float64(4.36749998406885e-13) vs np.float64(0.0)); absolute_auc: rel diff 1 (row 4: np.float64(4.36749998406885e-13) vs np.float64(0.0)); activating_auc: rel diff 1 (row 4: np.float64(4.36749998406885e-13) vs np.float64(0.0)); suppressing_auc: rel diff 1 (row 32: np.float64(-3.215339957973389e-14) vs np.float64(0.0)); absolute_auc_early: rel diff 1 (row 4: np.float64(6.757240144146683e-14) vs np.float64(0.0)); signed_auc_early: rel diff 1 (row 4: np.float64(6.757240144146683e-14) vs np.float64(0.0)); absolute_auc_late: rel diff 1 (row 4: np.float64(3.0556135069886905e-13) vs np.float64(0.0)); signed_auc_late: rel diff 1 (row 4: np.float64(3.0556135069886905e-13) vs np.float64(0.0))",
@@ -143,7 +144,7 @@
   },
   {
    "case": "tfopt Pinto2023 penalties, cauchy, softplus",
-   "pass": false,
+   "pass": true,
    "tables": {
     "regulatory_effect_summary": {
      "ok": true,
@@ -154,8 +155,8 @@
      "detail": "equal (max rel diff 2.22e-16)"
     },
     "target_dominant_regulators": {
-     "ok": false,
-     "detail": "reconstruction_max_error: rel diff 1 (row 11: np.float64(2.220446049250313e-16) vs np.float64(0.0))"
+     "ok": true,
+     "detail": "equal (max rel diff 2.01e-16)"
     },
     "regulatory_load": {
      "ok": true,

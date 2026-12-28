@@ -15,8 +15,8 @@ run_config.json, multistart files, TFOpt's diagnostics.json and unresolved_entit
 Task 7 (analyses): done. KinOpt's 16 and TFOpt's 12 analysis tables are in the bundles; `missing` lists only
 `logs`. Value checks (the tools' own analysis functions on ptmweight's runs, 1e-9 relative):
 `gates/analysis_kinopt.py` pass (16/16 tables, max rel diff 0, all 4 cases, ties stable: R25);
-`gates/analysis_tfopt.py` fail in 1 of 4 cases: one `reconstruction_max_error` 2.2e-16 (TFOpt, glibc softplus)
-vs 0 (ours, libm), the other values equal; owner's decision pending (open question).
+`gates/analysis_tfopt.py` pass (all 4 cases; `reconstruction_max_error`, a residual, also within 1e-12 absolute:
+owner's decision, as one target is 2.2e-16 in TFOpt's glibc softplus vs 0 in ours).
 Next: task 8 (plots).
 
 ## Rulings (decisions the spec does not make)
@@ -134,7 +134,8 @@ Next: task 8 (plots).
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- (open, task 7b) `gates/analysis_tfopt.py`, softplus case: `reconstruction_max_error` of one target is 2.2e-16
+- (resolved 2026-12-28: owner chose the floor; `reconstruction_max_error` also passes within 1e-12 absolute)
+  `gates/analysis_tfopt.py`, softplus case: `reconstruction_max_error` of one target is 2.2e-16
   in TFOpt's analysis of our run and 0 in ours (TFOpt's glibc softplus is one ulp from our libm softplus, which
   A5 needs). A relative 1e-9 test cannot pass a residual at 0. Keep the case as fail, or allow an absolute floor
   (e.g. 1e-12) for residual columns?

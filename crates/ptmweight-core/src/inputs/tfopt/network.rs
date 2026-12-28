@@ -267,9 +267,12 @@ fn int_float(v: &Val) -> Result<i64, String> {
     Ok(x.trunc() as i64)
 }
 
+/// What `tf_edges` returns.
+pub type TfEdges = (Vec<TfEdge>, Vec<(String, String)>, Value);
+
 /// `tf_edges`: the TF → gene edges (first appearance first), accession → symbol of the nodes, and the provenance
 /// record (`network_provenance`).
-pub fn tf_edges(net: &Network) -> Result<(Vec<TfEdge>, Vec<(String, String)>, Value), String> {
+pub fn tf_edges(net: &Network) -> Result<TfEdges, String> {
     let e = &net.edges;
     let (c_src, c_tgt, c_kind, c_sign, c_db) = (
         e.col("source_id").unwrap(),

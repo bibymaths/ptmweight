@@ -1193,12 +1193,14 @@ fn read_layer(
 }
 
 type Left = (String, String, String);
+/// Series by id, in first-appearance order.
+type Series = Vec<(String, LayerRow)>;
 
 /// `_combine`: one series per id, the mean of its replicates.
 fn combine(
     rows: &[&LayerRow],
     label: &str,
-) -> Result<(Vec<(String, LayerRow)>, Vec<Left>, Vec<bool>, usize), String> {
+) -> Result<(Series, Vec<Left>, Vec<bool>, usize), String> {
     let with_rep = rows.iter().filter(|r| !r.replicate.is_empty()).count();
     if with_rep > 0 && with_rep < rows.len() {
         return Err(format!(
@@ -1395,7 +1397,7 @@ pub fn prepare_study(
         .map(String::from)
         .unwrap_or_else(|| found.first().cloned().unwrap_or_else(|| "default".into()));
     let mut warnings = Vec::new();
-    let mut parts: HashMap<String, (Vec<(String, LayerRow)>, Vec<f64>, Vec<bool>)> = HashMap::new();
+    let mut parts: HashMap<String, (Series, Vec<f64>, Vec<bool>)> = HashMap::new();
     let mut left: Vec<(String, String, String, String)> = Vec::new();
     let mut record = serde_json::Map::new();
     let mut declared: HashMap<String, Value> = HashMap::new();

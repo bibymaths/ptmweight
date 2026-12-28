@@ -143,9 +143,9 @@ pub fn build_tf_series(p: &Prepared, source: &str) -> Result<TfSeries, String> {
     let mut mrna_order: Vec<String> = Vec::new();
     for r in &p.input3 {
         let g = r.gene_id.trim().to_string();
-        if !mrna.contains_key(&g) {
-            mrna_order.push(g.clone());
-            mrna.insert(g, r.values.clone());
+        if let std::collections::hash_map::Entry::Vacant(e) = mrna.entry(g) {
+            mrna_order.push(e.key().clone());
+            e.insert(r.values.clone());
         }
     }
     let mut out = TfSeries::default();

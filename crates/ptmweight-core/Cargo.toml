@@ -17,7 +17,7 @@ plots = ["dep:charton", "dep:svg2pdf", "dep:resvg"]
 basin = { version = "4.2", default-features = false }
 libm = "0.2"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 toml = "1"
 csv = "1"
 calamine = { version = "0.41", default-features = false }
@@ -34,6 +34,7 @@ resvg = { version = "0.45", default-features = false, features = ["text", "raste
 
 [dev-dependencies]
 num-dual = "0.16"
+bytes = "1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 proptest = "1"

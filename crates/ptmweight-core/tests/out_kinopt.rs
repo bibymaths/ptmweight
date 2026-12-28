@@ -373,6 +373,12 @@ fn bundle_lists_every_file_with_its_sha256() {
     ] {
         assert!(files.iter().any(|f| f["table"] == t), "core table {t}");
     }
+    // every table of the contract is produced, the analyses included (task 7a)
+    let missing = m["missing"].as_array().unwrap();
+    assert!(
+        !missing.iter().any(|x| x["reason"] == "not produced"),
+        "{missing:?}"
+    );
     // input changes and export id changes are in the manifest (rule 10)
     let codes: Vec<&str> = m["warnings"]
         .as_array()

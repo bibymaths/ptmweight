@@ -1,6 +1,6 @@
 //! KinOpt's run bundle, contract 1.2 (`kinopt.bundle.build.make_bundle`), from a report: the tables of
-//! `build_tables` (the analysis tables are listed in `missing` until they exist), provenance, the parameter array,
-//! the re-simulation tables and the manifest. Zip entries carry the zip epoch (spec §5).
+//! `build_tables` (with the analysis tables of `analysis_tables`), provenance, the parameter array, the
+//! re-simulation tables and the manifest. Zip entries carry the zip epoch (spec §5).
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -54,7 +54,8 @@ pub(crate) fn i64s(t: &Table, c: &str) -> Vec<Option<i64>> {
     }
 }
 
-/// `add_ids`: site_id and gene of a target, kinase_id and kinase_gene of a kinase, site_id of a kinase's component.
+/// `add_ids`: site_id and gene of a target, kinase_id and kinase_gene of a kinase, site_id of a kinase's component;
+/// node_id of a network node.
 fn add_ids(mut t: Table, rec: &Value) -> Table {
     let gene = |a: &Option<String>| {
         a.as_ref()
@@ -62,6 +63,26 @@ fn add_ids(mut t: Table, rec: &Value) -> Table {
     };
     let cols: Vec<String> = t.columns.iter().map(|(n, _)| n.clone()).collect();
     let has = |c: &str| cols.iter().any(|n| n == c);
+    if has("node") {
+        // the kinase's accession, or the target's site id (its protein for a protein row)
+        let (n, k, a, p) = (
+            strs(&t, "node"),
+            strs(&t, "kind"),
+            strs(&t, "protein"),
+            strs(&t, "psite"),
+        );
+        let id = (0..n.len())
+            .map(|i| {
+                if k[i].as_deref() == Some("kinase") {
+                    n[i].clone()
+                } else {
+                    site_id(a[i].as_deref().unwrap_or(""), p[i].as_deref()).or(a[i].clone())
+                }
+            })
+            .collect();
+        t.set("node_id", Col::Str(id));
+        return t;
+    }
     let target = [("protein", "psite"), ("entity", "site")]
         .into_iter()
         .find(|(a, b)| has(a) && has(b));
@@ -92,7 +113,8 @@ fn add_ids(mut t: Table, rec: &Value) -> Table {
         } else {
             None
         };
-        if let Some(c) = comp {
+        // control_dag's psite is the target's, not the kinase's
+        if let Some(c) = comp.filter(|_| !has("source")) {
             let own: Vec<Option<String>> = k
                 .iter()
                 .zip(strs(&t, c))
@@ -545,6 +567,26 @@ pub fn kinopt_bundle(
         ("prediction_check", pcheck),
         ("reconstruction", reconstruction),
     ] {
+        tables.push((n, add_ids(t, rec)));
+    }
+    // the analyses, from the reported α and β and the series of each Beta Values row
+    let mut series = Vec::with_capacity(n_beta);
+    for j in 0..l.regulators.len() {
+        for c in l.comp_ptr[j]..l.comp_ptr[j + 1] {
+            series.push(Some(l.x[c * l.tp..c * l.tp + l.t].to_vec()));
+        }
+    }
+    let data = crate::analysis::kinopt::Run {
+        alpha: a,
+        beta: b,
+        observed: sheet("Observed"),
+        estimated: est,
+        series: &series,
+        times,
+        bounds: (lower, upper),
+        control_protein: rc["control_protein"].as_str(),
+    };
+    for (n, t) in crate::analysis::kinopt::analysis_tables(&data)? {
         tables.push((n, add_ids(t, rec)));
     }
     let prov_net = &rec["network_provenance"];

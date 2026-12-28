@@ -9,13 +9,15 @@ Task 3 (objective, scalar): objective + analytic gradient done; A2 num-dual pass
 Task 4 (kernels): avx2, neon, simd128 + dispatch; A4 avx2 and simd128 pass, neon compiled only (not run).
 Task 5 (static solve): RNG, geometry, starts of both presets, basin SLSQP per start, KKT, acceptance, selection,
 tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits for task 2 (inputs).
-Task 6 (outputs): done for both presets (`out::kinopt::write_results`, `out::tfopt::write_results`): the
-workbooks (11 sheets each, the tools' order), run_config.json, the multistart files, TFOpt's diagnostics.json and
-unresolved_entities.csv, network exports by default, bundles 1.2. A6 pass: 8 cases (4 per tool) pass the tools'
-own `check_bundle`; the tampered copies fail. On Pinto2023 every workbook sheet and bundle table equals the
-reference run except the per-start values (another start selected: same objective to 1e-11) and the version
-text. The analysis tables (KinOpt 16, TFOpt 12) are listed in `missing` ("not produced") until task 7.
-Next: task 7 (analyses).
+Task 6 (outputs): done for both presets (`out::kinopt::write_results`, `out::tfopt::write_results`): workbooks,
+run_config.json, multistart files, TFOpt's diagnostics.json and unresolved_entities.csv, network exports, bundles
+1.2. A6 pass (8 cases, tampered copies fail).
+Task 7 (analyses): done. KinOpt's 16 and TFOpt's 12 analysis tables are in the bundles; `missing` lists only
+`logs`. Value checks (the tools' own analysis functions on ptmweight's runs, 1e-9 relative):
+`gates/analysis_kinopt.py` pass (16/16 tables, max rel diff 0, all 4 cases, ties stable: R25);
+`gates/analysis_tfopt.py` fail in 1 of 4 cases: one `reconstruction_max_error` 2.2e-16 (TFOpt, glibc softplus)
+vs 0 (ours, libm), the other values equal; owner's decision pending (open question).
+Next: task 8 (plots).
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -96,6 +98,19 @@ Next: task 7 (analyses).
   the Alpha order (TFOpt iterates a `set`). Value check (`gates/analysis_tfopt.py`): TFOpt's own `analyze`,
   `_network_tables` and `curve_similarity` on ptmweight's workbook, with the model's series patched in for
   `workbook_signals` (no inputs/input1.csv, R21). Cost if wrong: tie order of equal loads or distances.
+- R25 (task 7a, ties): in one-key sorts (pandas `sort_values`, default quicksort) tied rows keep their input
+  order. NumPy's quicksort argsort is unstable and on x86 uses x86-simd-sort, so KinOpt's order of tied rows
+  depends on the CPU; the value check takes its verdict with pandas' `nargsort` forced to kind="stable" and
+  reports KinOpt unchanged separately (Pinto2023: `knockout_matrix` row order of 20 tied targets differs, values
+  equal). Cost: tie order of knockout_matrix, labelled, top_kinase_site versus a given KinOpt run.
+- R26 (task 7a, knockouts): `weights @ acts` is summed in order without FMA (rule 8) where NumPy calls OpenBLAS
+  dgemv. Cost: last-bit differences for sites with several kinases (none seen in the 4 cases).
+- R27 (task 7a, series): the analyses use each Beta Values row's fitted series from the layer (KinOpt reads
+  fitted_series.csv, which ptmweight does not write: R19/R20); the check reads them from resim/kinase_series.
+  Cost: with duplicate (GeneID, Psite) rows in input1 KinOpt's lookup takes the last one (not checked).
+- R28 (task 7a, float operations): sums follow pandas and NumPy (pairwise `np.sum` from -0.0; groupby sums by
+  `np.add.reduceat` when sorted without NaN, else the Kahan kernel; NumPy's linear quantile with its lerp branch).
+  Cost if a later pandas or NumPy changes these paths: last-bit differences.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 
@@ -119,5 +134,9 @@ Next: task 7 (analyses).
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
+- (open, task 7b) `gates/analysis_tfopt.py`, softplus case: `reconstruction_max_error` of one target is 2.2e-16
+  in TFOpt's analysis of our run and 0 in ours (TFOpt's glibc softplus is one ulp from our libm softplus, which
+  A5 needs). A relative 1e-9 test cannot pass a residual at 0. Keep the case as fail, or allow an absolute floor
+  (e.g. 1e-12) for residual columns?
 - (resolved 2026-12-28: A10 reference = bisection, ACCEPTANCE amendment 2; R15 confirmed)
 (none)

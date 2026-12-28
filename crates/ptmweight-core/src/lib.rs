@@ -16,5 +16,6 @@ pub mod objective;
 pub mod pchip;
 pub mod problem;
 pub mod rng;
+pub mod smooth;
 pub mod solve;
 pub mod warning;

@@ -20,5 +20,5 @@ tests passing is not validation.
 | A7 | smooth λ = ∞ = static | not run | | |
 | A8 | synthetic recovery | not run | | |
 | A9 | smooth KKT / polish | not run | | |
-| A10 | projections | not run | | |
+| A10 | projections: sum ≤ 1e-15, bounds exact, idempotent, = QP by basin SLSQP ≤ 1e-12 | fail (2 of 2895 sweep cases: c = 0, n ≈ 31, 1.06e-12 and 1.92e-12 vs SLSQP; there our point equals an independent bisection to 8.9e-16 and SLSQP sits 1.5e-13 off its own active bounds. Sum 1.1e-16, idempotence 1.1e-16, L1 prox vs bisection 6.6e-15 (R15). Owner to decide the reference) | `gates/results/a10_projection.json` | `cargo test -p ptmweight-core --release --test project gate_a10` |
 | A11 | speed and memory | not run | | |

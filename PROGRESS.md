@@ -41,6 +41,9 @@ tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits 
   same distribution).
 - R14 (task 5): TFOpt refuses groups that cannot reach their sum within the bounds ("Infeasible group sum under
   configured bounds"); KinOpt does not check, so `Geometry::check_sums` is called for tfopt only.
+- R15 (task 9a): the L1 prox-projection (c > 0) is not a QP; the split form x = p − n that basin SLSQP can solve
+  has a singular Hessian along p + n and reaches only ~4e-6. Its A10 reference is an independent 200-step bisection
+  on τ (≤ 1e-12); the split-form SLSQP distance is recorded as information. Owner to confirm.
 - R5 (task 1): θ layout: α of the edges in target order, then b per target (with `baseline_share`), then the β of
   the regulators with several components.
 
@@ -64,4 +67,8 @@ tfopt polish, rayon; unit tests pass, A5 threads part (fixtures) pass. A3 waits 
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
+- A10 (task 9a): 2 of 2895 projection cases (c = 0, n ≈ 31) miss "= QP by basin SLSQP within 1e-12" (1.06e-12,
+  1.92e-12). In both, SLSQP leaves coordinates 1.5e-13 off their active bound and our point matches an independent
+  bisection to 8.9e-16. Amend the reference (bisection, or SLSQP within 1e-12 *or* our point satisfies KKT
+  exactly), or keep A10 failing? Also confirm R15.
 (none)

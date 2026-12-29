@@ -142,3 +142,26 @@ pub fn resid_square(
     }
     hsum(acc[0], acc[1])
 }
+
+#[target_feature(enable = "neon")]
+pub fn resid_delta_square(y: &[f64], yhat: &[f64], dyhat: &[f64], w: &[f64]) -> f64 {
+    let two = vdupq_n_f64(2.0);
+    let mut acc = [vdupq_n_f64(0.0), vdupq_n_f64(0.0)];
+    for c in 0..y.len() / 4 {
+        for (h, a) in acc.iter_mut().enumerate() {
+            let i = 4 * c + 2 * h;
+            // SAFETY: rows hold tp (a multiple of 4) values; i + 2 <= tp.
+            unsafe {
+                let d = vsubq_f64(
+                    vld1q_f64(y.as_ptr().add(i)),
+                    vld1q_f64(yhat.as_ptr().add(i)),
+                );
+                let e = vld1q_f64(dyhat.as_ptr().add(i));
+                let wv = vld1q_f64(w.as_ptr().add(i));
+                let t = vmulq_f64(e, vsubq_f64(e, vmulq_f64(two, d)));
+                *a = vaddq_f64(*a, vmulq_f64(wv, t));
+            }
+        }
+    }
+    hsum(acc[0], acc[1])
+}

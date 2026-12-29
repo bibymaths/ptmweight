@@ -74,8 +74,22 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    μ is taken from the converged point by least squares (spec §6 S2), not from SLSQP; the 1e-4·λ rule is unchanged,
    and SLSQP must confirm the point (no lower F_fit beyond its accuracy, Δθ ≤ 1e-6·max(1, ‖θ‖∞)). A14: u and v are
    compared against a per-point tolerance derived from that point's stopping accuracy, by the rule written into this
-   amendment before it is measured (pending: the derivation is to be committed here, from first principles and not
-   fitted to observed differences, before A14 is rerun; until then A14's u, v part is `not run`). The λ̂ part
+   amendment before it is measured. The rule (first order, from the point's own accuracy; written 2026-12-29
+   before A14 was rerun, not fitted to the differences above): at a front point θ with λ = (λ_α, λ_β), let F be the
+   free set of the Newton refinement's ε-active test at θ (spec §6; the entries not ε-active, in blocks with at least
+   two of them), N the null space of the block sums on F, H = ∇²Φ_λ on N (as in the refinement: ∇²F_α, ∇²F_β exact,
+   ∇²F_fit·v by central differences) and ρ = max(SPG_PG_TOL·max(S, ‖∇Φ‖∞), PG_FLOOR), the residual A9 allows. A
+   point passing A9 differs from the stationary point θ* of its face by a gradient residual r on N with ‖r‖∞ ≤ ρ, so
+   to first order θ − θ* = H⁻¹r. For each live component F_c (R73) let w_c = H⁻¹P_N∇F_c (minus the sensitivity
+   ∂θ*/∂λ_c), solved by the refinement's preconditioned CG to its relative residual PN_CG_TOL. Then
+   |F_c(θ) − F_c(θ*)| ≤ δ_c = ρ‖w_c‖₁, and, as ∇F_fit = −Σ_c λ_c∇F_c on N, |F_fit(θ) − F_fit(θ*)| ≤ δ_fit =
+   ρΣ_c λ_c‖w_c‖₁. In S2's coordinates the point's tolerances are tol_u = δ_fit/(F_static − F_free) and tol_v_c =
+   δ_c/F_c,free (1-D: the one component F_α + F_β; its tol_v applies to v_α and v_β). Two runs are compared at a point
+   with max(1e-6, tol(run 1) + tol(run 2)) for u and for each v_c (each run is within its own bound of θ*, and θ* is
+   the same in both by scale-freeness). A point whose curvature is not certified (CG meets pᵀHp ≤ 0, or does not
+   reach PN_CG_TOL within |F| iterations) gets no allowance: its tolerance is 1e-6. Not covered, and so not
+   allowed for: the second-order term of θ − θ*, a different θ* (another local minimum of the non-convex 2-D
+   fit), and differences in what the point is computed from (θ_static, C_fit). The λ̂ part
    (1e-6), the point-count part and the α(t), β(t) part are unchanged. Measured before the amendment (branch
    smooth-2d-front at 54c60bb): A9 fixtures fail on tfopt 2-D only, 279 of 2498 points (14 KKT, 265 β multiplier,
    rel_err 1e-4 to 0.086); Pinto2023 tfopt alpha_beta 220 of 2500 (8 KKT, 212 β multiplier, rel_err 5e-4 to 0.15);

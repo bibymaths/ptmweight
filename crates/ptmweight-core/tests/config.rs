@@ -204,9 +204,28 @@ fn smooth_settings_and_refusals() {
         (d.metric.as_str(), d.vary.as_str(), d.select.as_str()),
         ("log1p", "alpha", "cv")
     );
-    assert_eq!((d.starts, d.gap, d.polish_max_vars), (4, 10.0, 2000));
-    assert_eq!(d.lambda_grid.len(), 13);
-    assert_eq!((d.lambda_grid[0], d.lambda_grid[12]), (1e6, 1e-6));
+    assert_eq!((d.starts, d.front_tol, d.polish_max_vars), (4, 0.02, 2000));
+    assert_eq!(d.lambda_range, [1e-6, 1e6]);
+    assert_eq!(d.max_points(), 128);
+    let ab = kin("weight_time_mode = 'smooth'\nweight_time_vary = 'alpha_beta'").unwrap();
+    assert_eq!(ab.weight_time.max_points(), 2500);
+    assert_eq!(
+        kin("weight_time_max_points = 10")
+            .unwrap()
+            .weight_time
+            .max_points(),
+        10
+    );
+    assert!(kin("weight_time_lambda_grid = [1.0]")
+        .unwrap_err()
+        .contains("weight_time_lambda_range"));
+    assert!(kin("weight_time_gap = 10")
+        .unwrap_err()
+        .contains("weight_time_front_tol"));
+    assert!(kin("weight_time_lambda_range = [1.0, 0.5]").is_err());
+    assert!(kin("weight_time_lambda_range = [0.0, 1.0]").is_err());
+    assert!(kin("weight_time_front_tol = 0").is_err());
+    assert!(kin("weight_time_max_points = 2").is_err());
     assert_eq!(tf("weight_time_mode = 'smooth'\nloss_type = 1").unwrap_err(),
                "weight_time_mode = 'smooth' is refused with loss_type 1 (MAE): it is nonsmooth in the residual");
     assert_eq!(

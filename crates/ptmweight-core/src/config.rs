@@ -332,18 +332,20 @@ pub enum FitMode {
 #[derive(Debug, Clone, PartialEq)]
 pub struct WeightTimeConfig {
     pub mode: FitMode,
-    /// `log1p` (τ = ln(1 + t/min)) or `linear`.
+    /// `log1p` (τ = ln(1 + t/t₁), t₁ the first positive time step, S5) or `linear`.
     pub metric: String,
     /// `alpha` (β shared over t) or `alpha_beta`.
     pub vary: String,
     /// `cv` or `knee`.
     pub select: String,
-    /// λ grid relative to the static F_fit, highest first.
-    pub lambda_grid: Vec<f64>,
+    /// [λ̂_min, λ̂_max] of the adaptive front (dimensionless λ, S1, S2).
+    pub lambda_range: [f64; 2],
+    /// Largest normalised distance between front neighbours (S2).
+    pub front_tol: f64,
+    /// Point cap of the front; None: 128 (1-D) or 2500 (2-D front, vary = alpha_beta).
+    pub max_points: Option<usize>,
     /// Perturbed starts per front point.
     pub starts: usize,
-    /// Gap factor in ε that triggers a gap fill.
-    pub gap: f64,
     /// Polish with SLSQP up to this many variables.
     pub polish_max_vars: usize,
 }
@@ -355,18 +357,22 @@ impl Default for WeightTimeConfig {
             metric: "log1p".into(),
             vary: "alpha".into(),
             select: "cv".into(),
-            lambda_grid: (-6..=6)
-                .rev()
-                .map(|k| format!("1e{k}").parse().unwrap())
-                .collect(),
+            lambda_range: [1e-6, 1e6],
+            front_tol: 0.02,
+            max_points: None,
             starts: 4,
-            gap: 10.0,
             polish_max_vars: 2000,
         }
     }
 }
 
 impl WeightTimeConfig {
+    /// The point cap: `weight_time_max_points`, else 128 (1-D front) or 2500 (2-D, vary = alpha_beta; R64).
+    pub fn max_points(&self) -> usize {
+        self.max_points
+            .unwrap_or(if self.vary == "alpha_beta" { 2500 } else { 128 })
+    }
+
     fn read(k: &mut Keys) -> Result<Self, ConfigError> {
         let d = Self::default();
         let mode = k.string("weight_time_mode", "static")?;
@@ -377,18 +383,48 @@ impl WeightTimeConfig {
         choose("weight_time_vary", &vary, &["alpha", "alpha_beta"])?;
         let select = k.string("weight_time_select", &d.select)?;
         choose("weight_time_select", &select, &["cv", "knee"])?;
-        let lambda_grid = k.times("weight_time_lambda_grid")?.unwrap_or(d.lambda_grid);
-        if lambda_grid.iter().any(|l| !(l.is_finite() && *l > 0.0)) {
-            return err("weight_time_lambda_grid must hold finite numbers above 0");
+        if k.get("weight_time_lambda_grid").is_some() {
+            return err("weight_time_lambda_grid is withdrawn (spec §6 S2, the adaptive front): set \
+                        weight_time_lambda_range = [lo, hi] (dimensionless λ, default [1e-6, 1e6]) and \
+                        weight_time_front_tol instead");
         }
-        let starts = k.uint("weight_time_starts", d.starts as u64)? as usize;
-        let gap = k.float("weight_time_gap", d.gap)?;
-        if !(gap.is_finite() && gap > 1.0) {
+        if k.get("weight_time_gap").is_some() {
+            return err(
+                "weight_time_gap is withdrawn (spec §6 S2, the adaptive front): set \
+                        weight_time_front_tol (default 0.02) instead",
+            );
+        }
+        // ruling R76: the front starts at λ̂ = 1, so the range must contain it
+        let lambda_range = match k.times("weight_time_lambda_range")? {
+            None => d.lambda_range,
+            Some(r) if r.len() == 2 && r.iter().all(|l| l.is_finite()) && 0.0 < r[0] && r[0] < 1.0 && 1.0 < r[1] => {
+                [r[0], r[1]]
+            }
+            Some(_) => {
+                return err("weight_time_lambda_range must be two finite numbers lo, hi with 0 < lo < 1 < hi (the front starts at λ̂ = 1), \
+                            e.g. [1e-6, 1e6]")
+            }
+        };
+        let front_tol = k.float("weight_time_front_tol", d.front_tol)?;
+        if !(front_tol.is_finite() && front_tol > 0.0 && front_tol < 1.0) {
             return err(format!(
-                "weight_time_gap must be a number above 1, got {}",
-                py_float(gap)
+                "weight_time_front_tol must be a number above 0 and below 1, got {}",
+                py_float(front_tol)
             ));
         }
+        let max_points = match k.get("weight_time_max_points") {
+            None => None,
+            Some(_) => {
+                let m = k.uint("weight_time_max_points", 0)? as usize;
+                if m < 3 {
+                    return err(format!(
+                        "weight_time_max_points must be an integer of at least 3, got {m}"
+                    ));
+                }
+                Some(m)
+            }
+        };
+        let starts = k.uint("weight_time_starts", d.starts as u64)? as usize;
         let polish_max_vars =
             k.uint("weight_time_polish_max_vars", d.polish_max_vars as u64)? as usize;
         let mode = if mode == "smooth" {
@@ -401,9 +437,10 @@ impl WeightTimeConfig {
             metric,
             vary,
             select,
-            lambda_grid,
+            lambda_range,
+            front_tol,
+            max_points,
             starts,
-            gap,
             polish_max_vars,
         })
     }

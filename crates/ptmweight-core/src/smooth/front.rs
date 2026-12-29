@@ -1,37 +1,74 @@
-//! The fit-versus-variation front by continuation (spec §6, steps 1–5): the static solution tiled over t (λ = ∞),
-//! then the λ grid with warm starts and perturbed starts, gap fill by an augmented Lagrangian on the ε-constraint,
-//! and the SLSQP polish with its multiplier self-check.
+//! The fit-versus-variation front (spec §6, scale-free rules S1–S6, owner decision R47): the static solution tiled
+//! over t (λ = ∞), then the adaptive front in the dimensionless λ̂ = λ·C_α/C_fit, with warm starts and perturbed
+//! starts, ε-constraint fills where the penalty path jumps, and the SLSQP polish with its multiplier self-check.
 //!
-//! The variation of a point is F_var = F_α + F_β; F_β is 0 with `weight_time_vary = "alpha"` (β shared), where
-//! λ_β = 0 is recorded. With `alpha_beta` one λ runs both terms: λ_β = λ_α (ruling R32).
+//! The ε-constraints are over the variation components: with `weight_time_vary = "alpha"` (β shared, F_β = 0) the
+//! one component F_var = F_α + F_β, λ_β = 0 recorded, and a 1-D front; with `alpha_beta` (R36) the two components
+//! F_α and F_β, multipliers (λ_α, λ_β), and the 2-D front over (λ̂_α, λ̂_β).
+//!
+//! The front's coordinates (S2): u = (F_fit − F_free)/(F_static − F_free), v_α = F_α/F_α,free, v_β = F_β/F_β,free,
+//! "free" the point at λ̂_min ((λ̂_min, λ̂_min) in 2-D); a term whose denominator is 0 is 0. The distance of two
+//! points is the largest of |Δu|, |Δv_α|, |Δv_β| ("exceeds the tolerance in (u, v_α, v_β)", ruling R70).
+//!
+//! 1-D (ruling R71): the list λ = ∞, λ̂ = 1, λ̂_min, solved in that order, each warm-started from the one before. Then
+//! passes: every neighbour pair above `weight_time_front_tol`, in list order, gets one insertion, computed from the
+//! list as it was at the start of the pass (so the passes, not thread timing, fix the result, A5): next to λ = ∞
+//! the point at min(10·λ̂, λ̂_max) warm-started from its finite neighbour (none once λ̂_max is reached); between two
+//! path points whose λ̂ differ by at least a factor 1 + 1e-3 the point at √(λ̂_a·λ̂_b) warm-started from the one of
+//! larger λ̂; otherwise (a jump, or a pair with a fill point) ⌈d/tol⌉ − 1 ε-constraint fills at evenly spaced ε,
+//! warm-started along the chain from the end of lower ε. A pair whose ε differ by at most 1e-3 relative is not
+//! split further and is counted as unresolved. When a pass's insertions do not all fit under the point cap, the
+//! pairs of largest distance go first (ties: list order).
+//!
+//! 2-D (ruling R72): corners (1, 1) from λ = ∞, (1, λ̂_min) and (λ̂_min, 1) from (1, 1), (λ̂_min, λ̂_min) from
+//! (λ̂_min, 1). Towards λ = ∞, as the 1-D ×10 steps: while the corner (top, top) is farther than the tolerance from
+//! λ = ∞ and top < λ̂_max, a new top row and column at top′ = min(10·top, λ̂_max): (top′, top′) from (top, top), the
+//! row (top′, b) down the axis each from the one before, the column (a, top′) each from (a, top). The rectangles
+//! are the cells of that axis. Passes over the rectangles in list order: a rectangle with an edge above the tolerance whose λ̂ differ by
+//! at least 1 + 1e-3 along it is split at the geometric mean along that axis (both axes: four children); its new
+//! corners (shared ones once) are solved in parallel, each warm-started from the nearest existing corner in
+//! (ln λ̂_α, ln λ̂_β) (ties: the larger λ̂). Edges above the tolerance with λ̂ closer than 1 + 1e-3 are jumps: after
+//! the passes each is filled as a 1-D chain (both ε evenly spaced between its corners). Listed: λ = ∞, the corners
+//! by λ̂_α then λ̂_β descending, then each jump's fills.
+//!
+//! The point cap `weight_time_max_points` counts every point, λ = ∞ included; an insertion that does not fit is
+//! not made and `reached_max_points` is set.
 use crate::config::{KinoptConfig, TfoptConfig, WeightTimeConfig};
 use crate::rng::SplitMix;
 use crate::smooth::objective::{SmoothObjective, SmoothValue, SmoothWorkspace, Vary};
-use crate::smooth::shift::smooth_solve;
+use crate::smooth::scale::{scales, Scales};
+use crate::smooth::shift::{smooth_solve, solve_phi};
 use crate::smooth::spg::{pg_test, SpgStatus, Stop, SPG_MAXITER};
+use crate::warning::Warning;
 use basin::{
     BoxBounds, ConstraintJacobian, ConstraintSet, ConstraintSolveError, CostFunction, DenseMatrix,
     Executor, Gradient, LinearBlock, NonlinearInequalityValues, Slsqp, State,
 };
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::convert::Infallible;
 
-/// RNG stream of the perturbed starts: (seed, [STREAM_SMOOTH, grid index, start, 0]).
+/// RNG stream of the perturbed starts of path points (`perturbed_key`).
 const STREAM_SMOOTH: u64 = 2;
-/// Augmented Lagrangian (gap fill): outer iterations, and the stop rule |max(c, −μ/ρ)| ≤ AL_TOL·ε (ruling R33).
+/// RNG stream of the perturbed starts of fills.
+const STREAM_FILL: u64 = 3;
+/// Augmented Lagrangian (fills): outer iterations, and the stop rule |max(c, −μ/ρ)| ≤ AL_TOL·ε (ruling R33).
 pub const AL_MAX_OUTER: usize = 50;
 pub const AL_TOL: f64 = 1e-6;
-/// The multiplier self-check of a polished point (ACCEPTANCE A9): |μ_SLSQP − λ| ≤ this·λ.
+/// The multiplier self-check of a polished point (ACCEPTANCE A9): |μ − λ| ≤ this·λ, μ from the point (R86).
 pub const POLISH_MU_REL: f64 = 1e-4;
+/// Neighbours whose λ̂ differ by less than this factor are a jump of the penalty path (S2).
+pub const JUMP_RATIO: f64 = 1.0 + 1e-3;
 
 /// What the front needs besides the smooth objective.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrontSettings {
-    /// λ grid relative to the static F_fit (walked from the highest down).
-    pub lambda_grid: Vec<f64>,
-    /// Perturbed starts per grid point, besides the warm start.
+    /// [λ̂_min, λ̂_max].
+    pub lambda_range: [f64; 2],
+    pub front_tol: f64,
+    pub max_points: usize,
+    /// Perturbed starts per path point, besides the warm start.
     pub starts: usize,
-    pub gap: f64,
     pub polish_max_vars: usize,
     /// Perturbation: N(0, jitter_scale)·(upper − lower) per entry, then projected.
     pub jitter_scale: f64,
@@ -45,9 +82,10 @@ pub struct FrontSettings {
 impl FrontSettings {
     fn new(wt: &WeightTimeConfig, jitter_scale: f64, seed: u64, acc: f64, maxiter: u64) -> Self {
         FrontSettings {
-            lambda_grid: wt.lambda_grid.clone(),
+            lambda_range: wt.lambda_range,
+            front_tol: wt.front_tol,
+            max_points: wt.max_points(),
             starts: wt.starts,
-            gap: wt.gap,
             polish_max_vars: wt.polish_max_vars,
             jitter_scale,
             seed,
@@ -103,46 +141,84 @@ pub struct SmoothStart {
     pub start_id: usize,
     pub theta: Vec<f64>,
     pub value: SmoothValue,
-    /// ‖P(Θ − ∇Φ) − Θ‖∞ and its tolerance SPG_PG_TOL·max(1, ‖∇Φ‖∞).
+    /// ‖P(Θ − ∇Φ) − Θ‖∞, SPG_PG_TOL·max(S, ‖∇Φ‖∞) (S4), PG_FLOOR (amendment 5).
     pub pg: f64,
     pub pg_tol: f64,
+    pub pg_floor: f64,
     pub iterations: usize,
     pub evaluations: usize,
+    /// Projected Newton iterations after SPG reached its limit (R65; 0 when it did not run).
+    pub newton_iterations: usize,
     pub status: SpgStatus,
-    /// The projected-gradient test passed.
+    /// pg ≤ max(pg_tol, pg_floor) (A9).
     pub kkt_passed: bool,
 }
 
-/// The augmented Lagrangian of a gap-fill point.
+impl SmoothStart {
+    /// The tolerance of the KKT verdict: max(pg_tol, pg_floor).
+    pub fn pg_eff(&self) -> f64 {
+        self.pg_tol.max(self.pg_floor)
+    }
+}
+
+/// The augmented Lagrangian of a fill point.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GapFill {
-    /// The ε asked for.
-    pub eps_target: f64,
+    /// The ε asked for, per variation component (`SmoothObjective::n_comp`).
+    pub eps_target: Vec<f64>,
     pub outer_iterations: usize,
-    /// |max(c, −μ/ρ)| ≤ AL_TOL·ε with the inner SPG converged.
+    /// |max(c, −μ/ρ)| ≤ AL_TOL·ε for every component, with the inner SPG converged.
     pub converged: bool,
 }
 
-/// The SLSQP polish of a front point on min F_fit s.t. F_var ≤ ε (spec §6 step 5).
+/// The multiplier self-check of one ε-constraint of a polished point.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Multiplier {
+    /// The variation component (0: F_var or F_α; 1: F_β).
+    pub component: usize,
+    pub eps: f64,
+    /// The point's λ of this component.
+    pub lambda: f64,
+    /// The multiplier from the point (R86, spec §6 S2): the Chebyshev fit on the free set (R90).
+    pub mu: f64,
+    /// SLSQP's multiplier (basin: L = f + μ c, c ≤ 0), reported beside μ (R86).
+    pub mu_slsqp: f64,
+    /// |μ − λ| / λ.
+    pub rel_err: f64,
+    /// |μ − λ| ≤ POLISH_MU_REL·λ.
+    pub passed: bool,
+}
+
+/// The SLSQP polish of a front point on min F_fit s.t. F_c ≤ ε_c (the components with ε_c > 0).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Polish {
     pub theta: Vec<f64>,
     pub value: SmoothValue,
-    pub eps: f64,
     pub converged: bool,
     pub message: String,
     pub nit: u64,
-    /// SLSQP's multiplier of F_var ≤ ε (basin: L = f + μ c, c ≤ 0, so μ = λ at the SPG point).
-    pub mu: f64,
-    /// |μ − λ| / λ.
-    pub mu_rel_err: f64,
-    /// |μ − λ| ≤ POLISH_MU_REL·λ.
+    pub multipliers: Vec<Multiplier>,
+    /// ‖P_N(∇F_fit + c·ξ + Σ_c μ_c∇F_c)‖∞ on the free set at μ (R86) and its bound max(SPG_PG_TOL·max(S, ‖∇Φ‖∞),
+    /// PG_FLOOR).
+    pub residual: f64,
+    pub residual_tol: f64,
+    /// SLSQP's confirmation (R86): F_fit(point) − F_fit(SLSQP) against its accuracy (polish_accuracy·f0), and
+    /// ‖θ_SLSQP − θ‖∞ against 1e-6·max(1, ‖θ‖∞).
+    pub fit_drop: f64,
+    pub fit_drop_tol: f64,
+    pub theta_move: f64,
+    pub theta_move_tol: f64,
+    pub confirmed: bool,
+    /// Every multiplier passed, the residual is within its bound and SLSQP confirmed the point (A9, amendment 8).
     pub passed: bool,
 }
 
 /// A point of the front.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrontPoint {
+    /// Dimensionless λ̂ (S1; for a fill, λ·C/C_fit of its multipliers) and λ.
+    pub lambda_hat_alpha: f64,
+    pub lambda_hat_beta: f64,
     pub lambda_alpha: f64,
     pub lambda_beta: f64,
     /// ε of the ε-constraint problem the point solves: F_α and F_β at the point.
@@ -151,6 +227,10 @@ pub struct FrontPoint {
     pub fit: f64,
     pub f_alpha: f64,
     pub f_beta: f64,
+    /// The normalised coordinates (S2).
+    pub u: f64,
+    pub v_alpha: f64,
+    pub v_beta: f64,
     pub kkt_passed: bool,
     pub source: Source,
     /// The point's Θ (its selected start).
@@ -167,22 +247,74 @@ impl FrontPoint {
     pub fn eps(&self) -> f64 {
         self.eps_alpha + self.eps_beta
     }
+
+    /// ε per variation component: [F_α + F_β] (vary = alpha) or [F_α, F_β].
+    pub fn eps_comp(&self, so: &SmoothObjective) -> Vec<f64> {
+        match so.vary() {
+            Vary::Alpha => vec![self.eps()],
+            Vary::AlphaBeta => vec![self.eps_alpha, self.eps_beta],
+        }
+    }
+
+    /// λ per variation component: [λ_α] or [λ_α, λ_β].
+    pub fn lam_comp(&self, so: &SmoothObjective) -> Vec<f64> {
+        match so.vary() {
+            Vary::Alpha => vec![self.lambda_alpha],
+            Vary::AlphaBeta => vec![self.lambda_alpha, self.lambda_beta],
+        }
+    }
+
+    /// The selected start (None for λ = ∞).
+    pub fn selected(&self) -> Option<&SmoothStart> {
+        self.selected_start.map(|k| &self.starts[k])
+    }
 }
 
-/// The front: the λ = ∞ point, then the path in grid order with the gap fills after the point they follow.
+/// The front.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Front {
-    /// F_fit of the static solution tiled (= its static objective, R30); the λ grid is relative to it.
+    /// F_fit of the static solution tiled (= its static objective, R30).
     pub f_static: f64,
+    pub scales: Scales,
+    /// F_fit, F_α, F_β of the free point (S2's normaliser).
+    pub free: (f64, f64, f64),
     pub points: Vec<FrontPoint>,
+    pub reached_max_points: bool,
+    /// Neighbour pairs still above the tolerance that cannot be split (ε within 1e-3, or λ̂_max reached).
+    pub unresolved: usize,
+    /// R66: points whose solution the re-solve of dominated points changed, points still dominated after it, and
+    /// neighbour pairs above the tolerance after it (S2's distances re-checked).
+    pub resolved: usize,
+    /// Points dominated before the first re-solve round.
+    pub dominated_before: usize,
+    pub dominated: usize,
+    pub over_tol: usize,
+    /// S6: why the front is the static point alone; goes to the manifest.
+    pub warnings: Vec<Warning>,
 }
 
 impl SmoothObjective {
-    /// λ_β for a λ_α (R32).
-    fn lam(&self, lam: f64) -> (f64, f64) {
+    /// The number of variation components of the ε-constraints: 1 (vary = alpha) or 2 (alpha_beta).
+    pub fn n_comp(&self) -> usize {
         match self.vary() {
-            Vary::Alpha => (lam, 0.0),
-            Vary::AlphaBeta => (lam, lam),
+            Vary::Alpha => 1,
+            Vary::AlphaBeta => 2,
+        }
+    }
+
+    /// (λ_α, λ_β) of Φ from the component multipliers: (μ, 0) or (μ_α, μ_β).
+    fn lam_of(&self, mu: &[f64]) -> (f64, f64) {
+        match self.vary() {
+            Vary::Alpha => (mu[0], 0.0),
+            Vary::AlphaBeta => (mu[0], mu[1]),
+        }
+    }
+
+    /// The multipliers of the components from (λ_α, λ_β).
+    fn mu_of(&self, lam: (f64, f64)) -> Vec<f64> {
+        match self.vary() {
+            Vary::Alpha => vec![lam.0],
+            Vary::AlphaBeta => vec![lam.0, lam.1],
         }
     }
 
@@ -190,6 +322,24 @@ impl SmoothObjective {
     pub fn f_var(&self, x: &[f64]) -> f64 {
         let (a, b) = self.variation(x, (0.0, 0.0), None);
         a + b
+    }
+
+    /// The variation components at x: [F_α + F_β] or [F_α, F_β].
+    pub fn f_comp(&self, x: &[f64]) -> Vec<f64> {
+        let (a, b) = self.variation(x, (0.0, 0.0), None);
+        match self.vary() {
+            Vary::Alpha => vec![a + b],
+            Vary::AlphaBeta => vec![a, b],
+        }
+    }
+
+    /// The (λ_α, λ_β) that put weight `w` on component c's gradient.
+    fn comp_weight(&self, c: usize, w: f64) -> (f64, f64) {
+        match (self.vary(), c) {
+            (Vary::Alpha, _) => (w, w),
+            (_, 0) => (w, 0.0),
+            _ => (0.0, w),
+        }
     }
 
     fn start_from(
@@ -200,24 +350,62 @@ impl SmoothObjective {
         sw: &mut SmoothWorkspace,
     ) -> SmoothStart {
         let value = self.eval(&res.x, lam, None, sw);
+        let floor = self.pg_floor(&res.x, lam);
         SmoothStart {
             start_id: id,
-            kkt_passed: res.pg <= res.tol,
+            kkt_passed: res.pg <= res.tol.max(floor),
             value,
             pg: res.pg,
             pg_tol: res.tol,
+            pg_floor: floor,
             iterations: res.iterations,
             evaluations: res.evaluations,
+            newton_iterations: res.newton_iterations,
             status: res.status,
             theta: res.x,
         }
     }
 
-    /// The λ-relative stop of points the polish will check (spec §6, R34): 1e-5·λ·‖∇(F_α + F_β)‖∞ at x.
-    pub fn polish_stop(&self, lam: f64, x: &[f64]) -> f64 {
-        let mut g = vec![0.0; x.len()];
-        self.variation(x, (1.0, 1.0), Some(&mut g));
-        1e-5 * lam * g.iter().fold(0.0f64, |a, v| a.max(v.abs()))
+    /// The λ-relative stop of points the polish will check (spec §6, R34, R36): the least over the components with
+    /// a finite μ_c > 0 of 1e-5·μ_c·‖∇F_c‖∞ at x (1-D: 1e-5·λ·‖∇(F_α + F_β)‖∞).
+    pub fn polish_stop(&self, mu: &[f64], x: &[f64]) -> f64 {
+        let mut out = f64::INFINITY;
+        let live = self.live(x);
+        for (c, &m) in mu.iter().enumerate() {
+            if m.is_finite() && m > 0.0 && live[c] {
+                let mut g = vec![0.0; x.len()];
+                self.variation(x, self.comp_weight(c, 1.0), Some(&mut g));
+                out = out.min(1e-5 * m * g.iter().fold(0.0f64, |a, v| a.max(v.abs())));
+            }
+        }
+        out
+    }
+
+    /// The components whose variation is above what rounding θ once can produce (ruling R73): F_c > ½·n·‖∇²F_c‖∞·
+    /// (ε_mach‖x‖∞)², the bound on F_c of a perturbation |δθᵢ| ≤ ε_mach‖x‖∞ (the reasoning of amendment 5). Below
+    /// it the constraint F_c ≤ ε_c is the degenerate F_c = 0 (θ_c constant over t, typically at a bound): the polish
+    /// does not constrain it and the λ-relative stop does not use it. Before the scales are set: F_c > 0.
+    pub fn live(&self, x: &[f64]) -> Vec<bool> {
+        let fc = self.f_comp(x);
+        let xi = x.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        let r = crate::smooth::scale::EPS_MACH * xi;
+        (0..fc.len())
+            .map(|c| {
+                let h = self.scales().map_or(0.0, |sc| {
+                    if c == 0 {
+                        sc.hess_inf_alpha
+                    } else {
+                        sc.hess_inf_beta
+                    }
+                });
+                fc[c] > 0.5 * x.len() as f64 * h * r * r
+            })
+            .collect()
+    }
+
+    /// PG_FLOOR at x (amendment 5; 0 before the scales are set).
+    pub fn pg_floor(&self, x: &[f64], lam: (f64, f64)) -> f64 {
+        self.scales().map_or(0.0, |sc| sc.pg_floor(x, lam))
     }
 
     /// The projected-gradient test of Φ_λ at x: (‖P(x − ∇Φ) − x‖∞, its tolerance).
@@ -230,14 +418,18 @@ impl SmoothObjective {
     }
 }
 
-fn perturbed(
-    so: &SmoothObjective,
-    x: &[f64],
-    s: &FrontSettings,
-    point: usize,
-    start: usize,
-) -> Vec<f64> {
-    let mut r = SplitMix::new(s.seed, [STREAM_SMOOTH, point as u64, start as u64, 0]);
+/// A point's λ̂ as one RNG key word (λ̂ of path points is data-free: the grid of S1/S2 and its geometric means).
+fn hat_word(p: &FrontPoint) -> u64 {
+    p.lambda_hat_alpha.to_bits() ^ p.lambda_hat_beta.to_bits().rotate_left(32)
+}
+
+/// A start perturbed around x, keyed (ruling R84) by where the point sits on the front, not by the order the front
+/// was built in: path points [STREAM_SMOOTH, bits of λ̂_α, bits of λ̂_β, start]; fills [STREAM_FILL, λ̂ word of the
+/// path point before, of the path point after, offset << 40 | fill << 20 | start]. A decision taken differently
+/// elsewhere (a pair just over the tolerance in one run, under it in another) then changes no other point's starts
+/// (A5, A14).
+fn perturbed_key(so: &SmoothObjective, x: &[f64], s: &FrontSettings, key: [u64; 4]) -> Vec<f64> {
+    let mut r = SplitMix::new(s.seed, key);
     let (lo, hi) = (so.lower(), so.upper());
     x.iter()
         .enumerate()
@@ -245,9 +437,10 @@ fn perturbed(
         .collect()
 }
 
-/// Whether the polish will run at a point of this λ (`polish`'s size and λ conditions; ε is checked there).
-fn polished(so: &SmoothObjective, lam: f64, s: &FrontSettings) -> bool {
-    lam.is_finite() && lam > 0.0 && so.n_vars() <= s.polish_max_vars
+/// Whether the polish will run at a point of these multipliers (`polish`'s size and λ conditions; ε is checked
+/// there).
+fn polished(so: &SmoothObjective, mu: &[f64], s: &FrontSettings) -> bool {
+    mu.iter().any(|&m| m.is_finite() && m > 0.0) && so.n_vars() <= s.polish_max_vars
 }
 
 fn run_starts(
@@ -256,14 +449,15 @@ fn run_starts(
     lam: (f64, f64),
     s: &FrontSettings,
 ) -> Vec<SmoothStart> {
-    let polish = polished(so, lam.0, s);
-    let stop_at = |x: &[f64]| so.polish_stop(lam.0, x);
+    let mu = so.mu_of(lam);
+    let polish = polished(so, &mu, s);
+    let stop_at = |x: &[f64]| so.polish_stop(&mu, x);
     let one = |(i, x0): (usize, &Vec<f64>)| {
         let mut sw = so.workspace();
-        let r = smooth_solve(
+        let r = solve_phi(
             so,
             x0,
-            |x, g, sw| so.eval(x, lam, g, sw).phi,
+            lam,
             s.max_iter,
             polish.then_some(&stop_at as &dyn Fn(&[f64]) -> f64),
             &mut sw,
@@ -281,20 +475,29 @@ fn run_starts(
     }
 }
 
-/// The selected start: the lowest Φ among those that passed the projected-gradient test, else the lowest Φ (ties:
-/// the lower start id).
-fn select(starts: &[SmoothStart]) -> usize {
+/// Starts whose Φ (fills: F_fit) lie within this share of the lowest are one minimum reached to the solver's accuracy
+/// (ruling R85): measured 1e-11 relative between starts of one minimum, 1e-3 to 1e-1 between minima.
+pub const SELECT_REL: f64 = 1e-8;
+
+/// The lowest start id among `ids` whose value is within `SELECT_REL` of the lowest (R85); None for no ids.
+fn lowest_within(ids: impl Iterator<Item = (usize, f64)> + Clone) -> Option<usize> {
+    let m = ids.clone().map(|(_, v)| v).fold(f64::INFINITY, f64::min);
+    ids.filter(|&(_, v)| v <= m + SELECT_REL * m.abs())
+        .map(|(i, _)| i)
+        .min()
+}
+
+/// The selected start: among those that passed the projected-gradient test (else among all), the lowest start id
+/// whose Φ is within `SELECT_REL` of the lowest Φ (R85), so the choice between starts that reached one minimum does
+/// not follow their last bits (A14).
+pub fn select(starts: &[SmoothStart]) -> usize {
     let best = |pass: bool| {
-        starts
-            .iter()
-            .filter(|s| !pass || s.kkt_passed)
-            .min_by(|a, b| {
-                a.value
-                    .phi
-                    .total_cmp(&b.value.phi)
-                    .then(a.start_id.cmp(&b.start_id))
-            })
-            .map(|s| s.start_id)
+        lowest_within(
+            starts
+                .iter()
+                .filter(move |s| !pass || s.kkt_passed)
+                .map(|s| (s.start_id, s.value.phi)),
+        )
     };
     best(true).or_else(|| best(false)).unwrap()
 }
@@ -302,8 +505,13 @@ fn select(starts: &[SmoothStart]) -> usize {
 fn point(lam: (f64, f64), source: Source, starts: Vec<SmoothStart>, selected: usize) -> FrontPoint {
     let s = &starts[selected];
     FrontPoint {
+        lambda_hat_alpha: f64::NAN,
+        lambda_hat_beta: f64::NAN,
         lambda_alpha: lam.0,
         lambda_beta: lam.1,
+        u: f64::NAN,
+        v_alpha: f64::NAN,
+        v_beta: f64::NAN,
         eps_alpha: s.value.f_alpha,
         eps_beta: s.value.f_beta,
         fit: s.value.fit,
@@ -319,29 +527,312 @@ fn point(lam: (f64, f64), source: Source, starts: Vec<SmoothStart>, selected: us
     }
 }
 
-/// Spec §6 steps 1–4 from the static solution θ (our static layout); `static_kkt` is its KKT verdict, which the
-/// λ = ∞ point carries.
-pub fn front(
-    so: &SmoothObjective,
-    theta_static: &[f64],
-    static_kkt: bool,
-    s: &FrontSettings,
-) -> Front {
-    let mut sw = so.workspace();
-    let x_inf = so.tile(theta_static);
-    let v_inf = so.eval(&x_inf, (0.0, 0.0), None, &mut sw);
-    let f_static = v_inf.fit;
-    let mut points = vec![FrontPoint {
-        lambda_alpha: f64::INFINITY,
-        lambda_beta: match so.vary() {
-            Vary::Alpha => 0.0,
-            Vary::AlphaBeta => f64::INFINITY,
+/// The S2 normaliser.
+struct Norm {
+    f_free: f64,
+    f_static: f64,
+    fa_free: f64,
+    fb_free: f64,
+}
+
+impl Norm {
+    fn set(&self, p: &mut FrontPoint) {
+        let r = |a: f64, b: f64| if b > 0.0 { a / b } else { 0.0 };
+        p.u = r(p.fit - self.f_free, self.f_static - self.f_free);
+        p.v_alpha = r(p.f_alpha, self.fa_free);
+        p.v_beta = r(p.f_beta, self.fb_free);
+    }
+}
+
+fn dist(a: &FrontPoint, b: &FrontPoint) -> f64 {
+    [a.u - b.u, a.v_alpha - b.v_alpha, a.v_beta - b.v_beta]
+        .iter()
+        .fold(0.0f64, |m, x| m.max(x.abs()))
+}
+
+/// λ̂ from λ (S1): λ·C/C_fit per component.
+fn hat_of(sc: &Scales, lam: (f64, f64)) -> (f64, f64) {
+    (
+        lam.0 * sc.c_alpha / sc.c_fit,
+        if sc.c_beta > 0.0 {
+            lam.1 * sc.c_beta / sc.c_fit
+        } else {
+            0.0
         },
-        eps_alpha: v_inf.f_alpha,
-        eps_beta: v_inf.f_beta,
-        fit: v_inf.fit,
-        f_alpha: v_inf.f_alpha,
-        f_beta: v_inf.f_beta,
+    )
+}
+
+/// A path point at λ̂: the warm start and the perturbed starts (keyed by λ̂).
+fn solve_path(
+    so: &SmoothObjective,
+    hat: (f64, f64),
+    warm: &[f64],
+    s: &FrontSettings,
+) -> FrontPoint {
+    let sc = so.scales().expect("the front sets the scales");
+    let lam = sc.lambda(hat);
+    let x0s: Vec<Vec<f64>> = std::iter::once(warm.to_vec())
+        .chain((1..=s.starts).map(|r| {
+            perturbed_key(
+                so,
+                warm,
+                s,
+                [STREAM_SMOOTH, hat.0.to_bits(), hat.1.to_bits(), r as u64],
+            )
+        }))
+        .collect();
+    let starts = run_starts(so, &x0s, lam, s);
+    let sel = select(&starts);
+    let mut p = point(lam, Source::Path, starts, sel);
+    (p.lambda_hat_alpha, p.lambda_hat_beta) = (hat.0, if sc.c_beta > 0.0 { hat.1 } else { 0.0 });
+    p
+}
+
+/// `n` ε-constraint fills between a and b at evenly spaced ε, warm-started along the chain from the end of lower ε
+/// (the first component's), μ₀ interpolated in ln λ (linearly where a λ is 0); listed from a towards b. Each fill
+/// runs from the warm start and `starts` perturbed starts (spec S2), in parallel; selected (ruling R77: the starts end
+/// at different multipliers, so Φ does not compare them): converged with the KKT test passed, then the lowest F_fit
+/// (within `SELECT_REL`: the lower start, R85), whose multipliers are the point's λ and whose Θ warms
+/// the next fill.
+fn solve_fills(
+    so: &SmoothObjective,
+    a: &FrontPoint,
+    b: &FrontPoint,
+    n: usize,
+    s: &FrontSettings,
+    key: [u64; 3],
+) -> Vec<FrontPoint> {
+    let sc = so.scales().expect("the front sets the scales");
+    let flip = b.eps_comp(so)[0] < a.eps_comp(so)[0];
+    let (lo, hi) = if flip { (b, a) } else { (a, b) };
+    let (e_lo, e_hi) = (lo.eps_comp(so), hi.eps_comp(so));
+    let (l_lo, l_hi) = (lo.lam_comp(so), hi.lam_comp(so));
+    let mut out = Vec::with_capacity(n);
+    let mut x = lo.theta.clone();
+    for k in 1..=n {
+        let f = k as f64 / (n + 1) as f64;
+        let eps: Vec<f64> = (0..e_lo.len())
+            .map(|c| e_lo[c] + f * (e_hi[c] - e_lo[c]))
+            .collect();
+        let mu0: Vec<f64> = (0..e_lo.len())
+            .map(|c| {
+                if l_lo[c] > 0.0 && l_hi[c] > 0.0 {
+                    (l_lo[c].ln() + f * (l_hi[c].ln() - l_lo[c].ln())).exp()
+                } else {
+                    l_lo[c] + f * (l_hi[c] - l_lo[c])
+                }
+            })
+            .collect();
+        let x0s: Vec<Vec<f64>> = std::iter::once(x.clone())
+            .chain((1..=s.starts).map(|r| {
+                perturbed_key(
+                    so,
+                    &x,
+                    s,
+                    [
+                        STREAM_FILL,
+                        key[0],
+                        key[1],
+                        (key[2] << 40) | ((k as u64) << 20) | r as u64,
+                    ],
+                )
+            }))
+            .collect();
+        let runs = par_map(&x0s, |x0| {
+            let mut sw = so.workspace();
+            augmented_lagrangian(so, x0, &eps, &mu0, s, &mut sw)
+        });
+        let ok = |q: usize| runs[q].1.converged && runs[q].0.kkt_passed;
+        let among = |pass: bool| {
+            lowest_within(
+                (0..runs.len())
+                    .filter(move |&q| !pass || ok(q))
+                    .map(|q| (q, runs[q].0.value.fit)),
+            )
+        };
+        let sel = among(true).or_else(|| among(false)).unwrap();
+        let (gf, mu) = (runs[sel].1.clone(), runs[sel].2.clone());
+        let starts: Vec<SmoothStart> = runs
+            .into_iter()
+            .enumerate()
+            .map(|(i, (mut st, _, _))| {
+                st.start_id = i;
+                st
+            })
+            .collect();
+        x = starts[sel].theta.clone();
+        let lam = so.lam_of(&mu);
+        let mut p = point(lam, Source::GapFill, starts, sel);
+        (p.lambda_hat_alpha, p.lambda_hat_beta) = hat_of(sc, lam);
+        p.gap_fill = Some(gf);
+        out.push(p);
+    }
+    if flip {
+        out.reverse();
+    }
+    out
+}
+
+/// What a pass does with one neighbour pair above the tolerance.
+enum Insert {
+    Path { hat: f64, warm: usize },
+    Fill { n: usize },
+}
+
+fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync + Send) -> Vec<R> {
+    #[cfg(feature = "native")]
+    {
+        use rayon::prelude::*;
+        items.par_iter().map(f).collect()
+    }
+    #[cfg(not(feature = "native"))]
+    {
+        items.iter().map(f).collect()
+    }
+}
+
+/// The 1-D refinement of a list (ruling R71). With `path` false (a 2-D jump chain) every pair is filled. Returns
+/// the number of unresolved pairs.
+#[allow(clippy::too_many_arguments)]
+fn refine_list(
+    so: &SmoothObjective,
+    list: &mut Vec<FrontPoint>,
+    path: bool,
+    norm: &Norm,
+    s: &FrontSettings,
+    budget: &mut usize,
+    reached: &mut bool,
+) -> usize {
+    let mut stuck = vec![false; list.len()];
+    loop {
+        let mut jobs: Vec<(usize, Insert, f64)> = Vec::new();
+        for k in 0..list.len() - 1 {
+            let (a, b) = (&list[k], &list[k + 1]);
+            let d = dist(a, b);
+            if stuck[k] || d <= s.front_tol {
+                continue;
+            }
+            let job = if path && !a.lambda_alpha.is_finite() {
+                if b.lambda_hat_alpha >= s.lambda_range[1] {
+                    stuck[k] = true;
+                    continue;
+                }
+                Insert::Path {
+                    hat: (10.0 * b.lambda_hat_alpha).min(s.lambda_range[1]),
+                    warm: k + 1,
+                }
+            } else if path
+                && a.source == Source::Path
+                && b.source == Source::Path
+                && a.lambda_hat_alpha / b.lambda_hat_alpha >= JUMP_RATIO
+            {
+                Insert::Path {
+                    hat: (a.lambda_hat_alpha * b.lambda_hat_alpha).sqrt(),
+                    warm: k,
+                }
+            } else {
+                let (ea, eb) = (a.eps_comp(so), b.eps_comp(so));
+                let close = (0..ea.len())
+                    .all(|c| (eb[c] - ea[c]).abs() <= 1e-3 * ea[c].abs().max(eb[c].abs()));
+                if close {
+                    stuck[k] = true;
+                    continue;
+                }
+                Insert::Fill {
+                    n: ((d / s.front_tol).ceil() as usize).saturating_sub(1).max(1),
+                }
+            };
+            jobs.push((k, job, d));
+        }
+        let need = |j: &Insert| match *j {
+            Insert::Path { .. } => 1,
+            Insert::Fill { n } => n,
+        };
+        let mut take: usize = jobs.iter().map(|j| need(&j.1)).sum();
+        if take > *budget {
+            // not all fit: the largest distances first (ties: list order), then back in list order
+            *reached = true;
+            let mut order: Vec<usize> = (0..jobs.len()).collect();
+            order.sort_by(|&x, &y| jobs[y].2.total_cmp(&jobs[x].2).then(x.cmp(&y)));
+            let mut keep = vec![false; jobs.len()];
+            take = 0;
+            for q in order {
+                let n = need(&jobs[q].1);
+                if take + n <= *budget {
+                    take += n;
+                    keep[q] = true;
+                }
+            }
+            let mut q = 0;
+            jobs.retain(|_| {
+                q += 1;
+                keep[q - 1]
+            });
+        }
+        let jobs: Vec<(usize, Insert)> = jobs.into_iter().map(|(k, j, _)| (k, j)).collect();
+        if jobs.is_empty() {
+            break;
+        }
+        *budget -= take;
+        // a fill's key: the path points around it and its offset from the one before
+        let fill_key = |k: usize| {
+            let a = (0..=k)
+                .rev()
+                .find(|&i| list[i].source == Source::Path)
+                .unwrap_or(0);
+            let b = (k + 1..list.len())
+                .find(|&i| list[i].source == Source::Path)
+                .unwrap_or(list.len() - 1);
+            [hat_word(&list[a]), hat_word(&list[b]), (k - a) as u64]
+        };
+        let keys: Vec<[u64; 3]> = jobs.iter().map(|&(k, _)| fill_key(k)).collect();
+        let idx: Vec<usize> = (0..jobs.len()).collect();
+        let lst = &*list;
+        let new: Vec<Vec<FrontPoint>> = par_map(&idx, |&q| {
+            let (k, ref job) = jobs[q];
+            let mut pts = match *job {
+                Insert::Path { hat, warm } => {
+                    vec![solve_path(so, (hat, 0.0), &lst[warm].theta, s)]
+                }
+                Insert::Fill { n } => solve_fills(so, &lst[k], &lst[k + 1], n, s, keys[q]),
+            };
+            pts.iter_mut().for_each(|p| norm.set(p));
+            pts
+        });
+        for ((k, _), pts) in jobs.iter().zip(new).rev() {
+            let m = pts.len();
+            list.splice(k + 1..k + 1, pts);
+            stuck.splice(k + 1..k + 1, std::iter::repeat_n(false, m));
+        }
+        if *reached {
+            break;
+        }
+    }
+    (0..list.len() - 1)
+        .filter(|&k| dist(&list[k], &list[k + 1]) > s.front_tol)
+        .count()
+}
+
+/// The λ = ∞ point: the static solution tiled.
+fn static_point(so: &SmoothObjective, x_inf: Vec<f64>, static_kkt: bool) -> FrontPoint {
+    let v = so.eval(&x_inf, (0.0, 0.0), None, &mut so.workspace());
+    let inf_b = match so.vary() {
+        Vary::Alpha => 0.0,
+        Vary::AlphaBeta => f64::INFINITY,
+    };
+    FrontPoint {
+        lambda_hat_alpha: f64::INFINITY,
+        lambda_hat_beta: inf_b,
+        lambda_alpha: f64::INFINITY,
+        lambda_beta: inf_b,
+        eps_alpha: v.f_alpha,
+        eps_beta: v.f_beta,
+        fit: v.fit,
+        f_alpha: v.f_alpha,
+        f_beta: v.f_beta,
+        u: 1.0,
+        v_alpha: 0.0,
+        v_beta: 0.0,
         kkt_passed: static_kkt,
         source: Source::Path,
         theta: x_inf,
@@ -349,147 +840,637 @@ pub fn front(
         selected_start: None,
         gap_fill: None,
         polish: None,
-    }];
-    let mut grid = s.lambda_grid.clone();
-    grid.sort_by(|a, b| b.total_cmp(a));
-    let mut path: Vec<FrontPoint> = Vec::new();
-    for (i, g) in grid.iter().enumerate() {
-        let lam = so.lam(g * f_static);
-        let warm = path.last().map_or(&points[0], |p| p).theta.clone();
-        let x0s: Vec<Vec<f64>> = std::iter::once(warm.clone())
-            .chain((1..=s.starts).map(|k| perturbed(so, &warm, s, i, k)))
-            .collect();
-        let starts = run_starts(so, &x0s, lam, s);
-        let sel = select(&starts);
-        path.push(point(lam, Source::Path, starts, sel));
     }
-    // step 4: gap fill between consecutive path points
-    for w in 0..path.len() {
-        points.push(path[w].clone());
-        if let Some(next) = path.get(w + 1) {
-            points.extend(gap_fill(so, &path[w], next, s));
-        }
-    }
-    Front { f_static, points }
 }
 
-/// ε-constraint solves between two path points whose ε differ by more than the factor `gap`: ε on a geometric grid
-/// of ratio ≤ gap, each by an augmented Lagrangian with SPG inside, warm-started from the previous solution.
-fn gap_fill(
-    so: &SmoothObjective,
-    a: &FrontPoint,
-    b: &FrontPoint,
+/// Spec §6 S1–S6 from the static solution θ (our static layout); `static_kkt` is its KKT verdict, which the λ = ∞
+/// point carries. Sets the problem's scales on `so` (S4 applies from here on).
+pub fn front(
+    so: &mut SmoothObjective,
+    theta_static: &[f64],
+    static_kkt: bool,
     s: &FrontSettings,
-) -> Vec<FrontPoint> {
-    let (lo, hi) = if a.eps() <= b.eps() { (a, b) } else { (b, a) };
-    let (e_lo, e_hi) = (lo.eps(), hi.eps());
-    if !(e_lo > 0.0 && e_hi / e_lo > s.gap) {
-        return Vec::new();
+) -> Front {
+    let sc = scales(so, theta_static);
+    so.set_scales(sc);
+    let so = &*so;
+    let inf = static_point(so, so.tile(theta_static), static_kkt);
+    let f_static = inf.fit;
+    let mut out = Front {
+        f_static,
+        scales: sc,
+        free: (f_static, inf.f_alpha, inf.f_beta),
+        points: vec![inf],
+        reached_max_points: false,
+        unresolved: 0,
+        resolved: 0,
+        dominated_before: 0,
+        dominated: 0,
+        over_tol: 0,
+        warnings: Vec::new(),
+    };
+    if let Some(why) = sc.degenerate() {
+        out.warnings.push(Warning::new(
+            "smooth_static_only",
+            format!("weight_time_mode = 'smooth': the front is the static point alone: {why}"),
+        ));
+        return out;
     }
-    let ratio = e_hi / e_lo;
-    let n_fill = ((ratio.ln() / s.gap.ln()).ceil() as usize)
-        .saturating_sub(1)
-        .max(1);
-    let mut out = Vec::new();
-    let mut x = lo.theta.clone();
-    let mut sw = so.workspace();
-    for k in 1..=n_fill {
-        let f = k as f64 / (n_fill + 1) as f64;
-        let eps = e_lo * ratio.powf(f);
-        // μ₀ interpolated in log λ between the neighbours (the lower-ε point has the larger λ)
-        let mu0 = (lo.lambda_alpha.ln() + f * (hi.lambda_alpha.ln() - lo.lambda_alpha.ln())).exp();
-        let (st, gf) = augmented_lagrangian(so, &x, eps, mu0, s, &mut sw);
-        x = st.theta.clone();
-        let lam = so.lam(gf.1);
-        let mut p = point(lam, Source::GapFill, vec![st], 0);
-        p.gap_fill = Some(gf.0);
-        out.push(p);
-    }
-    // in path order: from a towards b
-    if a.eps() > b.eps() {
-        out.reverse();
+    let mut budget = s.max_points.saturating_sub(1);
+    let [lo, hi] = s.lambda_range;
+    match so.vary() {
+        Vary::Alpha => {
+            let mut list = vec![out.points.pop().unwrap()];
+            for (q, hat) in [1.0, lo].into_iter().enumerate() {
+                if budget == 0 {
+                    out.reached_max_points = true;
+                    break;
+                }
+                budget -= 1;
+                let p = solve_path(so, (hat, 0.0), &list[q].theta.clone(), s);
+                list.push(p);
+            }
+            let free = list.last().unwrap();
+            let norm = Norm {
+                f_free: free.fit,
+                f_static,
+                fa_free: free.f_alpha,
+                fb_free: free.f_beta,
+            };
+            out.free = (free.fit, free.f_alpha, free.f_beta);
+            list.iter_mut().skip(1).for_each(|p| norm.set(p));
+            out.unresolved = refine_list(
+                so,
+                &mut list,
+                true,
+                &norm,
+                s,
+                &mut budget,
+                &mut out.reached_max_points,
+            );
+            out.points = list;
+            let chain: Vec<usize> = (0..out.points.len()).collect();
+            let free = (1..out.points.len())
+                .find(|&i| out.points[i].lambda_hat_alpha == lo)
+                .unwrap_or(out.points.len() - 1);
+            let nb = neighbours(&out.points, &[chain], false);
+            finish_front(so, s, &mut out, &nb, free);
+        }
+        Vary::AlphaBeta => {
+            let chains = front_2d(so, s, &mut out, budget, lo, hi);
+            if let Some(free) = (1..out.points.len()).find(|&i| {
+                out.points[i].lambda_hat_alpha == lo && out.points[i].lambda_hat_beta == lo
+            }) {
+                let nb = neighbours(&out.points, &chains, true);
+                finish_front(so, s, &mut out, &nb, free);
+            }
+        }
     }
     out
 }
 
-/// min F_fit s.t. F_var ≤ ε: L(x) = F_fit + (max(0, μ + ρc)² − μ²)/(2ρ), c = F_var − ε, SPG on L; μ ← max(0, μ + ρc),
-/// ρ ×10 when the violation did not fall by a factor 4. ρ₀ = 0.1·μ₀/ε keeps the constraint active at the warm start
-/// (whose F_var is below ε). The point's λ is the last μ, for which the inner SPG's stationarity is that of Φ_λ; its
-/// KKT verdict is the projected-gradient test of Φ_λ. An inner run that does not converge ends the loop (reported).
+/// R66 and the re-check of S2's distances over the neighbour pairs.
+fn finish_front(
+    so: &SmoothObjective,
+    s: &FrontSettings,
+    out: &mut Front,
+    nb: &[Vec<usize>],
+    free: usize,
+) {
+    out.resolved = resolve_dominated(so, s, out, nb, free);
+    out.over_tol = (0..nb.len())
+        .flat_map(|i| nb[i].iter().filter(move |&&j| j > i).map(move |&j| (i, j)))
+        .filter(|&(i, j)| dist(&out.points[i], &out.points[j]) > s.front_tol)
+        .count();
+}
+
+type Key = (u64, u64);
+
+fn key(a: f64, b: f64) -> Key {
+    (a.to_bits(), b.to_bits())
+}
+
+fn gmean(a: f64, b: f64) -> f64 {
+    ((a.ln() + b.ln()) * 0.5).exp()
+}
+
+/// The 2-D front (ruling R72). Returns each jump chain as indices into `out.points` (its corners at the ends).
+fn front_2d(
+    so: &SmoothObjective,
+    s: &FrontSettings,
+    out: &mut Front,
+    mut budget: usize,
+    lo: f64,
+    hi: f64,
+) -> Vec<Vec<usize>> {
+    let mut corners: BTreeMap<Key, FrontPoint> = BTreeMap::new();
+    // one corner, warm-started from `warm` (a corner key; None: λ = ∞)
+    let solve = |corners: &mut BTreeMap<Key, FrontPoint>,
+                 at: (f64, f64),
+                 warm: Option<Key>,
+                 budget: &mut usize| {
+        if *budget == 0 {
+            return false;
+        }
+        *budget -= 1;
+        let x0 = warm.map_or_else(
+            || out.points[0].theta.clone(),
+            |k| corners[&k].theta.clone(),
+        );
+        let p = solve_path(so, at, &x0, s);
+        corners.insert(key(at.0, at.1), p);
+        true
+    };
+    let init = [
+        ((1.0, 1.0), None),
+        ((1.0, lo), Some(key(1.0, 1.0))),
+        ((lo, 1.0), Some(key(1.0, 1.0))),
+        ((lo, lo), Some(key(lo, 1.0))),
+    ];
+    for (at, warm) in init {
+        if !solve(&mut corners, at, warm, &mut budget) {
+            out.reached_max_points = true;
+            out.points.extend(corners.into_values().rev());
+            return Vec::new();
+        }
+    }
+    let free = &corners[&key(lo, lo)];
+    let norm = Norm {
+        f_free: free.fit,
+        f_static: out.f_static,
+        fa_free: free.f_alpha,
+        fb_free: free.f_beta,
+    };
+    out.free = (free.fit, free.f_alpha, free.f_beta);
+    corners.values_mut().for_each(|p| norm.set(p));
+    // towards λ = ∞: a new top row and column at 10·λ̂_top while the corner (top, top) is farther than the
+    // tolerance from λ = ∞ and below λ̂_max
+    let mut axis = vec![1.0, lo];
+    'grow: while dist(&corners[&key(axis[0], axis[0])], &out.points[0]) > s.front_tol
+        && axis[0] < hi
+    {
+        let (top, nt) = (axis[0], (10.0 * axis[0]).min(hi));
+        let mut todo = vec![((nt, nt), key(top, top))];
+        let mut prev = (nt, nt);
+        for &b in &axis {
+            todo.push(((nt, b), key(prev.0, prev.1)));
+            prev = (nt, b);
+        }
+        for &a in &axis {
+            todo.push(((a, nt), key(a, top)));
+        }
+        for (at, warm) in todo {
+            if !solve(&mut corners, at, Some(warm), &mut budget) {
+                out.reached_max_points = true;
+                corners.values_mut().for_each(|p| norm.set(p));
+                break 'grow;
+            }
+            norm.set(corners.get_mut(&key(at.0, at.1)).unwrap());
+        }
+        axis.insert(0, nt);
+    }
+    // the grid cells of the axis (α_hi, α_lo, β_hi, β_lo), where all four corners exist
+    let mut rects: Vec<[f64; 4]> = Vec::new();
+    for i in 0..axis.len() - 1 {
+        for j in 0..axis.len() - 1 {
+            let r = [axis[i], axis[i + 1], axis[j], axis[j + 1]];
+            if [(r[0], r[2]), (r[0], r[3]), (r[1], r[2]), (r[1], r[3])]
+                .iter()
+                .all(|&(a, b)| corners.contains_key(&key(a, b)))
+            {
+                rects.push(r);
+            }
+        }
+    }
+    let mut jumps: Vec<(Key, Key)> = Vec::new();
+    let edge_d = |c: &BTreeMap<Key, FrontPoint>, p: Key, q: Key| dist(&c[&p], &c[&q]);
+    loop {
+        let mut next: Vec<[f64; 4]> = Vec::new();
+        let mut pending: Vec<(f64, f64)> = Vec::new();
+        let mut split_any = false;
+        for (r_i, r) in rects.iter().enumerate() {
+            let [ah, al, bh, bl] = *r;
+            let a_edges = [(key(ah, bh), key(al, bh)), (key(ah, bl), key(al, bl))];
+            let b_edges = [(key(ah, bh), key(ah, bl)), (key(al, bh), key(al, bl))];
+            let mut split = [false, false];
+            for (ax, edges, ratio) in [(0, a_edges, ah / al), (1, b_edges, bh / bl)] {
+                for (p, q) in edges {
+                    if edge_d(&corners, p, q) > s.front_tol {
+                        if ratio >= JUMP_RATIO {
+                            split[ax] = true;
+                        } else if !jumps.contains(&(p, q)) {
+                            jumps.push((p, q));
+                        }
+                    }
+                }
+            }
+            if !(split[0] || split[1]) || out.reached_max_points {
+                next.push(*r);
+                if split[0] || split[1] {
+                    out.unresolved += 1;
+                }
+                continue;
+            }
+            let am = if split[0] { gmean(ah, al) } else { f64::NAN };
+            let bm = if split[1] { gmean(bh, bl) } else { f64::NAN };
+            let new_c: Vec<(f64, f64)> = match split {
+                [true, true] => vec![(am, bh), (am, bl), (ah, bm), (al, bm), (am, bm)],
+                [true, false] => vec![(am, bh), (am, bl)],
+                _ => vec![(ah, bm), (al, bm)],
+            };
+            let fresh: Vec<(f64, f64)> = new_c
+                .into_iter()
+                .filter(|&(a, b)| !corners.contains_key(&key(a, b)) && !pending.contains(&(a, b)))
+                .collect();
+            if fresh.len() > budget {
+                out.reached_max_points = true;
+                next.extend_from_slice(&rects[r_i..]);
+                out.unresolved += rects.len() - r_i;
+                break;
+            }
+            budget -= fresh.len();
+            pending.extend(fresh);
+            split_any = true;
+            match split {
+                [true, true] => next.extend([
+                    [ah, am, bh, bm],
+                    [ah, am, bm, bl],
+                    [am, al, bh, bm],
+                    [am, al, bm, bl],
+                ]),
+                [true, false] => next.extend([[ah, am, bh, bl], [am, al, bh, bl]]),
+                _ => next.extend([[ah, al, bh, bm], [ah, al, bm, bl]]),
+            }
+        }
+        rects = next;
+        if !split_any {
+            break;
+        }
+        let idx: Vec<usize> = (0..pending.len()).collect();
+        let cs = &corners;
+        let new: Vec<FrontPoint> = par_map(&idx, |&q| {
+            let (a, b) = pending[q];
+            let near = cs
+                .iter()
+                .rev()
+                .min_by(|x, y| {
+                    let d = |p: &FrontPoint| {
+                        (p.lambda_hat_alpha.ln() - a.ln()).powi(2)
+                            + (p.lambda_hat_beta.ln() - b.ln()).powi(2)
+                    };
+                    d(x.1).total_cmp(&d(y.1))
+                })
+                .unwrap()
+                .1;
+            let mut p = solve_path(so, (a, b), &near.theta, s);
+            norm.set(&mut p);
+            p
+        });
+        for (&(a, b), p) in pending.iter().zip(new) {
+            corners.insert(key(a, b), p);
+        }
+        if out.reached_max_points {
+            break;
+        }
+    }
+    let keys: Vec<Key> = corners.keys().rev().copied().collect();
+    let index_of = |k: &Key| 1 + keys.iter().position(|x| x == k).unwrap();
+    let base = 1 + keys.len();
+    let mut chains = Vec::new();
+    let mut fills: Vec<FrontPoint> = Vec::new();
+    for (p, q) in jumps {
+        let mut chain = vec![corners[&p].clone(), corners[&q].clone()];
+        out.unresolved += refine_list(
+            so,
+            &mut chain,
+            false,
+            &norm,
+            s,
+            &mut budget,
+            &mut out.reached_max_points,
+        );
+        let m = chain.len() - 1;
+        let start = base + fills.len();
+        let mut c = vec![index_of(&p)];
+        c.extend(start..start + m - 1);
+        c.push(index_of(&q));
+        chains.push(c);
+        fills.extend(chain.drain(1..m));
+    }
+    out.points.extend(corners.into_values().rev());
+    out.points.extend(fills);
+    chains
+}
+
+/// The computed neighbours of each point (R66, ruling R80): along each chain (the 1-D list; a 2-D jump chain), and in 2-D for
+/// a path point the nearest path points above and below in λ̂_α at its λ̂_β and in λ̂_β at its λ̂_α.
+fn neighbours(points: &[FrontPoint], chains: &[Vec<usize>], two_d: bool) -> Vec<Vec<usize>> {
+    let mut nb: Vec<Vec<usize>> = vec![Vec::new(); points.len()];
+    let link = |a: usize, b: usize, nb: &mut Vec<Vec<usize>>| {
+        if !nb[a].contains(&b) {
+            nb[a].push(b);
+        }
+        if !nb[b].contains(&a) {
+            nb[b].push(a);
+        }
+    };
+    for c in chains {
+        for w in c.windows(2) {
+            link(w[0], w[1], &mut nb);
+        }
+    }
+    if two_d {
+        let path: Vec<usize> = (1..points.len())
+            .filter(|&i| points[i].source == Source::Path)
+            .collect();
+        for &i in &path {
+            let (a, b) = (points[i].lambda_hat_alpha, points[i].lambda_hat_beta);
+            for axis in 0..2 {
+                let (mut up, mut down): (Option<usize>, Option<usize>) = (None, None);
+                for &j in &path {
+                    let (pa, pb) = (points[j].lambda_hat_alpha, points[j].lambda_hat_beta);
+                    let (same, v, me) = if axis == 0 {
+                        (pb == b, pa, a)
+                    } else {
+                        (pa == a, pb, b)
+                    };
+                    if !same || j == i {
+                        continue;
+                    }
+                    let val = |k: usize| {
+                        if axis == 0 {
+                            points[k].lambda_hat_alpha
+                        } else {
+                            points[k].lambda_hat_beta
+                        }
+                    };
+                    if v > me && up.is_none_or(|u| v < val(u)) {
+                        up = Some(j);
+                    }
+                    if v < me && down.is_none_or(|d| v > val(d)) {
+                        down = Some(j);
+                    }
+                }
+                for j in [up, down].into_iter().flatten() {
+                    link(i, j, &mut nb);
+                }
+            }
+        }
+    }
+    nb.iter_mut().for_each(|v| v.sort_unstable());
+    nb
+}
+
+/// Spec §6 R66: re-solve every point dominated by a computed neighbour (lower F_fit, F_α and F_β no higher) and the
+/// free end when any point fits better, each warm-started from the dominating point of lowest F_fit (ties: lower
+/// index); the better solution by Φ at the point's λ is kept; u and v are recomputed (the free end is S2's
+/// normaliser). Rounds over the current front, the re-solves of a round in parallel, until no point is dominated or
+/// each dominated one has been re-solved twice; one Warning lists the points still dominated. Returns the number
+/// of points whose solution changed.
+fn resolve_dominated(
+    so: &SmoothObjective,
+    s: &FrontSettings,
+    out: &mut Front,
+    nb: &[Vec<usize>],
+    free: usize,
+) -> usize {
+    let mut tries = vec![0usize; out.points.len()];
+    let mut changed = vec![false; out.points.len()];
+    let dominated = |pts: &[FrontPoint], i: usize| -> Option<usize> {
+        let p = &pts[i];
+        let cand: Vec<usize> = if i == free {
+            (1..pts.len()).filter(|&j| pts[j].fit < p.fit).collect()
+        } else {
+            nb[i]
+                .iter()
+                .copied()
+                .filter(|&j| {
+                    j != 0
+                        && pts[j].fit < p.fit
+                        && pts[j].f_alpha <= p.f_alpha
+                        && pts[j].f_beta <= p.f_beta
+                })
+                .collect()
+        };
+        cand.into_iter()
+            .min_by(|&a, &b| pts[a].fit.total_cmp(&pts[b].fit).then(a.cmp(&b)))
+    };
+    let mut round = 0;
+    loop {
+        let jobs: Vec<(usize, usize)> = (1..out.points.len())
+            .filter(|&i| tries[i] < 2)
+            .filter_map(|i| dominated(&out.points, i).map(|j| (i, j)))
+            .collect();
+        if round == 0 {
+            out.dominated_before = jobs.len();
+        }
+        round += 1;
+        if jobs.is_empty() {
+            break;
+        }
+        let pts = &out.points;
+        let new: Vec<SmoothStart> = par_map(&jobs, |&(i, j)| {
+            let p = &pts[i];
+            let lam = (p.lambda_alpha, p.lambda_beta);
+            let mu = so.mu_of(lam);
+            let stop_at = |x: &[f64]| so.polish_stop(&mu, x);
+            let mut sw = so.workspace();
+            let r = solve_phi(
+                so,
+                &pts[j].theta,
+                lam,
+                s.max_iter,
+                polished(so, &mu, s).then_some(&stop_at as &dyn Fn(&[f64]) -> f64),
+                &mut sw,
+            );
+            so.start_from(p.starts.len(), r, lam, &mut sw)
+        });
+        for (&(i, _), st) in jobs.iter().zip(new) {
+            tries[i] += 1;
+            let p = &mut out.points[i];
+            let better = p.selected().is_none_or(|old| st.value.phi < old.value.phi);
+            p.starts.push(st);
+            if better {
+                let k = p.starts.len() - 1;
+                let st = &p.starts[k];
+                p.selected_start = Some(k);
+                (p.eps_alpha, p.eps_beta) = (st.value.f_alpha, st.value.f_beta);
+                (p.fit, p.f_alpha, p.f_beta) = (st.value.fit, st.value.f_alpha, st.value.f_beta);
+                p.kkt_passed = st.kkt_passed;
+                p.theta = st.theta.clone();
+                changed[i] = true;
+            }
+        }
+        let fr = &out.points[free];
+        let norm = Norm {
+            f_free: fr.fit,
+            f_static: out.f_static,
+            fa_free: fr.f_alpha,
+            fb_free: fr.f_beta,
+        };
+        out.free = (fr.fit, fr.f_alpha, fr.f_beta);
+        out.points.iter_mut().skip(1).for_each(|p| norm.set(p));
+    }
+    let still: Vec<String> = (1..out.points.len())
+        .filter(|&i| dominated(&out.points, i).is_some())
+        .map(|i| {
+            let p = &out.points[i];
+            format!("({:e}, {:e})", p.lambda_hat_alpha, p.lambda_hat_beta)
+        })
+        .collect();
+    if !still.is_empty() {
+        out.warnings.push(Warning::new(
+            "smooth_dominated_points",
+            format!(
+                "weight_time_mode = 'smooth': {} front point(s) still dominated by a neighbour after two re-solves \
+                 (λ̂_α, λ̂_β): {}",
+                still.len(),
+                still.join(", ")
+            ),
+        ));
+    }
+    out.dominated = still.len();
+    changed.iter().filter(|&&c| c).count()
+}
+
+/// min F_fit s.t. F_c ≤ ε_c: L(x) = F_fit + Σ_c (max(0, μ_c + ρ_c c_c)² − μ_c²)/(2ρ_c), c_c = F_c − ε_c, solved by the
+/// smooth solve; μ_c ← max(0, μ_c + ρ_c c_c), ρ_c ×10 when its violation did not fall by a factor 4; stop when every
+/// |max(c_c, −μ_c/ρ_c)| ≤ AL_TOL·ε_c. ρ₀ = 0.1·μ₀/ε keeps the constraint active at the warm start. A component with
+/// ε_c = 0 is not constrained: its λ stays μ₀ (a fixed penalty). The point's λ is the last μ, for which the inner
+/// stationarity is that of Φ_λ; its KKT verdict is the projected-gradient test of Φ_λ. An inner run that does not
+/// converge ends the loop (reported).
 fn augmented_lagrangian(
     so: &SmoothObjective,
     x0: &[f64],
-    eps: f64,
-    mu0: f64,
+    eps: &[f64],
+    mu0: &[f64],
     s: &FrontSettings,
     sw: &mut SmoothWorkspace,
-) -> (SmoothStart, (GapFill, f64)) {
-    let mu0 = mu0.max(0.0);
-    let (mut mu, mut rho) = (
-        mu0,
-        if mu0 > 0.0 {
-            0.1 * mu0 / eps
-        } else {
-            1.0 / eps
-        },
-    );
+) -> (SmoothStart, GapFill, Vec<f64>) {
+    let k = eps.len();
+    let active: Vec<bool> = eps.iter().map(|&e| e > 0.0).collect();
+    let mut mu: Vec<f64> = mu0.iter().map(|m| m.max(0.0)).collect();
+    let mut rho: Vec<f64> = (0..k)
+        .map(|c| {
+            if mu[c] > 0.0 {
+                0.1 * mu[c] / eps[c]
+            } else {
+                1.0 / eps[c]
+            }
+        })
+        .collect();
     let mut x = x0.to_vec();
-    let mut v_prev = f64::INFINITY;
+    let mut v_prev = vec![f64::INFINITY; k];
     let mut converged = false;
     let mut outer = 0;
     let mut last = None;
     while outer < AL_MAX_OUTER {
         outer += 1;
-        let (m, r) = (mu, rho);
-        // the λ-relative stop with the multiplier estimate of this inner run
-        let stop = |x: &[f64]| so.polish_stop(m, x);
-        let stop: Stop = polished(so, m, s).then_some(&stop);
+        let (m, r) = (mu.clone(), rho.clone());
+        // the λ-relative stop with the multiplier estimates of this inner run
+        let stop = |x: &[f64]| so.polish_stop(&m, x);
+        let stop: Stop = polished(so, &m, s).then_some(&stop);
         let res = smooth_solve(
             so,
             &x,
-            |x, g, sw| {
-                let c = so.f_var(x) - eps;
-                let w = (m + r * c).max(0.0);
-                let v = so.eval(x, so.lam(w), g, sw);
-                v.fit + (w * w - m * m) / (2.0 * r)
-            },
+            crate::smooth::spg::Fns(
+                |x: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace| {
+                    let fc = so.f_comp(x);
+                    let mut w = m.clone();
+                    for c in 0..k {
+                        if active[c] {
+                            w[c] = (m[c] + r[c] * (fc[c] - eps[c])).max(0.0);
+                        }
+                    }
+                    let v = so.eval(x, so.lam_of(&w), g, sw);
+                    let mut l = v.fit;
+                    for c in 0..k {
+                        l += if active[c] {
+                            (w[c] * w[c] - m[c] * m[c]) / (2.0 * r[c])
+                        } else {
+                            m[c] * fc[c]
+                        };
+                    }
+                    l
+                },
+                // S3: ΔL from ΔF_fit, ΔF_c and ψ(c) = (max(0, μ + ρc)² − μ²)/(2ρ) by ΔF_c·(u + u′)/2 where
+                // u = μ + ρc and u′ = u + ρΔF_c are both > 0
+                |x: &[f64], d: &[f64], sw: &mut SmoothWorkspace| {
+                    let fc = so.f_comp(x);
+                    let dv = so.delta(x, d, (0.0, 0.0), sw);
+                    let dc: Vec<f64> = match so.vary() {
+                        Vary::Alpha => vec![dv.f_alpha + dv.f_beta],
+                        Vary::AlphaBeta => vec![dv.f_alpha, dv.f_beta],
+                    };
+                    let mut l = dv.fit;
+                    for c in 0..k {
+                        l += if active[c] {
+                            let u = m[c] + r[c] * (fc[c] - eps[c]);
+                            let u1 = u + r[c] * dc[c];
+                            if u > 0.0 && u1 > 0.0 {
+                                dc[c] * (0.5 * (u + u1))
+                            } else if u <= 0.0 && u1 <= 0.0 {
+                                0.0
+                            } else {
+                                (u1.max(0.0) * u1.max(0.0) - u.max(0.0) * u.max(0.0)) / (2.0 * r[c])
+                            }
+                        } else {
+                            m[c] * dc[c]
+                        };
+                    }
+                    l
+                },
+            ),
             s.max_iter,
             stop,
             sw,
         );
         x = res.x.clone();
-        let c = so.f_var(&x) - eps;
-        mu = (m + r * c).max(0.0);
-        let v = c.max(-m / r).abs();
+        let fc = so.f_comp(&x);
+        let mut done = true;
+        let mut v = vec![0.0; k];
+        for c in 0..k {
+            if active[c] {
+                let cc = fc[c] - eps[c];
+                mu[c] = (m[c] + r[c] * cc).max(0.0);
+                v[c] = cc.max(-m[c] / r[c]).abs();
+                done &= v[c] <= AL_TOL * eps[c];
+            }
+        }
         let inner_ok = res.status == SpgStatus::Converged;
         last = Some(res);
-        if !inner_ok || v <= AL_TOL * eps {
+        if !inner_ok || done {
             converged = inner_ok;
             break;
         }
-        if v > 0.25 * v_prev {
-            rho *= 10.0;
+        for c in 0..k {
+            if active[c] && v[c] > 0.25 * v_prev[c] {
+                rho[c] *= 10.0;
+            }
         }
         v_prev = v;
     }
     let res = last.unwrap();
-    let lam = so.lam(mu);
+    let lam = so.lam_of(&mu);
     let (pg, tol) = so.kkt(&x, lam, sw);
     let mut st = so.start_from(0, res, lam, sw);
-    (st.pg, st.pg_tol, st.kkt_passed) = (pg, tol, pg <= tol);
+    let floor = so.pg_floor(&x, lam);
+    (st.pg, st.pg_tol, st.pg_floor, st.kkt_passed) = (pg, tol, floor, pg <= tol.max(floor));
     let gf = GapFill {
-        eps_target: eps,
+        eps_target: eps.to_vec(),
         outer_iterations: outer,
         converged,
     };
-    (st, (gf, mu))
+    (st, gf, mu)
 }
 
 /// The ε-constraint problem for basin's SLSQP, scaled to O(1) (SLSQP's accuracy is absolute): min F_fit/F₀ (full
-/// gradient, L1 term included) s.t. (F_var − ε)/ε ≤ 0, F₀ = F_fit at the start. Its multiplier μ′ is μ = μ′·F₀/ε.
+/// gradient, L1 term included) s.t. (F_c − ε_c)/ε_c ≤ 0 for the components `comps`, F₀ = F_fit at the start. Its
+/// multipliers μ′_c give μ_c = μ′_c·F₀/ε_c.
 struct EpsProblem<'a> {
     so: &'a SmoothObjective,
-    eps: f64,
+    comps: Vec<usize>,
+    eps: Vec<f64>,
     f0: f64,
     sw: RefCell<SmoothWorkspace>,
 }
@@ -533,7 +1514,13 @@ impl NonlinearInequalityValues for EpsProblem<'_> {
         &self,
         x: &Vec<f64>,
     ) -> Result<Vec<f64>, ConstraintSolveError<Infallible>> {
-        Ok(vec![(self.so.f_var(x) - self.eps) / self.eps])
+        let fc = self.so.f_comp(x);
+        Ok(self
+            .comps
+            .iter()
+            .zip(&self.eps)
+            .map(|(&c, &e)| (fc[c] - e) / e)
+            .collect())
     }
 }
 
@@ -545,22 +1532,251 @@ impl ConstraintJacobian for EpsProblem<'_> {
         &self,
         x: &Vec<f64>,
     ) -> Result<DenseMatrix<f64>, ConstraintSolveError<Infallible>> {
-        let mut g = vec![0.0; x.len()];
-        self.so
-            .variation(x, (1.0 / self.eps, 1.0 / self.eps), Some(&mut g));
-        Ok(DenseMatrix::from_row_slice(1, x.len(), &g))
+        let n = x.len();
+        let mut rows = vec![0.0; self.comps.len() * n];
+        for (k, (&c, &e)) in self.comps.iter().zip(&self.eps).enumerate() {
+            self.so.variation(
+                x,
+                self.so.comp_weight(c, 1.0 / e),
+                Some(&mut rows[k * n..(k + 1) * n]),
+            );
+        }
+        Ok(DenseMatrix::from_row_slice(self.comps.len(), n, &rows))
     }
 }
 
-/// Spec §6 step 5: polish a front point with basin SLSQP on min F_fit s.t. F_var ≤ ε (ε = F_var at the point), sum
-/// and bound constraints, from the point; compare SLSQP's multiplier with the point's λ. `None` for the λ = ∞ point
-/// or a point with F_var = 0, or with more than `polish_max_vars` variables.
+/// The Chebyshev fit of R90: μ minimising ‖a + Σ_k μ_k b_k‖∞, and that ∞-norm (computed from μ). The linear
+/// programme min t s.t. −t ≤ aᵢ + Σ_k μ_k b_kᵢ ≤ t is solved exactly through its dual, max −Σᵢ aᵢ(uᵢ − vᵢ) s.t.
+/// Σᵢ b_kᵢ(uᵢ − vᵢ) = 0 (each k), Σᵢ(uᵢ + vᵢ) = 1, u, v ≥ 0: a simplex on its m + 1 rows (two phases, Dantzig's rule
+/// with Bland's after many pivots), (μ, t) its simplex multipliers. a and each b_k are scaled by their ∞-norms first.
+/// A column of zeros gets μ_k = 0 (not determined).
+#[allow(clippy::needless_range_loop)] // the simplex reads clearest with row and column indices
+pub fn chebyshev(a: &[f64], cols: &[Vec<f64>]) -> (Vec<f64>, f64) {
+    let n = a.len();
+    let inf = |v: &[f64]| v.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    let resid = |mu: &[f64]| {
+        (0..n)
+            .map(|i| (a[i] + cols.iter().zip(mu).map(|(b, m)| m * b[i]).sum::<f64>()).abs())
+            .fold(0.0f64, f64::max)
+    };
+    let mut mu = vec![0.0; cols.len()];
+    let sa = inf(a);
+    let keep: Vec<usize> = (0..cols.len()).filter(|&k| inf(&cols[k]) > 0.0).collect();
+    if sa == 0.0 || keep.is_empty() || n == 0 {
+        return (mu.clone(), resid(&mu));
+    }
+    let sb: Vec<f64> = keep.iter().map(|&k| inf(&cols[k])).collect();
+    let m = keep.len();
+    let r = m + 1;
+    let nc = 2 * n;
+    // column j: i = j / 2, s = +1 (u) or −1 (v)
+    let column = |j: usize| -> Vec<f64> {
+        let (i, s) = (j / 2, if j.is_multiple_of(2) { 1.0 } else { -1.0 });
+        let mut c: Vec<f64> = keep
+            .iter()
+            .zip(&sb)
+            .map(|(&k, &bk)| s * cols[k][i] / bk)
+            .collect();
+        c.push(1.0);
+        c
+    };
+    let cost =
+        |j: usize| -> f64 { -(if j.is_multiple_of(2) { 1.0 } else { -1.0 }) * a[j / 2] / sa };
+    let tol = 1e-13;
+    // basis: indices < nc real, nc + p artificial of row p
+    let mut basis: Vec<usize> = (0..r).map(|p| nc + p).collect();
+    let mut binv = vec![vec![0.0; r]; r];
+    for (p, row) in binv.iter_mut().enumerate() {
+        row[p] = 1.0;
+    }
+    let mut xb = vec![0.0; r];
+    xb[m] = 1.0;
+    let mut in_basis = vec![false; nc];
+    let pivot = |binv: &mut Vec<Vec<f64>>, xb: &mut Vec<f64>, w: &[f64], p: usize| {
+        let wp = w[p];
+        for q in 0..r {
+            binv[p][q] /= wp;
+        }
+        xb[p] /= wp;
+        for row in 0..r {
+            if row != p && w[row] != 0.0 {
+                let f = w[row];
+                for q in 0..r {
+                    binv[row][q] -= f * binv[p][q];
+                }
+                xb[row] -= f * xb[p];
+            }
+        }
+    };
+    let apply = |binv: &[Vec<f64>], c: &[f64]| -> Vec<f64> {
+        (0..r)
+            .map(|p| (0..r).map(|q| binv[p][q] * c[q]).sum())
+            .collect()
+    };
+    for phase in 0..2 {
+        let cb = |j: usize| -> f64 {
+            if j >= nc {
+                if phase == 0 {
+                    -1.0
+                } else {
+                    0.0
+                }
+            } else if phase == 0 {
+                0.0
+            } else {
+                cost(j)
+            }
+        };
+        let mut it = 0usize;
+        loop {
+            it += 1;
+            let y: Vec<f64> = (0..r)
+                .map(|q| (0..r).map(|p| cb(basis[p]) * binv[p][q]).sum())
+                .collect();
+            let bland = it > 20 * (nc + r);
+            let mut enter = None;
+            let mut best = tol;
+            for j in 0..nc {
+                if in_basis[j] {
+                    continue;
+                }
+                let c = column(j);
+                let d = cb(j) - (0..r).map(|q| y[q] * c[q]).sum::<f64>();
+                if d > best {
+                    enter = Some(j);
+                    if bland {
+                        break;
+                    }
+                    best = d;
+                }
+            }
+            let Some(j) = enter else { break };
+            let w = apply(&binv, &column(j));
+            let mut leave: Option<(usize, f64)> = None;
+            for p in 0..r {
+                // a basic artificial at 0 in phase 2 leaves first (ratio 0, either sign)
+                let art0 = phase == 1 && basis[p] >= nc && w[p].abs() > tol;
+                if w[p] > tol || art0 {
+                    let ratio = if art0 { 0.0 } else { xb[p] / w[p] };
+                    let better = match leave {
+                        None => true,
+                        Some((q, rq)) => ratio < rq || (ratio == rq && basis[p] < basis[q]),
+                    };
+                    if better {
+                        leave = Some((p, ratio));
+                    }
+                }
+            }
+            let Some((p, _)) = leave else { break };
+            if basis[p] < nc {
+                in_basis[basis[p]] = false;
+            }
+            pivot(&mut binv, &mut xb, &w, p);
+            basis[p] = j;
+            in_basis[j] = true;
+        }
+        if phase == 0 {
+            // drive the artificials still basic (at 0) out where a real column allows it
+            for p in 0..r {
+                if basis[p] < nc {
+                    continue;
+                }
+                if let Some(j) =
+                    (0..nc).find(|&j| !in_basis[j] && apply(&binv, &column(j))[p].abs() > tol)
+                {
+                    let w = apply(&binv, &column(j));
+                    pivot(&mut binv, &mut xb, &w, p);
+                    basis[p] = j;
+                    in_basis[j] = true;
+                }
+            }
+        } else {
+            let y: Vec<f64> = (0..r)
+                .map(|q| (0..r).map(|p| cb(basis[p]) * binv[p][q]).sum())
+                .collect();
+            for (t, &k) in keep.iter().enumerate() {
+                mu[k] = y[t] * sa / sb[t];
+            }
+        }
+    }
+    let res = resid(&mu);
+    (mu, res)
+}
+
+/// The multipliers of the components `comps` at x from the point itself (R86, R90, spec §6 S2): the Chebyshev fit of
+/// P_N(∇F_fit + c·ξ + Σ_c μ_c∇F_c) = 0 on the refinement's free set (`newton::free_set`; N the null space of the
+/// block sums there; components not in `comps` at their λ), `chebyshev`. The μ and the residual ‖·‖∞.
+pub fn point_multipliers(
+    so: &SmoothObjective,
+    x: &[f64],
+    lam: (f64, f64),
+    comps: &[usize],
+) -> (Vec<f64>, f64) {
+    let n = x.len();
+    let mut sw = so.workspace();
+    let (free, xi) = crate::smooth::newton::free_set(so, x, lam, &mut sw);
+    let c = so.domain().l1_weights();
+    let mut pf = vec![0.0; n];
+    so.eval(x, (0.0, 0.0), Some(&mut pf), &mut sw);
+    for i in 0..n {
+        pf[i] += c[i] * xi[i];
+    }
+    let lam_c = so.mu_of(lam);
+    let mut cols = Vec::new();
+    for (k, &lk) in lam_c.iter().enumerate() {
+        let w = if comps.contains(&k) { 1.0 } else { lk };
+        let mut g = vec![0.0; n];
+        so.variation(x, so.comp_weight(k, w), Some(&mut g));
+        if comps.contains(&k) {
+            cols.push(g);
+        } else {
+            pf.iter_mut().zip(&g).for_each(|(a, b)| *a += b);
+        }
+    }
+    let proj = |v: &mut [f64]| {
+        for i in 0..n {
+            if !free[i] {
+                v[i] = 0.0;
+            }
+        }
+        for b in so.blocks() {
+            let f: Vec<usize> = b.idx.iter().copied().filter(|&i| free[i]).collect();
+            if f.is_empty() {
+                continue;
+            }
+            let m = f.iter().map(|&i| v[i]).sum::<f64>() / f.len() as f64;
+            for &i in &f {
+                v[i] -= m;
+            }
+        }
+    };
+    proj(&mut pf);
+    cols.iter_mut().for_each(|g| proj(g));
+    // the residual on the free set only (the projection is 0 off it)
+    let idx: Vec<usize> = (0..n).filter(|&i| free[i]).collect();
+    let a: Vec<f64> = idx.iter().map(|&i| pf[i]).collect();
+    let b: Vec<Vec<f64>> = cols
+        .iter()
+        .map(|g| idx.iter().map(|&i| g[i]).collect())
+        .collect();
+    chebyshev(&a, &b)
+}
+
+/// Spec §6 S2: A9's check of a front point. The multipliers of the live components (`SmoothObjective::live`) come
+/// from the point (`point_multipliers`, R86) and are compared with the point's λ_c; the residual must be within
+/// max(SPG_PG_TOL·max(S, ‖∇Φ‖∞), PG_FLOOR). Basin SLSQP on min F_fit s.t. F_c ≤ ε_c (ε_c = F_c at the point), sum
+/// and bound constraints, from the point, confirms it: it must not lower F_fit by more than its accuracy nor move θ
+/// by more than 1e-6·max(1, ‖θ‖∞); its multipliers are reported beside. `None` for the λ = ∞ point, a point with
+/// every ε_c = 0, or more than `polish_max_vars` variables.
 pub fn polish(so: &SmoothObjective, p: &FrontPoint, s: &FrontSettings) -> Option<Polish> {
     let n = p.theta.len();
-    let eps = so.f_var(&p.theta);
-    if !p.lambda_alpha.is_finite() || n > s.polish_max_vars || eps.is_nan() || eps <= 0.0 {
+    let fc = so.f_comp(&p.theta);
+    let live = so.live(&p.theta);
+    let comps: Vec<usize> = (0..fc.len()).filter(|&c| live[c]).collect();
+    if !p.lambda_alpha.is_finite() || n > s.polish_max_vars || comps.is_empty() {
         return None;
     }
+    let eps: Vec<f64> = comps.iter().map(|&c| fc[c]).collect();
     let f0 = if p.fit > 0.0 { p.fit } else { 1.0 };
     let blocks = so.blocks();
     let mut a = vec![0.0; blocks.len() * n];
@@ -578,10 +1794,11 @@ pub fn polish(so: &SmoothObjective, p: &FrontPoint, s: &FrontSettings) -> Option
             DenseMatrix::from_row_slice(blocks.len(), n, &a),
             vec![1.0; blocks.len()],
         ))
-        .with_nonlinear_inequalities(1);
+        .with_nonlinear_inequalities(comps.len());
     let prob = EpsProblem {
         so,
-        eps,
+        comps: comps.clone(),
+        eps: eps.clone(),
         f0,
         sw: RefCell::new(so.workspace()),
     };
@@ -595,24 +1812,57 @@ pub fn polish(so: &SmoothObjective, p: &FrontPoint, s: &FrontSettings) -> Option
     .expect("the objective is infallible and the constraints are well formed");
     let theta = r.state.param().clone();
     let converged = r.report.termination.is_converged();
-    let mu = r
-        .solver
-        .inequality_multipliers()
-        .and_then(|m| m.first().copied())
-        .map_or(f64::NAN, |m| m * f0 / eps);
-    let lam = p.lambda_alpha;
-    let mu_rel_err = (mu - lam).abs() / lam;
+    let raw = r.solver.inequality_multipliers();
+    let lam_c = p.lam_comp(so);
+    let lam = (p.lambda_alpha, p.lambda_beta);
+    let (mu_point, residual) = point_multipliers(so, &p.theta, lam, &comps);
     let mut sw = so.workspace();
-    let value = so.eval(&theta, so.lam(lam), None, &mut sw);
+    let residual_tol = so
+        .kkt(&p.theta, lam, &mut sw)
+        .1
+        .max(so.pg_floor(&p.theta, lam));
+    let multipliers: Vec<Multiplier> = comps
+        .iter()
+        .enumerate()
+        .map(|(k, &c)| {
+            let mu_slsqp = raw
+                .and_then(|m| m.get(k).copied())
+                .map_or(f64::NAN, |m| m * f0 / eps[k]);
+            let mu = mu_point[k];
+            let lam = lam_c[c];
+            let rel_err = (mu - lam).abs() / lam;
+            Multiplier {
+                component: c,
+                eps: eps[k],
+                lambda: lam,
+                mu,
+                mu_slsqp,
+                rel_err,
+                passed: rel_err <= POLISH_MU_REL,
+            }
+        })
+        .collect();
+    let value = so.eval(&theta, lam, None, &mut sw);
+    let fit_drop = p.fit - value.fit;
+    let fit_drop_tol = s.polish_accuracy * f0;
+    let inf = |v: &mut dyn Iterator<Item = f64>| v.fold(0.0f64, |a, b| a.max(b.abs()));
+    let theta_move = inf(&mut theta.iter().zip(&p.theta).map(|(a, b)| a - b));
+    let theta_move_tol = 1e-6 * inf(&mut p.theta.iter().copied()).max(1.0);
+    let confirmed = fit_drop <= fit_drop_tol && theta_move <= theta_move_tol;
     Some(Polish {
         value,
-        eps,
         converged,
         message: format!("{:?}", r.report.termination),
         nit: r.report.iteration,
-        mu,
-        mu_rel_err,
-        passed: mu_rel_err <= POLISH_MU_REL,
+        passed: multipliers.iter().all(|m| m.passed) && residual <= residual_tol && confirmed,
+        multipliers,
+        residual,
+        residual_tol,
+        fit_drop,
+        fit_drop_tol,
+        theta_move,
+        theta_move_tol,
+        confirmed,
         theta,
     })
 }

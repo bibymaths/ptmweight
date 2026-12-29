@@ -1,4 +1,4 @@
-//! Tasks 9b, 9c: SPG, the continuation front, gap fill and polish on the invented fixtures of both presets.
+//! Tasks 9b, 9c: SPG, the adaptive front (spec §6 S1–S6), fills and polish on the invented fixtures of both presets.
 //! Gates A7 (λ = ∞ equals static tiled) and A9 (front KKT, polish multipliers) write gates/results/.
 #![cfg(not(target_arch = "wasm32"))]
 mod common;
@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use ptmweight_core::config::{KinoptConfig, TfoptConfig};
 use ptmweight_core::inputs::{kinopt, tfopt};
 use ptmweight_core::presets::{kinopt_fit, tfopt_fit, StaticFit};
-use ptmweight_core::smooth::front::{front, polish, FrontSettings};
+use ptmweight_core::smooth::front::{front, polish, select, FrontSettings, SmoothStart};
 use ptmweight_core::smooth::objective::SmoothObjective;
 use ptmweight_core::solve::solve_static;
 
@@ -116,9 +116,9 @@ fn write(name: &str, v: &serde_json::Value) {
 fn gates_a7_a9() {
     let (mut a7, mut a9) = (Vec::new(), Vec::new());
     let (mut a7_fail, mut a9_fail) = (Vec::new(), Vec::new());
-    for c in gate_cases() {
+    for mut c in gate_cases() {
         let clock = std::time::Instant::now();
-        let f = front(&c.so, &c.theta, c.kkt, &c.settings);
+        let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
         let front_s = clock.elapsed().as_secs_f64();
         // A7: the λ = ∞ point is the static solution tiled, bit for bit, with F_α = F_β = 0 and F_fit = F_static
         let p0 = &f.points[0];
@@ -157,7 +157,8 @@ fn gates_a7_a9() {
             "F_fit_bits_equal_F_static": p0.fit.to_bits() == f_static.to_bits(), "static_kkt_passed": c.kkt,
             "pass": ok7,
         }));
-        // A9: every finite point passes the projected-gradient test; polished points |μ − λ| ≤ 1e-4 λ
+        // A9: every finite point passes the projected-gradient test; polished points |μ − λ| ≤ 1e-4 λ (μ from the point,
+        // its residual bounded, SLSQP confirming; amendment 8)
         let mut rows = Vec::new();
         let mut ok9 = true;
         for p in f.points.iter().skip(1) {
@@ -166,12 +167,24 @@ fn gates_a7_a9() {
             let pass = p.kkt_passed && pl.as_ref().is_none_or(|q| q.passed);
             ok9 &= pass;
             rows.push(serde_json::json!({
-                "source": p.source.as_str(), "lambda_alpha": p.lambda_alpha, "lambda_beta": p.lambda_beta,
-                "eps": p.eps(), "F_fit": p.fit, "pg": sel.pg, "pg_tol": sel.pg_tol, "kkt_passed": p.kkt_passed,
+                "source": p.source.as_str(), "lambda_hat_alpha": p.lambda_hat_alpha,
+                "lambda_hat_beta": p.lambda_hat_beta, "lambda_alpha": p.lambda_alpha, "lambda_beta": p.lambda_beta,
+                "eps_alpha": p.eps_alpha, "eps_beta": p.eps_beta, "F_fit": p.fit, "u": p.u, "v_alpha": p.v_alpha,
+                "v_beta": p.v_beta, "pg": sel.pg, "pg_tol": sel.pg_tol, "pg_floor": sel.pg_floor,
+                "pg_eff": sel.pg_eff(), "kkt_passed": p.kkt_passed,
                 "spg_status": sel.status.as_str(), "spg_iterations": sel.iterations,
+                "newton_iterations": sel.newton_iterations,
                 "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
                 "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
-                "polish_mu": pl.as_ref().map(|q| q.mu), "polish_mu_rel_err": pl.as_ref().map(|q| q.mu_rel_err),
+                "polish_multipliers": pl.as_ref().map(|q| q.multipliers.iter().map(|m| serde_json::json!({
+                    "component": m.component, "lambda": m.lambda, "eps": m.eps, "mu": m.mu,
+                    "mu_slsqp": m.mu_slsqp, "rel_err": m.rel_err, "passed": m.passed})).collect::<Vec<_>>()),
+                "multiplier_residual": pl.as_ref().map(|q| q.residual),
+                "multiplier_residual_tol": pl.as_ref().map(|q| q.residual_tol),
+                "slsqp_fit_drop": pl.as_ref().map(|q| q.fit_drop), "slsqp_fit_drop_tol": pl.as_ref().map(|q| q.fit_drop_tol),
+                "slsqp_theta_move": pl.as_ref().map(|q| q.theta_move),
+                "slsqp_theta_move_tol": pl.as_ref().map(|q| q.theta_move_tol),
+                "slsqp_confirmed": pl.as_ref().map(|q| q.confirmed),
                 "polish_converged": pl.as_ref().map(|q| q.converged), "polish_passed": pl.as_ref().map(|q| q.passed),
                 "pass": pass,
             }));
@@ -181,6 +194,14 @@ fn gates_a7_a9() {
         }
         a9.push(serde_json::json!({
             "case": c.name, "n_vars": c.so.n_vars(), "F_static": f.f_static, "front_wall_s_info": front_s,
+            "C_fit": f.scales.c_fit, "C_alpha": f.scales.c_alpha, "C_beta": f.scales.c_beta, "S": f.scales.s,
+            "power_steps": f.scales.power_steps, "n_points": f.points.len(),
+            "reached_max_points": f.reached_max_points, "unresolved_pairs": f.unresolved,
+            "dominated_before_resolve": f.dominated_before, "resolved_points": f.resolved, "still_dominated": f.dominated,
+            "points_u_negative": f.points.iter().filter(|p| p.u < 0.0).count(),
+            "fills": f.points.iter().filter(|p| p.gap_fill.is_some()).count(), "pairs_over_tol_after_resolve": f.over_tol,
+            "points_with_newton": f.points.iter().filter(|p| p.selected().is_some_and(|s| s.newton_iterations > 0)).count(),
+            "warnings": f.warnings.iter().map(|w| w.message.clone()).collect::<Vec<_>>(),
             "points": rows, "pass": ok9,
         }));
     }
@@ -197,11 +218,304 @@ fn gates_a7_a9() {
         "a9_smooth_kkt.json",
         &serde_json::json!({
             "gate": "A9", "status": if a9_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
-            "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= 1e-9 max(1, ||grad Phi||_inf); \
-                     polished points: |mu_SLSQP - lambda| <= 1e-4 lambda",
+            "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= max(SPG_PG_TOL, PG_FLOOR), \
+                     SPG_PG_TOL = 1e-9 max(S, ||grad Phi||_inf), PG_FLOOR = eps_mach ||theta||_inf (lambda_alpha \
+                     ||H_alpha||_inf + lambda_beta ||H_beta||_inf) (amendments 5, 6); polished points: each \
+                     |mu - lambda| <= 1e-4 lambda, mu the inf-norm (Chebyshev) multipliers (R90) at the point with residual <= \
+                     max(SPG_PG_TOL, PG_FLOOR), and the SLSQP polish neither lowering F_fit beyond its accuracy nor \
+                     moving theta by more than 1e-6 max(1, ||theta||_inf) (amendment 8; mu_slsqp reported beside)",
             "cases": a9, "failures": a9_fail,
         }),
     );
     assert!(a7_fail.is_empty(), "A7 fails: {a7_fail:?}");
     assert!(a9_fail.is_empty(), "A9 fails: {a9_fail:?}");
+}
+
+/// Every bit of a front (points, starts, fills): λ̂, λ, ε, F, u, v, Θ, Φ and pg of every start.
+fn front_bits(f: &ptmweight_core::smooth::front::Front) -> Vec<u64> {
+    let mut out = vec![f.points.len() as u64];
+    for p in &f.points {
+        for v in [
+            p.lambda_hat_alpha,
+            p.lambda_hat_beta,
+            p.lambda_alpha,
+            p.lambda_beta,
+            p.eps_alpha,
+            p.eps_beta,
+            p.fit,
+            p.u,
+            p.v_alpha,
+            p.v_beta,
+        ] {
+            out.push(v.to_bits());
+        }
+        out.extend(p.theta.iter().map(|v| v.to_bits()));
+        for s in &p.starts {
+            out.extend(s.theta.iter().map(|v| v.to_bits()));
+            out.extend([s.value.phi.to_bits(), s.pg.to_bits(), s.iterations as u64]);
+        }
+    }
+    out
+}
+
+/// A5 for the smooth mode: the adaptive fronts (S2), 1-D and 2-D, are bit-identical for 1, 2 and 7 threads (the
+/// insertion order is fixed by the front, the parallel solves of a pass depend only on the front before it).
+#[test]
+fn fronts_do_not_depend_on_the_thread_count() {
+    for mk in [
+        || kinopt_case(""),
+        || kinopt_case("weight_time_vary = \"alpha_beta\"\nweight_time_max_points = 40"),
+        || tfopt_case(""),
+        || tfopt_case("weight_time_vary = \"alpha_beta\"\nweight_time_max_points = 40"),
+    ] {
+        let run = |threads: usize| {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap();
+            pool.install(|| {
+                let mut c = mk();
+                let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
+                (c.name, front_bits(&f))
+            })
+        };
+        let (name, want) = run(1);
+        for threads in [2, 7] {
+            assert!(
+                run(threads).1 == want,
+                "{name}: {threads} threads differ from 1"
+            );
+        }
+        eprintln!(
+            "{name}: {} words bit-identical for 1, 2, 7 threads",
+            want.len()
+        );
+    }
+}
+
+/// R65: the free point (λ̂ = λ̂_min) of TFOpt's loss-0 fixture, where SPG reaches its iteration limit, passes A9 with
+/// the projected Newton refinement (measured before at b78de67: pg 4.0 × its tolerance, iteration limit).
+#[test]
+fn newton_finishes_the_point_spg_cannot() {
+    let mut c = tfopt_case(
+        "loss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\"",
+    );
+    c.settings.max_points = 3;
+    let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
+    let p = f.points.last().unwrap();
+    assert_eq!(p.lambda_hat_alpha, c.settings.lambda_range[0]);
+    let sel = p.selected().unwrap();
+    let pl = polish(&c.so, p, &c.settings);
+    eprintln!(
+        "λ̂ {:e}: starts with Newton {}/{}, selected: SPG {} it, Newton {} it, {}, pg {:.3e} <= {:.3e}; polish {:?}",
+        p.lambda_hat_alpha,
+        p.starts.iter().filter(|s| s.newton_iterations > 0).count(),
+        p.starts.len(),
+        sel.iterations,
+        sel.newton_iterations,
+        sel.status.as_str(),
+        sel.pg,
+        sel.pg_eff(),
+        pl.as_ref().map(|q| q.multipliers.iter().map(|m| m.rel_err).collect::<Vec<_>>())
+    );
+    assert!(
+        p.starts.iter().any(|s| s.newton_iterations > 0),
+        "SPG reached the stop alone"
+    );
+    assert!(p.kkt_passed && pl.is_none_or(|q| q.passed));
+}
+
+fn start(id: usize, phi: f64, kkt: bool) -> SmoothStart {
+    SmoothStart {
+        start_id: id,
+        theta: vec![],
+        value: ptmweight_core::smooth::objective::SmoothValue {
+            phi,
+            fit: phi,
+            f_alpha: 0.0,
+            f_beta: 0.0,
+        },
+        pg: 0.0,
+        pg_tol: 0.0,
+        pg_floor: 0.0,
+        iterations: 0,
+        evaluations: 0,
+        newton_iterations: 0,
+        status: ptmweight_core::smooth::spg::SpgStatus::Converged,
+        kkt_passed: kkt,
+    }
+}
+
+/// Ruling R85: starts whose Φ lie within `SELECT_REL`·|Φ| of the lowest are the same minimum reached to the solver's
+/// accuracy; the lowest start id among them is selected, the same at any scale of Φ (A14).
+#[test]
+fn starts_at_the_same_minimum_select_the_lowest_id_at_any_scale() {
+    for scale in [1.0, 100.0, 1e-3, 3.0] {
+        let s = |phis: &[(f64, bool)]| {
+            let v: Vec<SmoothStart> = phis
+                .iter()
+                .enumerate()
+                .map(|(i, &(p, k))| start(i, p * scale, k))
+                .collect();
+            select(&v)
+        };
+        // 1e-11 apart: one minimum, the first start
+        assert_eq!(
+            s(&[(1.0 + 1e-11, true), (1.0, true), (1.0 + 5e-9, true)]),
+            0
+        );
+        // 1e-6 apart: two minima, the lower
+        assert_eq!(s(&[(1.0 + 1e-6, true), (1.0, true)]), 1);
+        // a start that failed the KKT test is not selected while one passed
+        assert_eq!(s(&[(0.5, false), (1.0, true)]), 1);
+        assert_eq!(s(&[(1.0 + 1e-12, false), (1.0, false)]), 0);
+    }
+}
+
+/// Ruling R87 (spec §6, orthant projection at the L1 kink): at points of the TFOpt fixture's 2-D front (loss 5, L1 on
+/// β) where the plain two-metric direction was not a descent direction (a failed line search, branch smooth-2d-front
+/// 10a90a5), the refinement with the orthant projection converges to the A9 test.
+#[test]
+fn newton_with_the_orthant_projection_converges_at_the_kink() {
+    let mut c = tfopt_case("weight_time_vary = \"alpha_beta\"");
+    let text = std::fs::read_to_string(fixtures().join("tfopt/smooth_newton_kink.json")).unwrap();
+    let d: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let v: Vec<f64> = d["scales"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect();
+    c.so.set_scales(ptmweight_core::smooth::scale::Scales {
+        c_fit: v[0],
+        c_alpha: v[1],
+        c_beta: v[2],
+        s: v[3],
+        hess_inf_alpha: v[4],
+        hess_inf_beta: v[5],
+        directions: v[6] as usize,
+        power_steps: v[7] as usize,
+    });
+    for p in d["points"].as_array().unwrap() {
+        let x: Vec<f64> = p["theta"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect();
+        let lam = (p["la"].as_f64().unwrap(), p["lb"].as_f64().unwrap());
+        let mut sw = c.so.workspace();
+        let r = ptmweight_core::smooth::newton::refine(&c.so, &x, lam, None, &mut sw);
+        let floor = c.so.pg_floor(&r.x, lam);
+        eprintln!(
+            "lambda_hat ({}, {}): {:?} after {} iterations, pg {:e} (tol {:e}, floor {:e})",
+            p["lha"], p["lhb"], r.status, r.iterations, r.pg, r.tol, floor
+        );
+        assert!(
+            r.pg <= r.tol.max(floor),
+            "lambda_hat ({}, {}): {:?}, pg {:e} > max({:e}, {:e})",
+            p["lha"],
+            p["lhb"],
+            r.status,
+            r.pg,
+            r.tol,
+            floor
+        );
+    }
+}
+
+/// R90: A9's multipliers minimise the ∞-norm of the residual (a Chebyshev fit). A constant fit to (0, 0, 0, 4): least
+/// squares (μ = −1) leaves 3, the Chebyshev fit (μ = −2) leaves 2, under a bound of 2.5.
+#[test]
+fn chebyshev_multipliers_meet_an_inf_bound_least_squares_misses() {
+    use ptmweight_core::smooth::front::chebyshev;
+    let a = [0.0, 0.0, 0.0, 4.0];
+    let b = vec![vec![1.0; 4]];
+    let ls_mu = -a.iter().sum::<f64>() / 4.0;
+    let ls_res = a.iter().fold(0.0f64, |m, v| m.max((v + ls_mu).abs()));
+    let (mu, res) = chebyshev(&a, &b);
+    assert!(
+        ls_res > 2.5 && res <= 2.5,
+        "ls {ls_res}, chebyshev {res} at {mu:?}"
+    );
+    assert!((mu[0] + 2.0).abs() < 1e-12 && (res - 2.0).abs() < 1e-12);
+    // two unknowns: the minimax line through (0, 0), (1, 1), (2, 0) is y = 1/2 (error 1/2; least squares: 2/3)
+    let a = [0.0, 1.0, 0.0];
+    let b = vec![vec![-1.0; 3], vec![0.0, -1.0, -2.0]];
+    let (mu, res) = chebyshev(&a, &b);
+    assert!((res - 0.5).abs() < 1e-12, "{res} at {mu:?}");
+    assert!((mu[0] - 0.5).abs() < 1e-12 && mu[1].abs() < 1e-12, "{mu:?}");
+    // a column of zeros: its multiplier is not determined; the residual is still the least possible
+    let (mu, res) = chebyshev(&[1.0, -3.0], &[vec![0.0, 0.0], vec![1.0, 1.0]]);
+    assert!(
+        (res - 2.0).abs() < 1e-12 && (mu[1] - 1.0).abs() < 1e-12,
+        "{res} at {mu:?}"
+    );
+}
+
+/// R90, R91: at points of the TFOpt fixture's 2-D front where A9's least-squares multipliers failed the residual
+/// bound (branch smooth-2d-front 9614503: just over it, or 118–618 times it with L1 entries at the kink to rounding
+/// counted free), the Chebyshev multipliers on the free set of R91's kink test meet max(SPG_PG_TOL, PG_FLOOR) and
+/// |μ − λ| ≤ 1e-4·λ.
+#[test]
+fn point_multipliers_meet_the_bound_at_the_kink_and_in_the_inf_norm() {
+    use ptmweight_core::smooth::front::{point_multipliers, POLISH_MU_REL};
+    use ptmweight_core::smooth::newton::at_kink;
+    // R91's test: 0 to rounding, relative to max(1, ‖θ‖∞)
+    assert!(at_kink(1.1e-16, 0.5) && at_kink(-2.2e-16, 1.0) && !at_kink(2.3e-16, 1.0));
+    assert!(at_kink(2e-15, 10.0) && !at_kink(3e-15, 10.0));
+    let mut c = tfopt_case("weight_time_vary = \"alpha_beta\"");
+    let text = std::fs::read_to_string(fixtures().join("tfopt/smooth_multipliers.json")).unwrap();
+    let d: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let v: Vec<f64> = d["scales"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect();
+    c.so.set_scales(ptmweight_core::smooth::scale::Scales {
+        c_fit: v[0],
+        c_alpha: v[1],
+        c_beta: v[2],
+        s: v[3],
+        hess_inf_alpha: v[4],
+        hess_inf_beta: v[5],
+        directions: v[6] as usize,
+        power_steps: v[7] as usize,
+    });
+    let mut bad = Vec::new();
+    for p in d["points"].as_array().unwrap() {
+        let x: Vec<f64> = p["theta"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect();
+        let lam = (p["la"].as_f64().unwrap(), p["lb"].as_f64().unwrap());
+        let live = c.so.live(&x);
+        let comps: Vec<usize> = (0..live.len()).filter(|&k| live[k]).collect();
+        let (mu, res) = point_multipliers(&c.so, &x, lam, &comps);
+        let mut sw = c.so.workspace();
+        let tol = c.so.kkt(&x, lam, &mut sw).1.max(c.so.pg_floor(&x, lam));
+        let lc = [lam.0, lam.1];
+        let rel: Vec<f64> = comps
+            .iter()
+            .zip(&mu)
+            .map(|(&k, m)| (m - lc[k]).abs() / lc[k])
+            .collect();
+        eprintln!(
+            "{} ({}, {}): residual {:e} / bound {:e} = {:.3}, rel_err {:?}",
+            p["kind"],
+            p["lha"],
+            p["lhb"],
+            res,
+            tol,
+            res / tol,
+            rel
+        );
+        if res > tol || rel.iter().any(|&r| r > POLISH_MU_REL) {
+            bad.push(format!("{} ({}, {})", p["kind"], p["lha"], p["lhb"]));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
 }

@@ -142,3 +142,23 @@ pub fn resid_square(
     }
     hsum(acc[0], acc[1])
 }
+
+#[target_feature(enable = "simd128")]
+pub fn resid_delta_square(y: &[f64], yhat: &[f64], dyhat: &[f64], w: &[f64]) -> f64 {
+    let two = f64x2_splat(2.0);
+    let mut acc = [f64x2_splat(0.0), f64x2_splat(0.0)];
+    for c in 0..y.len() / 4 {
+        for (h, a) in acc.iter_mut().enumerate() {
+            let i = 4 * c + 2 * h;
+            // SAFETY: rows hold tp (a multiple of 4) values; i + 2 <= tp.
+            unsafe {
+                let d = f64x2_sub(ld(y.as_ptr().add(i)), ld(yhat.as_ptr().add(i)));
+                let e = ld(dyhat.as_ptr().add(i));
+                let wv = ld(w.as_ptr().add(i));
+                let t = f64x2_mul(e, f64x2_sub(e, f64x2_mul(two, d)));
+                *a = f64x2_add(*a, f64x2_mul(wv, t));
+            }
+        }
+    }
+    hsum(acc[0], acc[1])
+}

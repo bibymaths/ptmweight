@@ -7,12 +7,48 @@
 //! block means: the uncentred products cancel the blocks' O(1) multipliers against the round-off of Σd and lose the
 //! decrease when the steps are small (large λ).
 //!
-//! Stop when ‖P(x − ∇f) − x‖∞ ≤ SPG_PG_TOL = 1e-9·max(1, ‖∇Φ‖∞) (ACCEPTANCE A9), P the prox-projection with unit
+//! The non-monotone test runs on differences (spec §6 S3): the memory holds Φ(x_j) − Φ(x_k) of the last M iterates
+//! relative to the current one, each step's ΔΦ comes from `Merit::delta` (per-term differences, never Φ(x + d) −
+//! Φ(x) by subtraction), and on acceptance every entry moves by −ΔΦ. Its precision follows the size of the change,
+//! not of Φ. The step is d = xₙ − x as stored.
+//!
+//! Stop when ‖P(x − ∇f) − x‖∞ ≤ SPG_PG_TOL = 1e-9·max(S, ‖∇Φ‖∞) (S4, ACCEPTANCE A9), P the prox-projection with unit
 //! step and ∇Φ = ∇f + c·sign(x) on the L1 entries (sign(0) = 1, JAX's |·|′); never accept anything else: a run that
 //! reaches `SPG_MAXITER` or whose line search fails returns with that status.
 use crate::smooth::objective::{Domain, SmoothWorkspace};
 
-/// ACCEPTANCE A9: the projected-gradient tolerance is this times max(1, ‖∇Φ‖∞).
+/// Φ (with ∇f) and ΔΦ(x, d) = Φ(x + d) − Φ(x) by per-term differences (S3).
+pub trait Merit {
+    fn value(&mut self, x: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace) -> f64;
+    fn delta(&mut self, x: &[f64], d: &[f64], sw: &mut SmoothWorkspace) -> f64;
+}
+
+/// A `Merit` from its two functions.
+pub struct Fns<V, D>(pub V, pub D);
+
+impl<V, D> Merit for Fns<V, D>
+where
+    V: FnMut(&[f64], Option<&mut [f64]>, &mut SmoothWorkspace) -> f64,
+    D: FnMut(&[f64], &[f64], &mut SmoothWorkspace) -> f64,
+{
+    fn value(&mut self, x: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace) -> f64 {
+        (self.0)(x, g, sw)
+    }
+    fn delta(&mut self, x: &[f64], d: &[f64], sw: &mut SmoothWorkspace) -> f64 {
+        (self.1)(x, d, sw)
+    }
+}
+
+impl<M: Merit + ?Sized> Merit for &mut M {
+    fn value(&mut self, x: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace) -> f64 {
+        (**self).value(x, g, sw)
+    }
+    fn delta(&mut self, x: &[f64], d: &[f64], sw: &mut SmoothWorkspace) -> f64 {
+        (**self).delta(x, d, sw)
+    }
+}
+
+/// ACCEPTANCE A9: the projected-gradient tolerance is this times max(S, ‖∇Φ‖∞) (S4).
 pub const SPG_PG_TOL: f64 = 1e-9;
 /// Iteration cap of one SPG run (ruling R31).
 pub const SPG_MAXITER: usize = 100_000;
@@ -58,10 +94,12 @@ pub struct SpgResult {
     pub stop_tol: f64,
     pub iterations: usize,
     pub evaluations: usize,
+    /// Iterations of the projected Newton refinement after SPG (R65; 0 when it did not run).
+    pub newton_iterations: usize,
     pub status: SpgStatus,
 }
 
-/// ‖P(x − g) − x‖∞ and SPG_PG_TOL·max(1, ‖g + c·sign(x)‖∞), with `buf` and `out` as scratch. P(x − g) is taken
+/// ‖P(x − g) − x‖∞ and SPG_PG_TOL·max(S, ‖g + c·sign(x)‖∞) (S4; S = 1 until set), with `buf` and `out` as scratch. P(x − g) is taken
 /// with g centred per block (`Domain::center`), which leaves it unchanged in exact arithmetic.
 pub fn pg_test(
     so: &Domain,
@@ -83,50 +121,46 @@ pub fn pg_test(
         let s = if x[i] >= 0.0 { 1.0 } else { -1.0 };
         gn = gn.max((g[i] + c[i] * s).abs());
     }
-    (pg, SPG_PG_TOL * gn.max(1.0))
+    (pg, SPG_PG_TOL * gn.max(so.scale()))
 }
 
 /// Minimise Φ = f + h over the blocks of `so` from `x0` (projected first). `value(x, grad)` returns Φ(x) and, with
 /// `grad`, writes ∇f (the smooth part).
-pub fn spg<F>(
+pub fn spg<M: Merit>(
     so: &Domain,
     x0: &[f64],
-    value: F,
+    merit: M,
     max_iter: usize,
     sw: &mut SmoothWorkspace,
-) -> SpgResult
-where
-    F: FnMut(&[f64], Option<&mut [f64]>, &mut SmoothWorkspace) -> f64,
-{
-    spg_tol(so, x0, value, max_iter, None, sw)
+) -> SpgResult {
+    spg_tol(so, x0, merit, max_iter, None, sw)
 }
 
 /// A stop tolerance as a function of x (the λ-relative stop at polished points, R34).
 pub type Stop<'a> = Option<&'a dyn Fn(&[f64]) -> f64>;
 
 /// `spg` stopping at pg ≤ min(tol, stop(x)) when `stop` is given (the λ-relative stop at polished points, R34).
-pub fn spg_tol<F>(
+pub fn spg_tol<M: Merit>(
     so: &Domain,
     x0: &[f64],
-    mut value: F,
+    mut merit: M,
     max_iter: usize,
     stop: Stop,
     sw: &mut SmoothWorkspace,
-) -> SpgResult
-where
-    F: FnMut(&[f64], Option<&mut [f64]>, &mut SmoothWorkspace) -> f64,
-{
+) -> SpgResult {
     let n = x0.len();
     let mut x = vec![0.0; n];
     so.prox(x0, 0.0, &mut x, sw);
     let (mut g, mut gn, mut xn) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
     let (mut gc, mut gnc) = (vec![0.0; n], vec![0.0; n]);
     let (mut buf, mut p) = (vec![0.0; n], vec![0.0; n]);
-    let mut f = value(&x, Some(&mut g), sw);
+    let mut f = merit.value(&x, Some(&mut g), sw);
+    let mut dstep = vec![0.0; n];
     so.center(&g, &mut gc);
     let mut evaluations = 1;
+    // Φ(x_j) − Φ(x) of the remembered iterates, x the current one
     let mut hist = [f64::NEG_INFINITY; MEMORY];
-    hist[0] = f;
+    hist[0] = 0.0;
     let mut h_x = so.h(&x);
     let mut sigma = 0.0;
     let mut it = 0;
@@ -143,6 +177,7 @@ where
                     stop_tol,
                     iterations: it,
                     evaluations,
+                    newton_iterations: 0,
                     status: $status,
                 }
             };
@@ -173,26 +208,29 @@ where
         let fmax = hist.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let mut lam = 1.0;
         let mut steps = 0;
-        let fnew = loop {
+        let dphi = loop {
             for i in 0..n {
                 xn[i] = x[i] + lam * p[i];
+                dstep[i] = xn[i] - x[i];
             }
-            let fv = value(&xn, Some(&mut gn), sw);
+            let dv = merit.delta(&x, &dstep, sw);
             evaluations += 1;
-            if fv <= fmax + GAMMA * lam * delta {
-                break fv;
+            if dv <= fmax + GAMMA * lam * delta {
+                break dv;
             }
             steps += 1;
             if steps >= MAX_BACKTRACK || delta.is_nan() || delta >= 0.0 {
                 return done!(SpgStatus::LineSearch);
             }
-            let lt = -0.5 * lam * lam * delta / (fv - f - lam * delta);
+            let lt = -0.5 * lam * lam * delta / (dv - lam * delta);
             lam = if lt >= SIGMA1 && lt <= SIGMA2 * lam {
                 lt
             } else {
                 lam / 2.0
             };
         };
+        let fnew = merit.value(&xn, Some(&mut gn), sw);
+        evaluations += 1;
         so.center(&gn, &mut gnc);
         let (mut sts, mut sty) = (0.0, 0.0);
         for i in 0..n {
@@ -211,6 +249,7 @@ where
         f = fnew;
         h_x = so.h(&x);
         it += 1;
-        hist[it % MEMORY] = f;
+        hist.iter_mut().for_each(|h| *h -= dphi);
+        hist[it % MEMORY] = 0.0;
     }
 }

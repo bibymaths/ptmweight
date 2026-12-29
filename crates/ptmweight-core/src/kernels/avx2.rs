@@ -145,3 +145,24 @@ pub fn resid_square(
     }
     hsum(acc)
 }
+
+#[target_feature(enable = "avx2")]
+pub fn resid_delta_square(y: &[f64], yhat: &[f64], dyhat: &[f64], w: &[f64]) -> f64 {
+    let two = _mm256_set1_pd(2.0);
+    let mut acc = _mm256_setzero_pd();
+    for c in 0..y.len() / 4 {
+        let i = 4 * c;
+        // SAFETY: rows hold tp (a multiple of 4) values; i + 4 <= tp.
+        unsafe {
+            let d = _mm256_sub_pd(
+                _mm256_loadu_pd(y.as_ptr().add(i)),
+                _mm256_loadu_pd(yhat.as_ptr().add(i)),
+            );
+            let e = _mm256_loadu_pd(dyhat.as_ptr().add(i));
+            let wv = _mm256_loadu_pd(w.as_ptr().add(i));
+            let t = _mm256_mul_pd(e, _mm256_sub_pd(e, _mm256_mul_pd(two, d)));
+            acc = _mm256_add_pd(acc, _mm256_mul_pd(wv, t));
+        }
+    }
+    hsum(acc)
+}

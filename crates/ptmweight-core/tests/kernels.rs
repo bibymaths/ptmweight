@@ -198,7 +198,11 @@ proptest! {
             so.prox(&x, 0.0, &mut y, &mut sw);
             let mut gr = vec![0.0; y.len()];
             let v = so.eval(&y, (0.3, 0.7), Some(&mut gr), &mut sw);
-            Some(([v.phi, v.fit, v.f_alpha, v.f_beta].map(f64::to_bits), bits(&gr)))
+            // S3: the difference ΔΦ along a step towards another feasible point
+            let d: Vec<f64> = a.iter().zip(&y).map(|(u, v)| 1e-3 * (u - v)).collect();
+            let dv = so.delta(&y, &d, (0.3, 0.7), &mut sw);
+            Some(([v.phi, v.fit, v.f_alpha, v.f_beta, dv.phi, dv.fit, dv.f_alpha, dv.f_beta].map(f64::to_bits),
+                  bits(&gr)))
         };
         let want = run(Kernel::Scalar);
         for k in others() {

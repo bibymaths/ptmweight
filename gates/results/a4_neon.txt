@@ -1,7 +1,7 @@
-A4 neon = scalar, emulated: qemu-aarch64 10.2.1 (Ubuntu qemu-user 1:10.2.1+ds-1ubuntu3.4, user mode) on Intel Xeon E5-2687W v4; target aarch64-unknown-linux-musl (static, rust-lld); no aarch64 hardware available (marvin, arthur: x86_64)
+A4 neon = scalar, emulated: qemu-aarch64 10.2.1 (Ubuntu qemu-user 1:10.2.1+ds-1ubuntu3.4, user mode) on Intel Xeon E5-2687W v4; target aarch64-unknown-linux-musl (static, rust-lld); no aarch64 hardware available (marvin, arthur: x86_64); commit c5778de (no kernel change since 31220f7; Newton refinement adds no SIMD kernel)
 test this_machine_has_a_simd_kernel ... ok
 test time_resolved_ops_are_bit_identical ... ok
 test ops_are_bit_identical ... ok
 test objective_is_bit_identical ... ok
 test smooth_objective_is_bit_identical ... ok
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.92s

@@ -1,3 +1,4 @@
+A4 simd128 = scalar: wasm-bindgen-test-runner on Node v26.2.0, Intel Xeon E5-2687W v4, commit c5778de, command: CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner RUSTFLAGS="-C target-feature=+simd128" cargo test -p ptmweight-core --target wasm32-unknown-unknown --no-default-features --features std,wasm,testing --test kernels_wasm
 test simd128_smooth_objective_and_gradient_are_bit_identical ... ok
 test simd128_objective_and_gradient_are_bit_identical ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 filtered out; finished in 4.59s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 filtered out; finished in 5.27s

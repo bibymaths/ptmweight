@@ -169,6 +169,19 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R106 (issue #1, owner's go-ahead 2026-12-29, "under a different mode", to be confirmed with the owner once it
+  works): fix 3 done (ACCEPTANCE amendment 9, `KktStatus` with the 4-ulp probe; A9 and A14 read it, the solver's
+  decisions keep `kkt_passed`, so a run's results are unchanged). The issue's diagnostic, then, before fix 1: at the
+  5 points nearest their bound in each fixture case and on Pinto2023 (tfopt defaults), pg with ∇F_α, ∇F_β in
+  double-double equals pg in double to 4 digits at every point; 0-10 of 25-104 differences are inexact (two doubles
+  within a factor 2 subtract exactly, Sterbenz); the near-1 ratios are SPG stopping at its tolerance; PG_FLOOR is
+  10⁵-10⁹ below pg on Pinto2023. Fix 2's λ* (5.2e13 on Pinto2023) is 14 orders above the largest λ on the front
+  (1.7). Since S1/S2 (the scale-free λ range) neither fix has a point to act on, so neither is implemented (rule 12),
+  pending the owner. A9 after fix 3: pass, all 5571 fixture points `kkt`. A14 after fix 3: unchanged, 8 of 12; its
+  four failures are not precision-floor effects (tfopt 1-D time ×3: uncertified curvature at 2 points, tolerance
+  1e-6, Δv 3.0e-6; 1-D data ×10: θ_static differs by 4.4e-6, which amendment 8 excludes; 2-D time ×3: different
+  local minima; 2-D data ×10: 2497 vs 2500 points at the cap). Results `gates/results/issue1_diagnostic.json`,
+  `a9_smooth_kkt.json`, `a14_scale_free.json` (run on erekose, AMD EPYC 7451; earlier runs on the Xeon).
 - R105 (A8 layer under R104; committed before the noisy run): R104's (b) shows why R97 and other layers fail. At
   the front's free end the estimate is the exact fit with the smallest F_α, so α comes back only if the truth passes
   that problem's KKT test: F_α's gradient at every time must lie in span{X(tₘ), 1}. Two consequences fixed the

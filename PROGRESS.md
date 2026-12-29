@@ -125,6 +125,18 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R82-R83 (owner decisions, 2026-12-29, on the smooth agent's report at 92fb896): R82 diagnose the A9 β multiplier
+  failures first, no rule changed (outcome: the points are right, SLSQP's multipliers are off; a 1e-14 polish
+  accuracy did not change them). R83 make the scaled fronts themselves match, A14 unchanged (outcome: R84, R85 applied;
+  the rest needs a spec change: static θ differs by 4.4e-6 under data ×10, flat directions at small λ̂, basin switches
+  on the non-convex 2-D front).
+- R86-R88 (owner decisions, 2026-12-29, on the report at d1f2124): R86 A9 multipliers from the point by least squares,
+  SLSQP only confirms it (spec §6 S2, ACCEPTANCE amendment 8). R87 orthant projection (OWL-QN) in the Newton arc at
+  the L1 kink (spec §6), for the KKT failures at λ̂ ratios 1e6-1e7 where the Newton direction was not a descent
+  direction. R88 A14's u, v tolerance tied to each point's stopping accuracy (amendment 8; rule fixed before it is
+  rerun). Cost if wrong: R86 trusts the point's own stationarity over an independent solver's multipliers (SLSQP
+  still confirms optimality); R88 is a looser A14 where the front is flat, and does not by itself make 2-D point
+  sets at the cap match.
 - R64-R67 (owner decisions, 2026-12-29, on the smooth agent's report of branch smooth-2d-front b78de67, where A9
   failed at iteration-limited points, A14 failed on 5 of 12 variants and the point caps bound on every front):
   R64 keep `weight_time_front_tol` = 0.02, caps raised to 128 (1-D) and 2500 (2-D). R65 a two-metric projected

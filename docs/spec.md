@@ -232,6 +232,12 @@ minimising Φ_λ = F_fit + λ_α F_α + λ_β F_β:
   curvature; then a projected Armijo search along the arc P(θ + s·d), s = 1, ½, …, on S3's exact differences. At
   most 200 iterations; the stop is the same test as SPG's. Deterministic, scalar code over the existing gradient
   kernels (no new SIMD kernel). The common-shift step and the λ-relative stop apply as for SPG.
+  **Orthant projection at the L1 kink** (owner decision R87, 2026-12-29). The Newton model treats Σ c|β| as smooth,
+  which fails where β entries sit at the kink. On a block with an L1 weight c > 0, each free entry takes the orthant
+  ξ = sign(β), or for β = 0 the sign of −(the minimum-norm subgradient of Φ in that entry); an entry with β = 0 whose
+  subgradient contains 0 is held active at 0. The Newton system uses the gradient with c·ξ in place of the L1
+  subgradient, and the Armijo arc is P_ξ(θ + s·d): the box/sum projection applied after every entry that leaves its
+  orthant is set to 0 (OWL-QN; Andrew and Gao 2007). The Armijo test is on S3's exact ΔΦ, L1 term included.
 - **Common-shift step** (owner amendment, 2026-12-29): SPG alternates with an SPG run on the shift d that moves
   a time-varying block by the same amount at every t (θ(t) ← θ(t) + d). F_α and F_β do not change along it, so
   its step is not pinned near 1/λ. Its feasible set is Σd = 0, lo − minₜ θ(t) ≤ d ≤ hi − maxₜ θ(t): the same
@@ -271,7 +277,15 @@ the fixed and trend gap triggers (R45) and the 1-minute reference of `log1p`.
   dominated or each has been re-solved twice; a point still dominated then is reported in `Front.warnings`.
   Each point is warm-started from its nearest computed neighbour, plus `weight_time_starts` (default 4) perturbed
   starts. On problems with at most `weight_time_polish_max_vars` variables (default 2000), the selected point is
-  polished with basin SLSQP on the ε form and its multipliers compared with λ (A9).
+  polished with basin SLSQP on the ε form (A9).
+  **Multipliers from the point** (owner decision R86, 2026-12-29). A9's multipliers (μ_α, μ_β) are computed at the
+  converged point itself: least squares on the free coordinates (those that P(θ − ∇Φ) leaves off their bounds and,
+  for L1 entries, off the kink), with each block's sum constraint projected out, of ∇F_fit + μ_α∇F_α + μ_β∇F_β = 0,
+  solved by QR; the residual ‖·‖∞ is reported and must be at most max(SPG_PG_TOL, PG_FLOOR). The SLSQP polish no
+  longer supplies the multipliers: it checks that the point is a local optimum of the ε problem, i.e. it must not
+  lower F_fit by more than its own accuracy or move θ by more than 1e-6·max(1, ‖θ‖∞). SLSQP's multipliers are
+  reported beside them. (Measured on branch smooth-2d-front 54c60bb: SLSQP's multipliers leave a stationarity
+  residual 10³–10⁷ times the point's, and a tighter SLSQP accuracy did not change them.)
 - **S3, line search on differences.** The non-monotone test compares Φ values as offsets from a reference point,
   each step's ΔΦ = Φ(θ + d) − Φ(θ) computed as a sum of per-term differences without forming Φ: for each residual
   ρ(r′) − ρ(r) in a form that does not cancel (square: (r′ − r)(r′ + r); the others by their exact difference

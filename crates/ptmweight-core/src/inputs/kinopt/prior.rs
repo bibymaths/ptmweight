@@ -32,13 +32,13 @@ pub fn read_alpha_prior(
     };
     let man_path = folder.join("manifest.json");
     let edge_path = folder.join("edges.parquet");
-    if !man_path.is_file() || !edge_path.is_file() {
+    if !crate::vfs::is_file(&man_path) || !crate::vfs::is_file(&edge_path) {
         return Err(InputError(format!(
             "alpha_prior: {} is not a ptmlink bundle (manifest.json and edges.parquet)",
             folder.display()
         )));
     }
-    let text = std::fs::read_to_string(&man_path).map_err(|e| {
+    let text = crate::vfs::read_to_string(&man_path).map_err(|e| {
         InputError(format!(
             "alpha_prior: cannot read {}: {e}",
             man_path.display()

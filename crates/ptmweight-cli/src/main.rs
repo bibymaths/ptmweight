@@ -126,15 +126,7 @@ fn error(msg: impl std::fmt::Display, code: u8) -> ExitCode {
 /// `YYYY-MM-DDTHH:MM:SSZ`: `PTMWEIGHT_CREATED_UTC`, or now.
 fn created_utc() -> Result<String, String> {
     if let Ok(v) = std::env::var(CREATED_ENV) {
-        let ok = v.len() == 20
-            && v.bytes().enumerate().all(|(i, b)| match i {
-                4 | 7 => b == b'-',
-                10 => b == b'T',
-                13 | 16 => b == b':',
-                19 => b == b'Z',
-                _ => b.is_ascii_digit(),
-            });
-        if !ok {
+        if !run::valid_created_utc(&v) {
             return Err(format!(
                 "{CREATED_ENV} must be YYYY-MM-DDTHH:MM:SSZ, got {v:?}"
             ));

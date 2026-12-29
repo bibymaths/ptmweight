@@ -822,9 +822,9 @@ pub fn write_results(
         for (path, bytes) in crate::plots::tfopt::tfopt_plots(cfg, inputs, &report, &fmts)?.files {
             let path = dir.join(path);
             if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent).map_err(e)?;
+                crate::vfs::create_dir_all(parent).map_err(e)?;
             }
-            std::fs::write(path, bytes).map_err(e)?;
+            crate::vfs::write(path, bytes).map_err(e)?;
         }
     }
     emit(opts.progress, ProgressEvent::Stage(Stage::Exports));
@@ -853,7 +853,7 @@ pub fn write_results(
             &[],
             &warnings,
         )?;
-        std::fs::write(dir.join(format!("{run}.tfopt.zip")), zip).map_err(|e| e.to_string())?;
+        crate::vfs::write(dir.join(format!("{run}.tfopt.zip")), zip).map_err(|e| e.to_string())?;
     }
     Ok(warnings)
 }
@@ -864,19 +864,19 @@ impl TfoptReport {
     pub fn write(&self, dir: &std::path::Path, out_file: &str) -> Result<(), String> {
         use crate::inputs::kinopt::py_json_dumps;
         let e = |x: std::io::Error| x.to_string();
-        std::fs::create_dir_all(dir).map_err(e)?;
+        crate::vfs::create_dir_all(dir).map_err(e)?;
         let sheets: Vec<(&str, &Table)> =
             self.sheets.iter().map(|(n, t)| (n.as_str(), t)).collect();
-        std::fs::write(dir.join(out_file), crate::out::table::workbook(&sheets)?).map_err(e)?;
+        crate::vfs::write(dir.join(out_file), crate::out::table::workbook(&sheets)?).map_err(e)?;
         for (name, text) in [
             ("unresolved_entities.csv", self.unresolved.csv()),
             ("multistart_summary.csv", self.multistart_summary.csv()),
             ("diagnostics.json", py_json_dumps(&self.diagnostics)),
             ("run_config.json", py_json_dumps(&self.run_config)),
         ] {
-            std::fs::write(dir.join(name), text).map_err(e)?;
+            crate::vfs::write(dir.join(name), text).map_err(e)?;
         }
-        std::fs::write(dir.join("multistart_params.npz"), &self.multistart_npz).map_err(e)
+        crate::vfs::write(dir.join("multistart_params.npz"), &self.multistart_npz).map_err(e)
     }
 }
 

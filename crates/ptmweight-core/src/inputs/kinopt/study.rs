@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
 
-use calamine::{open_workbook_auto, Data, Reader};
+use calamine::{Data, Reader};
 use serde_json::{json, Map, Value};
 use toml::Table;
 
@@ -63,7 +63,7 @@ pub fn resolve(p: &Path) -> PathBuf {
     let abs = if p.is_absolute() {
         p.to_path_buf()
     } else {
-        std::env::current_dir().unwrap_or_default().join(p)
+        crate::vfs::current_dir().unwrap_or_default().join(p)
     };
     let mut out = PathBuf::new();
     for c in abs.components() {
@@ -74,7 +74,7 @@ pub fn resolve(p: &Path) -> PathBuf {
             Component::CurDir => {}
             other => {
                 out.push(other);
-                if let Ok(real) = std::fs::canonicalize(&out) {
+                if let Ok(real) = crate::vfs::canonicalize(&out) {
                     out = real;
                 }
             }
@@ -84,7 +84,7 @@ pub fn resolve(p: &Path) -> PathBuf {
 }
 
 fn read_toml(path: &Path) -> Result<Table, InputError> {
-    let text = std::fs::read_to_string(path)
+    let text = crate::vfs::read_to_string(path)
         .map_err(|e| InputError(format!("study: cannot read {}: {e}", path.display())))?;
     text.parse::<Table>()
         .map_err(|e| InputError(format!("study: cannot read {}: {e}", path.display())))
@@ -98,7 +98,7 @@ fn inside(root: &Path, value: &toml::Value, what: &str) -> Result<PathBuf, Input
             py_toml_repr(value)
         ));
     }
-    if !path.exists() {
+    if !crate::vfs::exists(&path) {
         return err(format!(
             "study: [study] {what} = {}: {} not found",
             py_toml_repr(value),
@@ -133,7 +133,7 @@ fn sources(root: &Path, st: &Table) -> Result<(Vec<Source>, Option<PathBuf>), In
         Some(v) => inside(root, v, "mechanism")?,
         None => root.join("mechanism.toml"),
     };
-    if !path.is_file() {
+    if !crate::vfs::is_file(&path) {
         return Ok((default, None));
     }
     let name = path.file_name().unwrap().to_string_lossy().to_string();
@@ -377,7 +377,7 @@ pub(super) fn declaration(
 
 /// A sheet read as pandas does with `header=None, dtype=object`, padded from A1.
 fn read_sheet_cells(
-    book: &mut calamine::Sheets<std::io::BufReader<std::fs::File>>,
+    book: &mut calamine::Sheets<std::io::Cursor<Vec<u8>>>,
     name: &str,
 ) -> Result<Vec<Vec<Cell>>, InputError> {
     let range = book.worksheet_range(name).map_err(|e| {
@@ -439,7 +439,7 @@ impl Sheet {
 }
 
 fn sheet(
-    book: &mut calamine::Sheets<std::io::BufReader<std::fs::File>>,
+    book: &mut calamine::Sheets<std::io::Cursor<Vec<u8>>>,
     name: &str,
 ) -> Result<Sheet, InputError> {
     let cells = read_sheet_cells(book, name)?;
@@ -487,7 +487,7 @@ fn sheet(
 
 /// The meta sheet: the row of each sheet it declares.
 fn meta(
-    book: &mut calamine::Sheets<std::io::BufReader<std::fs::File>>,
+    book: &mut calamine::Sheets<std::io::Cursor<Vec<u8>>>,
 ) -> Result<HashMap<String, HashMap<String, Raw>>, InputError> {
     if !book.sheet_names().iter().any(|s| s == "meta") {
         return Ok(HashMap::new());
@@ -548,11 +548,11 @@ type IdTable = HashMap<[String; 5], IdEntry>;
 
 fn id_table(root: &Path) -> Result<Option<IdTable>, InputError> {
     let (given, mapped) = (root.join(IDS_INPUT), root.join(IDS));
-    if !given.is_file() && !mapped.is_file() {
+    if !crate::vfs::is_file(&given) && !crate::vfs::is_file(&mapped) {
         return Ok(None);
     }
     let again = format!("run phoskintime study map {}", root.display());
-    if !(given.is_file() && mapped.is_file()) {
+    if !(crate::vfs::is_file(&given) && crate::vfs::is_file(&mapped)) {
         return err(format!(
             "{}: {IDS_INPUT} and {IDS} go together; {again}",
             root.display()
@@ -920,7 +920,7 @@ pub(super) struct LayerRead {
 
 #[allow(clippy::too_many_arguments)]
 fn layer(
-    book: &mut calamine::Sheets<std::io::BufReader<std::fs::File>>,
+    book: &mut calamine::Sheets<std::io::Cursor<Vec<u8>>>,
     name: &str,
     filter: &Table,
     site: bool,
@@ -1131,15 +1131,15 @@ fn network(root: &Path, st: &Table) -> Result<(PathBuf, Value), InputError> {
         .cloned()
         .unwrap_or_else(|| toml::Value::String("network".into()));
     if py_toml_str(&value).trim().to_lowercase() == "none"
-        || (!st.contains_key("network") && !root.join("network").is_dir())
+        || (!st.contains_key("network") && !crate::vfs::is_dir(&root.join("network")))
     {
         return err("study: it has no network; KinOpt needs the kinases of each site (a ptmweave network folder)");
     }
     let folder = inside(root, &value, "network")?;
     let path = folder.join(NETWORK_REFERENCE);
     let mut reference = Value::Object(Map::new());
-    if path.is_file() {
-        let text = std::fs::read_to_string(&path)
+    if crate::vfs::is_file(&path) {
+        let text = crate::vfs::read_to_string(&path)
             .map_err(|e| InputError(format!("study: cannot read {}: {e}", path.display())))?;
         reference = serde_json::from_str(&text)
             .map_err(|e| InputError(format!("study: cannot read {}: {e}", path.display())))?;
@@ -1157,7 +1157,7 @@ fn network(root: &Path, st: &Table) -> Result<(PathBuf, Value), InputError> {
         });
     if !["parquet", "csv"]
         .iter()
-        .any(|ext| folder.join(format!("edges.{ext}")).is_file())
+        .any(|ext| crate::vfs::is_file(&folder.join(format!("edges.{ext}"))))
     {
         let how = match build {
             Some(b) => format!("build it in {} with: {b}", root.display()),
@@ -1172,7 +1172,7 @@ fn network(root: &Path, st: &Table) -> Result<(PathBuf, Value), InputError> {
     if let Some(Value::Object(files)) = reference.get("files_sha256") {
         for (n, h) in files {
             let p = folder.join(n);
-            if !p.is_file() || Some(sha256(&p)?.as_str()) != h.as_str() {
+            if !crate::vfs::is_file(&p) || Some(sha256(&p)?.as_str()) != h.as_str() {
                 changed.push(n.clone());
             }
         }
@@ -1220,11 +1220,11 @@ fn opt_text(v: &Option<String>) -> String {
 /// `read_study`.
 pub fn read_study(folder: &Path, condition: Option<&str>) -> Result<Study, InputError> {
     let mut root = resolve(&expand_user(folder));
-    if root.is_file() {
+    if crate::vfs::is_file(&root) {
         root = root.parent().unwrap().to_path_buf();
     }
     let config = root.join("config.toml");
-    if !config.is_file() {
+    if !crate::vfs::is_file(&config) {
         return err(format!(
             "study: {} is not a study folder (no config.toml)",
             root.display()
@@ -1241,7 +1241,9 @@ pub fn read_study(folder: &Path, condition: Option<&str>) -> Result<Study, Input
         Some(v) => inside(&root, v, "data")?,
         None => root.join("data.xlsx"),
     };
-    if !data.is_file() && (sources.iter().any(|s| s.bundle.is_none()) || st.contains_key("data")) {
+    if !crate::vfs::is_file(&data)
+        && (sources.iter().any(|s| s.bundle.is_none()) || st.contains_key("data"))
+    {
         return err(format!("study: {} has no data.xlsx", root.display()));
     }
     let (network, network_record) = network(&root, &st)?;
@@ -1264,9 +1266,9 @@ pub fn read_study(folder: &Path, condition: Option<&str>) -> Result<Study, Input
     let mut layers: HashMap<&'static str, LayerRead> = HashMap::new();
     let mut seen: BTreeMap<String, BTreeSet<[String; 5]>> = BTreeMap::new();
     let mut bundle_files: Vec<PathBuf> = Vec::new();
-    let mut book = if data.is_file() {
+    let mut book = if crate::vfs::is_file(&data) {
         Some(
-            open_workbook_auto(&data)
+            crate::vfs::open_workbook(&data)
                 .map_err(|e| InputError(format!("study: cannot read {}: {e}", data.display())))?,
         )
     } else {
@@ -1568,7 +1570,7 @@ pub fn read_study(folder: &Path, condition: Option<&str>) -> Result<Study, Input
         }
     }
     let mut files = vec![config.clone()];
-    if data.is_file() {
+    if crate::vfs::is_file(&data) {
         files.push(data.clone());
     }
     files.extend(bundle_files);
@@ -1580,7 +1582,7 @@ pub fn read_study(folder: &Path, condition: Option<&str>) -> Result<Study, Input
         files.push(root.join(IDS));
     }
     let settings = root.join(SETTINGS_FILE);
-    if settings.is_file() {
+    if crate::vfs::is_file(&settings) {
         files.push(settings.clone());
     }
     let mut files_sha = BTreeMap::new();
@@ -1628,7 +1630,7 @@ pub fn read_study(folder: &Path, condition: Option<&str>) -> Result<Study, Input
     record.insert("files_sha256".into(), json!(files_sha));
     record.insert(
         "settings_file".into(),
-        if settings.is_file() {
+        if crate::vfs::is_file(&settings) {
             json!(settings.display().to_string())
         } else {
             Value::Null
@@ -1705,7 +1707,7 @@ fn bundle_folder(root: &Path, value: &toml::Value, layer: &str) -> Result<PathBu
             py_toml_repr(value)
         ));
     }
-    if !path.is_dir() {
+    if !crate::vfs::is_dir(&path) {
         return err(format!(
             "study: [[observables]] {layer} bundle = {}: {} not found",
             py_toml_repr(value),

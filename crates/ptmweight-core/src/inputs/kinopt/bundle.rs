@@ -126,7 +126,7 @@ fn bundle_ids(
         return Ok((out, missing, "ptm_id"));
     }
     let path = folder.join(IDS);
-    if path.is_file() {
+    if crate::vfs::is_file(&path) {
         let t = read_text_table(&path, &format!("study: {label}: {IDS}"))?;
         let need: Vec<String> = ["id", "reason", "site_id", "status"]
             .into_iter()
@@ -228,7 +228,7 @@ fn bundle_reference(
     label: &str,
 ) -> Result<(Option<Value>, Option<&'static str>), InputError> {
     let con = folder.join("contrasts.csv");
-    if con.is_file() {
+    if crate::vfs::is_file(&con) {
         let c = read_text_table(&con, &format!("study: {label}: contrasts.csv"))?;
         let (Some(s), Some(k), Some(rt)) =
             (c.col("site_id"), c.col("condition"), c.col("ref_time"))
@@ -301,14 +301,14 @@ pub fn bundle_layer(
         folder.join("metadata.json"),
     );
     for f in [&obs_path, &meta_path] {
-        if !f.is_file() {
+        if !crate::vfs::is_file(&f) {
             return err(format!(
                 "study: {label}: {} not found",
                 f.file_name().unwrap().to_string_lossy()
             ));
         }
     }
-    let meta: Value = std::fs::read_to_string(&meta_path)
+    let meta: Value = crate::vfs::read_to_string(&meta_path)
         .map_err(|e| e.to_string())
         .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
         .map_err(|e| InputError(format!("study: {label}: cannot read metadata.json: {e}")))?;
@@ -543,7 +543,7 @@ pub fn bundle_layer(
         folder.join(IDS),
     ]
     .into_iter()
-    .filter(|f| f.is_file())
+    .filter(|f| crate::vfs::is_file(&f))
     .collect();
     Ok((
         LayerRead {

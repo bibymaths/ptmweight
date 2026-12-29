@@ -80,7 +80,7 @@ fn shared_paths(rc: &Value) -> BTreeMap<String, String> {
     let base = match cfg["study"].as_str() {
         Some(s) => {
             let b = abspath(s);
-            if b.is_file() {
+            if crate::vfs::is_file(&b) {
                 b.parent().map(Path::to_path_buf).unwrap_or(b)
             } else {
                 b
@@ -793,7 +793,7 @@ pub fn tfopt_bundle(
         let read: Vec<Option<Vec<u8>>> = files
             .iter()
             .map(|(name, sha)| {
-                std::fs::read(folder.join(name))
+                crate::vfs::read(folder.join(name))
                     .ok()
                     .filter(|b| Some(hex(b).as_str()) == sha.as_str())
             })
@@ -826,7 +826,7 @@ before sharing"}));
             inputs_m.push(entry);
             continue;
         }
-        let bytes = std::fs::read(&src).ok();
+        let bytes = crate::vfs::read(&src).ok();
         match bytes {
             Some(b) if hex(&b) == sha && b.len() as u64 <= MAX_INPUT_BYTES => {
                 let file = if name == "data_source" {

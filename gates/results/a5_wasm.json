@@ -1,0 +1,87 @@
+{
+ "gate": "A5",
+ "part": "bundle tables, native vs wasm (Node)",
+ "status": "pass",
+ "command": ".ref-env/bin/python -I gates/a5_wasm.py",
+ "created_utc": "2026-12-28T00:00:00Z",
+ "excluded_columns": [
+  "runtime_s"
+ ],
+ "native": "release CLI `ptmweight <tool> run`, kernel auto (avx2), rayon over every core",
+ "wasm": "wasm32-unknown-unknown, RUSTFLAGS=-C target-feature=+simd128, kernel auto (simd128), wasm-bindgen --target web, js/worker-pool.js on Node worker_threads",
+ "kernels": "avx2 (native) vs simd128 (wasm): bit-identical by gate A4 (spec \u00a77)",
+ "node": "v26.2.0",
+ "hardware": "Intel(R) Xeon(R) CPU E5-2687W v4 @ 3.00GHz, 48 logical CPUs",
+ "results": [
+  {
+   "case": "kinopt fixture files",
+   "workers": [
+    1,
+    2,
+    4
+   ],
+   "tables_compared": 33,
+   "files_compared": 74,
+   "kernels": {
+    "native": "avx2",
+    "wasm 1": "simd128",
+    "wasm 2": "simd128",
+    "wasm 4": "simd128"
+   },
+   "check_bundle": [
+    {
+     "workers": 1,
+     "check_bundle_ok": true,
+     "errors": []
+    },
+    {
+     "workers": 2,
+     "check_bundle_ok": true,
+     "errors": []
+    },
+    {
+     "workers": 4,
+     "check_bundle_ok": true,
+     "errors": []
+    }
+   ],
+   "pass": true,
+   "differences": []
+  },
+  {
+   "case": "tfopt fixture files",
+   "workers": [
+    1,
+    2,
+    4
+   ],
+   "tables_compared": 33,
+   "files_compared": 52,
+   "kernels": {
+    "native": "avx2",
+    "wasm 1": "simd128",
+    "wasm 2": "simd128",
+    "wasm 4": "simd128"
+   },
+   "check_bundle": [
+    {
+     "workers": 1,
+     "check_bundle_ok": true,
+     "errors": []
+    },
+    {
+     "workers": 2,
+     "check_bundle_ok": true,
+     "errors": []
+    },
+    {
+     "workers": 4,
+     "check_bundle_ok": true,
+     "errors": []
+    }
+   ],
+   "pass": true,
+   "differences": []
+  }
+ ]
+}

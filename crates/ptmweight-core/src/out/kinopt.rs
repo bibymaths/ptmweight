@@ -842,7 +842,7 @@ pub fn write_results(
             &[],
             &warnings,
         )?;
-        std::fs::write(dir.join(format!("{run}.kinopt.zip")), zip).map_err(|e| e.to_string())?;
+        crate::vfs::write(dir.join(format!("{run}.kinopt.zip")), zip).map_err(|e| e.to_string())?;
     }
     Ok(warnings)
 }
@@ -860,9 +860,9 @@ pub fn write_plots(
     for (rel, bytes) in crate::plots::kinopt::kinopt_plots(cfg, &sheets, fmts)?.files {
         let p = dir.join(&rel);
         if let Some(parent) = p.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            crate::vfs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
+        crate::vfs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
     }
     Ok(())
 }
@@ -872,17 +872,18 @@ impl KinoptReport {
     /// `multistart_summary.csv` and `multistart_params.npz`.
     pub fn write(&self, dir: &std::path::Path, out_file: &str) -> Result<(), String> {
         let e = |x: std::io::Error| x.to_string();
-        std::fs::create_dir_all(dir.join("General")).map_err(e)?;
+        crate::vfs::create_dir_all(dir.join("General")).map_err(e)?;
         let sheets: Vec<(&str, &Table)> =
             self.sheets.iter().map(|(n, t)| (n.as_str(), t)).collect();
-        std::fs::write(dir.join(out_file), crate::out::table::workbook(&sheets)?).map_err(e)?;
-        std::fs::write(dir.join("run_config.json"), py_json_dumps(&self.run_config)).map_err(e)?;
-        std::fs::write(
+        crate::vfs::write(dir.join(out_file), crate::out::table::workbook(&sheets)?).map_err(e)?;
+        crate::vfs::write(dir.join("run_config.json"), py_json_dumps(&self.run_config))
+            .map_err(e)?;
+        crate::vfs::write(
             dir.join("General/multistart_summary.csv"),
             self.multistart_summary.csv(),
         )
         .map_err(e)?;
-        std::fs::write(
+        crate::vfs::write(
             dir.join("General/multistart_params.npz"),
             &self.multistart_npz,
         )

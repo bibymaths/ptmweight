@@ -196,7 +196,7 @@ pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, I
     let mut record = Map::new();
     let mut files = Vec::new();
     for (n, p) in &inputs_used {
-        if !p.is_file() {
+        if !crate::vfs::is_file(p) {
             return Err(InputError(format!(
                 "input files not found: {n} ({})",
                 p.display()
@@ -204,7 +204,7 @@ pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, I
         }
         files.push(
             json!({"name": n, "path": p.display().to_string(), "sha256": network::sha256(p)?,
-                          "bytes": std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)}),
+                          "bytes": crate::vfs::file_len(p).unwrap_or(0)}),
         );
     }
     record.insert("inputs".into(), Value::Array(files));
@@ -244,13 +244,15 @@ pub fn read_study(
             let p = st.folder.join(rel);
             files.push(
                 json!({"name": format!("study_{rel}"), "path": p.display().to_string(), "sha256": h,
-                "bytes": std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0)}),
+                "bytes": crate::vfs::file_len(&p).unwrap_or(0)}),
             );
         }
     }
     for (name, p) in &prepared.network.files {
-        files.push(json!({"name": format!("network_{name}"), "path": p.display().to_string(),
-            "sha256": network::sha256(p)?, "bytes": std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)}));
+        files.push(
+            json!({"name": format!("network_{name}"), "path": p.display().to_string(),
+            "sha256": network::sha256(p)?, "bytes": crate::vfs::file_len(p).unwrap_or(0)}),
+        );
     }
     record.insert("inputs".into(), Value::Array(files));
     record.insert("study".into(), Value::Object(st.record.clone()));
@@ -597,16 +599,16 @@ fn events(p: &Prepared) -> Vec<Warning> {
 /// A study folder's `kinopt.toml` `[kinopt]` table, if it has one (KinOpt's `_study_settings` without a config).
 pub fn study_settings(folder: &Path) -> Result<Option<toml::Table>, InputError> {
     let root = study::resolve(folder);
-    let root = if root.is_file() {
+    let root = if crate::vfs::is_file(&root) {
         root.parent().unwrap().to_path_buf()
     } else {
         root
     };
     let path: PathBuf = root.join(study::SETTINGS_FILE);
-    if !path.is_file() {
+    if !crate::vfs::is_file(&path) {
         return Ok(None);
     }
-    let raw: toml::Table = std::fs::read_to_string(&path)
+    let raw: toml::Table = crate::vfs::read_to_string(&path)
         .map_err(|e| e.to_string())
         .and_then(|t| t.parse().map_err(|e: toml::de::Error| e.to_string()))
         .map_err(|e| InputError(format!("study: cannot read {}: {e}", path.display())))?;

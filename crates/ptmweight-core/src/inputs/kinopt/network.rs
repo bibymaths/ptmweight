@@ -25,7 +25,7 @@ const EDGE_COLUMNS: [&str; 8] = [
 
 /// sha256 of a file, hex.
 pub fn sha256(path: &Path) -> Result<String, InputError> {
-    let bytes = std::fs::read(path)
+    let bytes = crate::vfs::read(path)
         .map_err(|e| InputError(format!("cannot read {}: {e}", path.display())))?;
     let d = Sha256::digest(&bytes);
     Ok(d.iter().map(|b| format!("{b:02x}")).collect())
@@ -68,9 +68,9 @@ fn read_table(
 ) -> Result<(PathBuf, Frame, bool), InputError> {
     let parquet = folder.join(format!("{stem}.parquet"));
     let csv = folder.join(format!("{stem}.csv"));
-    let is_parquet = parquet.exists();
+    let is_parquet = crate::vfs::exists(&parquet);
     let path = if is_parquet { parquet } else { csv };
-    if !path.exists() {
+    if !crate::vfs::exists(&path) {
         return Err(InputError(format!(
             "network: {} has no {stem}.parquet or {stem}.csv",
             folder.display()
@@ -100,13 +100,13 @@ fn id_text(c: &Cell) -> String {
 /// `read_network`.
 pub fn read_network(folder: &Path) -> Result<Network, InputError> {
     let man_path = folder.join("manifest.json");
-    if !man_path.is_file() {
+    if !crate::vfs::is_file(&man_path) {
         return Err(InputError(format!(
             "network: {} is not a ptmweave network folder (no manifest.json)",
             folder.display()
         )));
     }
-    let text = std::fs::read_to_string(&man_path)
+    let text = crate::vfs::read_to_string(&man_path)
         .map_err(|e| InputError(format!("network: manifest.json is not JSON: {e}")))?;
     let manifest: Value = serde_json::from_str(&text)
         .map_err(|e| InputError(format!("network: manifest.json is not JSON: {e}")))?;

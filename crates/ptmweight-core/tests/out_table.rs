@@ -158,3 +158,26 @@ fn workbook_writes_sheets() {
     assert_eq!(r.get((1, 2)), Some(&Data::Float(1.0)));
     assert_eq!(r.get((1, 3)), Some(&Data::Bool(true)));
 }
+
+#[test]
+fn workbook_bytes_do_not_depend_on_the_clock() {
+    let t = Table::new().col("x", Col::f64([1.5, 2.0]));
+    let wb = || ptmweight_core::out::table::workbook(&[("S", &t)]).unwrap();
+    let first = wb();
+    let mut z = zip::ZipArchive::new(Cursor::new(first.clone())).unwrap();
+    let mut core = String::new();
+    z.by_name("docProps/core.xml")
+        .unwrap()
+        .read_to_string(&mut core)
+        .unwrap();
+    assert!(
+        core.contains(">1980-01-01T00:00:00Z</dcterms:created>"),
+        "{core}"
+    );
+    assert!(
+        core.contains(">1980-01-01T00:00:00Z</dcterms:modified>"),
+        "{core}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert_eq!(wb(), first);
+}

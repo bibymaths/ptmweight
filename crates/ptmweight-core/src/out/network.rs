@@ -468,17 +468,17 @@ pub fn write_exports(
 ) -> Result<Vec<Warning>, String> {
     let e = |x: std::io::Error| x.to_string();
     let qual = dir.join(format!("{run}.qual"));
-    std::fs::create_dir_all(&qual).map_err(e)?;
+    crate::vfs::create_dir_all(&qual).map_err(e)?;
     let (doc, warnings) = sbml(n);
-    std::fs::write(dir.join(format!("{run}.sbml")), doc).map_err(e)?;
-    std::fs::write(dir.join(format!("{run}.sbgn")), sbgn(n)).map_err(e)?;
+    crate::vfs::write(dir.join(format!("{run}.sbml")), doc).map_err(e)?;
+    crate::vfs::write(dir.join(format!("{run}.sbgn")), sbgn(n)).map_err(e)?;
     let q = tabular_qual(n);
     for (f, t) in [
         ("Species", &q.species),
         ("Transitions", &q.transitions),
         ("Interactions", &q.interactions),
     ] {
-        std::fs::write(qual.join(format!("{f}.csv")), t).map_err(e)?;
+        crate::vfs::write(qual.join(format!("{f}.csv")), t).map_err(e)?;
     }
     Ok(warnings)
 }

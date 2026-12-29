@@ -220,6 +220,18 @@ minimising Φ_λ = F_fit + λ_α F_α + λ_β F_β:
   xᵢ = clip(soft(vᵢ − τ, c), lo, hi). It is still monotone in τ and found the same way. Refuse a block where
   n·lo > 1 or n·hi < 1.
 - **Stop** when ‖P(θ − ∇Φ) − θ‖∞ ≤ `SPG_PG_TOL` (ACCEPTANCE). That is the KKT test of a projected problem.
+- **Projected Newton refinement** (owner decision R65, 2026-12-29). Where SPG reaches its iteration limit without
+  the stop (ill-conditioned points: λ̂ far from 1, or λ̂_α/λ̂_β far from 1), a two-metric projected Newton method
+  (Bertsekas 1982; Gafni and Bertsekas 1984) continues from SPG's iterate. Per iteration: the ε-active set (a
+  coordinate within ε = min(1e-3, ‖P(θ − ∇Φ) − θ‖∞) of a bound with its gradient pointing outward) is held fixed;
+  on the free coordinates, restricted to the null space of each block's sum constraint, the Newton system
+  (∇²F_fit + λ_α∇²F_α + λ_β∇²F_β) d = −g is solved by preconditioned conjugate gradients (at most the number of free
+  coordinates, relative residual 1e-10), with the exact quadratic Hessians, Hessian-vector products of F_fit by
+  central differences of the analytic gradient (step 1e-5·max(1, ‖θ‖∞)), the preconditioner the exact
+  λ_α∇²F_α + λ_β∇²F_β plus the diagonal of a Gauss-Newton fit term, and a fallback to −g when CG meets negative
+  curvature; then a projected Armijo search along the arc P(θ + s·d), s = 1, ½, …, on S3's exact differences. At
+  most 200 iterations; the stop is the same test as SPG's. Deterministic, scalar code over the existing gradient
+  kernels (no new SIMD kernel). The common-shift step and the λ-relative stop apply as for SPG.
 - **Common-shift step** (owner amendment, 2026-12-29): SPG alternates with an SPG run on the shift d that moves
   a time-varying block by the same amount at every t (θ(t) ← θ(t) + d). F_α and F_β do not change along it, so
   its step is not pinned near 1/λ. Its feasible set is Σd = 0, lo − minₜ θ(t) ≤ d ≤ hi − maxₜ θ(t): the same
@@ -246,10 +258,17 @@ the fixed and trend gap triggers (R45) and the 1-minute reference of `log1p`.
   their λ̂ (towards λ = ∞: λ̂ ×10 steps up to λ̂_max). When the λ̂ of two neighbours differ by less than a factor
   1 + 1e-3 and their distance still exceeds the tolerance, the penalty path jumps there (a non-convex part): fill
   it with ε-constraint solves at evenly spaced ε between them (augmented Lagrangian, SPG inner), until the distance
-  is within the tolerance. At most `weight_time_max_points` points (default 64; 256 for the 2-D front); reaching it
+  is within the tolerance. At most `weight_time_max_points` points (default 128; 2500 for the 2-D front; owner decision R64, 2026-12-29, so
+  that the cap is a safeguard at `weight_time_front_tol` = 0.02, not the usual stop); reaching it
   is reported. The order of insertion is fixed by the front, not by thread timing (A5). 2-D front (R36): the same
   rule on rectangles of (λ̂_α, λ̂_β), a rectangle split when an edge exceeds the tolerance in (u, v_α, v_β).
   Every point is a KKT point of `min F_fit s.t. F_α ≤ ε_α (, F_β ≤ ε_β)` with multipliers equal to (λ_α, λ_β).
+  **Ends and dominated points** (owner decision R66, 2026-12-29): F_fit is non-convex (bilinear in α and β), so a
+  point can land in a poorer local minimum than a neighbour that carries larger penalties. After the front is built,
+  every point dominated by a computed neighbour (the neighbour has F_fit lower and F_α, F_β no higher, or, for an end,
+  any point fits better than it) is solved again warm-started from that neighbour; the better solution of the two (by
+  Φ at the point's λ) is kept, u and v are recomputed and S2's distances re-checked. Repeat until no point is
+  dominated or each has been re-solved twice; a point still dominated then is reported in `Front.warnings`.
   Each point is warm-started from its nearest computed neighbour, plus `weight_time_starts` (default 4) perturbed
   starts. On problems with at most `weight_time_polish_max_vars` variables (default 2000), the selected point is
   polished with basin SLSQP on the ε form and its multipliers compared with λ (A9).

@@ -125,6 +125,39 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R64-R67 (owner decisions, 2026-12-29, on the smooth agent's report of branch smooth-2d-front b78de67, where A9
+  failed at iteration-limited points, A14 failed on 5 of 12 variants and the point caps bound on every front):
+  R64 keep `weight_time_front_tol` = 0.02, caps raised to 128 (1-D) and 2500 (2-D). R65 a two-metric projected
+  Newton refinement where SPG reaches its iteration limit (spec §6), not a narrower λ̂ range. R66 dominated points and
+  ends are re-solved from the better neighbour (Pinto2023 tfopt 2-D: the free corner was a poorer local minimum,
+  F 31.086 against a neighbour's 30.991, giving u < 0 at 89 points). R67 ACCEPTANCE amendment 7: A14 compares u, v at
+  points passing A9 in both runs and α(t), β(t) at the selected point only. Cost if wrong: R64 makes a Pinto-size
+  2-D front take far longer (measured 4 min 51 s for 255 points, so roughly 10× for 2500); R65 is new solver code.
+- R56-R63 (task 10c, wasm front end, merged ffe09df): R56 every input read and result write goes through `vfs`
+  (std::fs natively, an in-memory tree inside `with_memory`), so there is one set of writers; all front ends write
+  through `KinoptRun::write` / `TfoptRun::write`, the wasm job using setup + select where the CLI and wheel use
+  setup + solve. R57 workbooks are read from bytes with calamine (format by extension). R58 in memory the files live
+  under `/ptmweight`, the config at `/ptmweight/config.toml`. R59 settings only from the TOML; the options object has
+  only `createdUtc` (required: no clock in wasm), `kernel`, `png`; a TOML `n_jobs` has no effect in wasm. R60
+  rust_xlsxwriter's `wasm` feature (wasm32 only) is enabled because `Workbook::new` reads the clock; the value is
+  overwritten by the fixed 1980-01-01 time (R54), so no output depends on it; without it every wasm run panics.
+  R61 per-start results are fixed binary records (floats as bit patterns); `finish` consumes the job and refuses a set
+  unless every start is present once with its x0 bit-identical, so arrival order cannot change the selection.
+  R62 `runtime_s` is NaN in wasm. R63 plots stay in the wasm build; SVGs equal native except the runtime plot, PDFs
+  differ only in svg2pdf's font-subset tag (a hash over usize lengths, 32- vs 64-bit). Not done: a browser run,
+  wasm-opt, smooth-mode jobs per CV fold or front point; the wasm-bindgen CLI (0.2.130) is not pinned to the crate's
+  0.2.131. Sizes: 15,536,282 bytes after wasm-bindgen, 4.6 MB gzip -9.
+- R48-R55 (task 10b, Python wheel, merged 643c21c): R48 `.run()` fits and writes nothing, `.write(dir=None)` writes
+  the CLI's files (spec §9 names write separately; cost: users expecting files after run). R49 `from_config` takes a
+  file, `from_study` a folder; the wrong kind is refused naming the other. R50 `run()` overrides act like the CLI flags,
+  each an `api_override` Warning; the rayon pool is built per run. R51 columns: float64 with NaN; int/bool kept when
+  complete, else object; text object with None. R52 `.manifest` is the bundle manifest built in memory; `.warnings`
+  lists ptmweight's own Warnings. R53 the fit runs on a worker thread, the caller polls every 50 ms with the GIL
+  released, so Ctrl-C raises at once (cost: running starts finish in the background). R54 the workbook's docProps
+  created/modified time is fixed at 1980-01-01, the zip epoch: bundle bytes and the manifest sha256 had depended on
+  the clock, against spec §5, also in the CLI (cost: Excel shows 1980 as creation date; no static result changes).
+  R55 the run-time, override and thread helpers live in core `run.rs`, shared by CLI and Python. Not mirrored: the
+  Python tools' RunConfig/load_config/validate*/read_results and the facade methods (listed in the agent report).
 - R47 (owner, 2026-12-29): the smooth mode is scale-free (spec §6 S1-S6): λ̂ relative to the curvatures of fit and
   variation; an adaptive front in coordinates normalised by its own ends (replacing the λ grid, the gap factor
   and R45's trend rule, which is withdrawn); line search on differences of Φ; SPG_PG_TOL on the problem's own

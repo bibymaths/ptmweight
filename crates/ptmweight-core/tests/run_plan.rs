@@ -156,3 +156,27 @@ fn tfopt_study_by_key_folder_or_phoskintime_config() {
     assert!(input_error(tfopt_plan(&study, None)).contains("it is PhosKinTime's file"));
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+#[test]
+fn created_utc_fixed_or_clock() {
+    use ptmweight_core::run::created_utc;
+    assert_eq!(created_utc(None, 0).unwrap(), "1970-01-01T00:00:00Z");
+    // as `date -u -d @1798416000`, `@951868799` (a leap day), `@4102444800` (2100)
+    assert_eq!(
+        created_utc(None, 1_798_416_000).unwrap(),
+        "2026-12-28T00:00:00Z"
+    );
+    assert_eq!(
+        created_utc(None, 951_868_799).unwrap(),
+        "2000-02-29T23:59:59Z"
+    );
+    assert_eq!(
+        created_utc(None, 4_102_444_800).unwrap(),
+        "2100-01-01T00:00:00Z"
+    );
+    assert_eq!(
+        created_utc(Some("2026-12-28T00:00:00Z"), 0).unwrap(),
+        "2026-12-28T00:00:00Z"
+    );
+    assert!(created_utc(Some("2026-12-28 00:00:00"), 0).is_err());
+}

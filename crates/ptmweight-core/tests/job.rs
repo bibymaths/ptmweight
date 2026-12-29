@@ -116,7 +116,8 @@ fn same_as_disk(tool: Tool, files: Vec<(String, Vec<u8>)>, config: &str) {
     }
     .unwrap();
 
-    let job = Job::prepare(tool, files, Some(config), Kernel::auto(), None).unwrap();
+    let job = Job::prepare(tool, files.clone(), Some(config), Kernel::auto(), None).unwrap();
+    let again_job = Job::prepare(tool, files, Some(config), Kernel::auto(), None).unwrap();
     let n = job.n_starts();
     assert_eq!(n, 5);
     let wire: Vec<Vec<u8>> = (0..n)
@@ -183,7 +184,7 @@ fn same_as_disk(tool: Tool, files: Vec<(String, Vec<u8>)>, config: &str) {
     // the order the results arrive in changes nothing
     let mut shuffled = outcomes;
     shuffled.rotate_left(2);
-    let again = job.finish(shuffled, &opts).unwrap();
+    let again = again_job.finish(shuffled, &opts).unwrap();
     assert_eq!(again.files, done.files);
     std::fs::remove_dir_all(&d).unwrap();
 }

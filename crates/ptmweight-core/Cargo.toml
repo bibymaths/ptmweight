@@ -35,7 +35,8 @@ charton = { version = "0.10", default-features = false, optional = true }
 svg2pdf = { version = "0.13", default-features = false, features = ["text", "image"], optional = true }
 resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"], optional = true }
 
-# wasm32 (no clock in std): rust_xlsxwriter's `Workbook::new` reads the time through js-sys (`Date.now`)
+# wasm32 (no clock in std): rust_xlsxwriter's `Workbook::new` reads the time (then replaced by the zip epoch,
+# out::table::workbook) through js-sys (`Date.now`); without this it panics
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 rust_xlsxwriter = { version = "0.107", default-features = false, features = ["wasm"] }
 

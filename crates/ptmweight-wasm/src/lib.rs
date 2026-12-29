@@ -230,21 +230,28 @@ impl Job {
     }
 
     /// Select over every start's result as the native multistart does, and write the results in memory.
-    pub fn finish(&self, on_progress: Option<ProgressFn>) -> Result<Finished, JsError> {
+    /// The job is used up (its JS object is freed).
+    pub fn finish(self, on_progress: Option<ProgressFn>) -> Result<Finished, JsError> {
         let missing: Vec<usize> = (0..self.results.len())
             .filter(|&i| self.results[i].is_none())
             .collect();
         if !missing.is_empty() {
             return Err(js_err(format!("no result yet for starts {missing:?}")));
         }
-        let outcomes: Vec<StartOutcome> = self.results.iter().flatten().cloned().collect();
+        let Job {
+            job,
+            created_utc,
+            png,
+            results,
+        } = self;
+        let outcomes: Vec<StartOutcome> = results.into_iter().flatten().collect();
         let f = with_progress(on_progress, |p| {
             let opts = WriteOptions {
-                created_utc: &self.created_utc,
-                png: self.png,
+                created_utc: &created_utc,
+                png,
                 progress: p,
             };
-            self.job.finish(outcomes, &opts)
+            job.finish(outcomes, &opts)
         })
         .map_err(js_err)?;
         Ok(Finished { f })

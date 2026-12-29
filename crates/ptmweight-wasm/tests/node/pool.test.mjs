@@ -4,7 +4,7 @@
 //
 // Build (CLAUDE.md wasm build), then:
 //   wasm-bindgen --target web --out-dir target/wasm-pkg target/wasm32-unknown-unknown/release/ptmweight_wasm.wasm
-//   node --import ./crates/ptmweight-wasm/tests/node/fixed-clock.mjs --test crates/ptmweight-wasm/tests/node/
+//   node --test crates/ptmweight-wasm/tests/node/pool.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runJob } from "../../js/worker-pool.js";
@@ -25,7 +25,6 @@ const run = (c, workers, extra = {}) =>
 
 for (const c of CASES) {
   test(`${c.name}: 1, 2 and 4 workers write the same bytes`, async () => {
-    assert.equal(Date.now(), Date.UTC(2026, 11, 28), "run with --import fixed-clock.mjs");
     const events = [];
     const one = await run(c, 1, { onProgress: (e) => events.push(e) });
     assert.equal(one.nStarts, 16);

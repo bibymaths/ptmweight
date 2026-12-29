@@ -2,8 +2,8 @@
 //! inputs from bytes and sets up the fit, [`Job::run_start`] fits one start (each worker of a pool runs some), and
 //! [`Job::finish`] selects over every start's outcome as `solve_static` does and writes the results, returned as
 //! bytes. The same files, settings and kernel give the same bits as `run::run_kinopt` / `run_tfopt` on disk: the
-//! steps are those functions' own parts (`run::prepare_*`, `solve::solve_start`, `solve::select_static`,
-//! `run::Prepared::write`), and the files go through [`crate::vfs`].
+//! steps are those functions' own parts (`run::setup_*`, `solve::solve_start`, `run::KinoptSetup::select` in place
+//! of `solve`, `run::KinoptRun::write`), and the files go through [`crate::vfs`].
 //!
 //! The files live under [`ROOT`]. A run's config is `ROOT/config.toml` (a config file, as `ptmweight <tool> run
 //! config.toml`); without one, `ROOT` is the study folder (as `ptmweight <tool> run STUDY`).
@@ -11,10 +11,11 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::kernels::Kernel;
 use crate::out::WriteOptions;
+use crate::presets::StaticFit;
 use crate::progress::Progress;
-use crate::run::{self, Plan, Prepared, RunError, RunOutcome};
+use crate::run::{self, KinoptSetup, Plan, RunError, RunOutcome, TfoptSetup};
 use crate::solve::kkt::KktReport;
-use crate::solve::{select_static, solve_start, StartOutcome};
+use crate::solve::{solve_start, StartOutcome};
 use crate::vfs::{with_memory, MemFs};
 
 /// The folder of the in-memory files.
@@ -41,10 +42,24 @@ impl Tool {
     }
 }
 
+enum Setup {
+    Kinopt(Box<KinoptSetup>),
+    Tfopt(Box<TfoptSetup>),
+}
+
+impl Setup {
+    fn fit(&self) -> &StaticFit {
+        match self {
+            Setup::Kinopt(s) => &s.fit,
+            Setup::Tfopt(s) => &s.fit,
+        }
+    }
+}
+
 /// A prepared run: its files, plan and fit.
 pub struct Job {
     plan: Plan,
-    prepared: Prepared,
+    setup: Setup,
     fs: MemFs,
 }
 
@@ -117,23 +132,27 @@ impl Job {
                 Tool::Kinopt => run::kinopt_plan(&path, None)?,
                 Tool::Tfopt => run::tfopt_plan(&path, None)?,
             };
-            let prepared = match tool {
-                Tool::Kinopt => run::prepare_kinopt(&plan, kernel, &[], progress)?,
-                Tool::Tfopt => run::prepare_tfopt(&plan, kernel, &[], progress)?,
+            let setup = match tool {
+                Tool::Kinopt => {
+                    Setup::Kinopt(Box::new(run::setup_kinopt(&plan, kernel, &[], progress)?))
+                }
+                Tool::Tfopt => {
+                    Setup::Tfopt(Box::new(run::setup_tfopt(&plan, kernel, &[], progress)?))
+                }
             };
-            Ok::<_, RunError>((plan, prepared))
+            Ok::<_, RunError>((plan, setup))
         });
-        let (plan, prepared) = r?;
-        Ok(Job { plan, prepared, fs })
+        let (plan, setup) = r?;
+        Ok(Job { plan, setup, fs })
     }
 
     pub fn n_starts(&self) -> usize {
-        self.prepared.fit().starts.len()
+        self.setup.fit().starts.len()
     }
 
     /// Fit start `i` (`solve_start` with the start's x0, as `solve_static` runs it).
     pub fn run_start(&self, i: usize) -> Result<StartOutcome, RunError> {
-        let fit = self.prepared.fit();
+        let fit = self.setup.fit();
         let x0 = fit.starts.get(i).ok_or_else(|| {
             RunError::Input(format!(
                 "start {i} does not exist: the run has {} starts",
@@ -144,13 +163,13 @@ impl Job {
     }
 
     /// Select over every start's outcome (in any order; each is checked against this job's start) as
-    /// `solve_static` does, and write the results in memory.
+    /// `solve_static` does, and write the results in memory. The job is used up.
     pub fn finish(
-        &self,
+        self,
         mut outcomes: Vec<StartOutcome>,
         opts: &WriteOptions,
     ) -> Result<Finished, RunError> {
-        let fit = self.prepared.fit();
+        let fit = self.setup.fit();
         let n = fit.starts.len();
         outcomes.sort_by_key(|o| o.start_id);
         let ids: Vec<usize> = outcomes.iter().map(|o| o.start_id).collect();
@@ -169,24 +188,40 @@ impl Job {
                 )));
             }
         }
-        let (r, fs) = with_memory(self.fs.clone(), || {
-            let sol = select_static(
-                &fit.objective,
-                &fit.geometry,
-                outcomes,
-                &fit.rule,
-                opts.progress,
-            );
-            self.prepared.write(&self.plan, &sol, opts)
+        let Job {
+            plan,
+            setup,
+            fs: inputs,
+        } = self;
+        let (r, fs) = with_memory(inputs.clone(), || {
+            let dir = &plan.results_dir;
+            match setup {
+                Setup::Kinopt(s) => {
+                    let r = s.select(outcomes, opts.progress);
+                    r.write(dir, opts)?;
+                    Ok((
+                        run::outcome(&plan, &r.sol, r.cfg.bundle, "kinopt"),
+                        r.cfg.out_file,
+                    ))
+                }
+                Setup::Tfopt(s) => {
+                    let r = s.select(outcomes, opts.progress);
+                    r.write(dir, opts)?;
+                    Ok((
+                        run::outcome(&plan, &r.sol, r.cfg.bundle, "tfopt"),
+                        r.cfg.out_file,
+                    ))
+                }
+            }
         });
-        let outcome = r?;
+        let (outcome, out_file) = r?;
         let files: Vec<(String, Vec<u8>)> = fs
             .files()
-            .filter(|(p, b)| self.fs.get(p) != Some(*b))
+            .filter(|(p, b)| inputs.get(p) != Some(*b))
             .map(|(p, b)| (relative(p), b.to_vec()))
             .collect();
         let get = |p: &Path| fs.get(p).map(<[u8]>::to_vec);
-        let workbook = get(&self.plan.results_dir.join(self.prepared.out_file()))
+        let workbook = get(&plan.results_dir.join(&out_file))
             .ok_or_else(|| RunError::Failed("the run wrote no workbook".into()))?;
         let bundle = outcome.bundle.as_deref().and_then(get);
         let manifest = match &bundle {

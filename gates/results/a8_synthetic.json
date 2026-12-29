@@ -1,0 +1,79 @@
+{
+  "gate": "A8",
+  "status": "fail",
+  "cases": [
+    {
+      "preset": "kinopt",
+      "seed": 1,
+      "sigma": 0.005694178517738636,
+      "pass": false,
+      "rmse_smooth": 0.1237748386828854,
+      "rmse_static": 0.15083479314955323,
+      "rmse_max": 0.05,
+      "switching_tv_ranks": [
+        69,
+        15,
+        29,
+        28,
+        5,
+        1,
+        67,
+        18,
+        40,
+        9,
+        12,
+        6
+      ],
+      "quartile": 18,
+      "n_edges": 72,
+      "selected": {
+        "index": 109,
+        "lambda_hat_alpha": 1e-6,
+        "source": "path",
+        "kkt_passed": true,
+        "cv_score": 0.011487369738078974
+      },
+      "n_points": 110,
+      "cv_refits_not_kkt": 0,
+      "static_kkt_passed": true,
+      "wall_s": 77.983044657
+    },
+    {
+      "preset": "tfopt",
+      "seed": 1,
+      "sigma": 0.005694178517738636,
+      "pass": false,
+      "rmse_smooth": 0.12377481159817065,
+      "rmse_static": 0.14623099203334916,
+      "rmse_max": 0.05,
+      "switching_tv_ranks": [
+        69,
+        15,
+        29,
+        28,
+        5,
+        1,
+        67,
+        18,
+        40,
+        9,
+        12,
+        6
+      ],
+      "quartile": 18,
+      "n_edges": 72,
+      "selected": {
+        "index": 101,
+        "lambda_hat_alpha": 1e-6,
+        "source": "path",
+        "kkt_passed": true,
+        "cv_score": 0.00012091831862852845
+      },
+      "n_points": 102,
+      "cv_refits_not_kkt": 0,
+      "static_kkt_passed": true,
+      "wall_s": 67.318235627
+    }
+  ],
+  "command": "cargo test -p ptmweight-core --release --test a8"
+}

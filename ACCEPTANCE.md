@@ -18,6 +18,7 @@ of kinopt 0.14.0 and tfopt 0.4.0 in `.ref-env` (SciPy and JAX as their pins reso
 | A9 | Smooth KKT | every front point: ‖P(θ − ∇Φ) − θ‖∞ ≤ SPG_PG_TOL = 1e-9·max(1, \|∇Φ\|∞); polished points: \|μ_SLSQP − λ\| ≤ 1e-4·λ |
 | A10 | Projections | proptest: feasible to 1e-15 (sum) and exactly within bounds; idempotent; equals the QP solution by basin SLSQP within 1e-12 |
 | A12 | Network exports | every export of the Pinto2023 kinopt and tfopt static runs and of the invented smooth fixture: libSBML `checkConsistency` 0 errors; the SBGN file valid against libsbgn 0.3 SBGN.xsd; TabularQual `to-sbml` on the CSVs succeeds with 0 libSBML errors; ŷ evaluated from the SBML rules at every time point equals Estimated within 1e-12 |
+| A13 | Examples | `ptmweight kinopt example` and `tfopt example` (study folder and `--separate-files`) write what the Python commands write: the same file set; text files byte for byte (TFOpt's clock-time `created` in the network manifest checked against its pattern only); Parquet column names, order, row count and every value bit for bit (nulls in the same places); data.xlsx sheet names in order and every cell's value and type |
 | A11 | Speed | no pass rule: wall time and peak memory, Rust vs Python, per study and mode, hardware stated (`docs/BENCHMARKS.md`) |
 
 Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the sources; `BAND_REL = 1e-6`.
@@ -37,3 +38,7 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    idempotence 1.1e-16.
 
 3. 2026-12-28, A12 added (network exports, spec §5) with the plan for them; nothing had been measured.
+
+4. 2026-12-29, A13 added (the `example` commands, spec §9) at the owner's request. It had been measured before the
+   amendment (`gates/results/a13_examples.json`, task 10a, merged in fa49c84): 6 of 6 cases pass (n_starts 4 and 7;
+   KinOpt study, TFOpt study and separate files). The rule above is the one that run applied; it is not relaxed.

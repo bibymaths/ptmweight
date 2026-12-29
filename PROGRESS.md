@@ -222,8 +222,7 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- (open, task 10a) Gate A13 (the `example` commands equal the Python tools' output, bit for bit where the
-  format allows) was added with the CLI and passes; ACCEPTANCE changes only by owner amendment: add A13 there?
+- (resolved 2026-12-29: added, ACCEPTANCE amendment 4) Gate A13 in ACCEPTANCE.
 - (open, task 9c) A9 on Pinto2023 tfopt: 3 of 23 points cannot meet pg ≤ 1e-9·max(1, ‖∇Φ‖∞) in double
   precision (see GATES). Options: a line search on accumulated differences of Φ (~150 lines, touches the
   objective), a grid top scaled so the θ floor stays below the tolerance, or an amended A9 with a

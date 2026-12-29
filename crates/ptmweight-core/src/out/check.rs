@@ -402,7 +402,7 @@ pub fn check_bundle(path: &Path) -> BundleCheck {
     };
     let (mut errors, mut warnings) = (Vec::new(), Vec::new());
     let version = &manifest["bundle_schema"];
-    if version.as_str() != Some("1.2") {
+    if !matches!(version.as_str(), Some("1.2") | Some("1.3")) {
         let shown = manifest
             .get("bundle_schema")
             .map_or("None".into(), py_json_repr);
@@ -418,7 +418,10 @@ pub fn check_bundle(path: &Path) -> BundleCheck {
             format!("bundle_schema {shown} is not supported (expected one of 1.0, 1.1, 1.2)")
         });
     }
-    let c = contract(tool);
+    let c = contract(
+        tool,
+        version.as_str().filter(|v| *v == "1.3").unwrap_or("1.2"),
+    );
     errors.extend(validate_manifest(
         &manifest,
         &c.manifest_schema,

@@ -203,7 +203,7 @@ pub fn tfopt_bundle(
     logs: &[(String, Vec<u8>)],
     extra_warnings: &[Warning],
 ) -> Result<Vec<u8>, String> {
-    let c = contract("tfopt");
+    let c = contract("tfopt", "1.2");
     let rc = &report.run_config;
     let sheet = |n: &str| &report.sheets.iter().find(|(s, _)| s == n).unwrap().1;
     let l = fit.objective.layer();

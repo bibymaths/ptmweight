@@ -179,7 +179,7 @@ pub fn kinopt_bundle(
     logs: &[(String, Vec<u8>)],
     extra_warnings: &[Warning],
 ) -> Result<Vec<u8>, String> {
-    let c = contract("kinopt");
+    let c = contract("kinopt", "1.2");
     let rc = &report.run_config;
     let rec = &inputs.record;
     let sheet = |n: &str| &report.sheets.iter().find(|(s, _)| s == n).unwrap().1;

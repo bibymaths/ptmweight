@@ -24,7 +24,7 @@ fn edge_table() -> Table {
 
 #[test]
 fn parquet_follows_the_contract() {
-    let c = contract("kinopt");
+    let c = contract("kinopt", "1.2");
     let bytes = edge_table().parquet(c.table("edge_weights")).unwrap();
     let rd = ParquetRecordBatchReaderBuilder::try_new(bytes::Bytes::from(bytes)).unwrap();
     let schema = rd.schema().clone();
@@ -71,7 +71,7 @@ fn parquet_follows_the_contract() {
 
 #[test]
 fn parquet_refuses_a_broken_table() {
-    let c = contract("kinopt");
+    let c = contract("kinopt", "1.2");
     let spec = c.table("edge_weights");
     let missing = Table::new().col("protein", Col::str(["P1"]));
     assert!(missing

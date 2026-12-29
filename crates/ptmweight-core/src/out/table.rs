@@ -44,6 +44,20 @@ impl Col {
             Col::Mixed(_) => "mixed",
         }
     }
+    /// The rows `idx` of the column, in that order (repeats allowed).
+    pub fn take(&self, idx: &[usize]) -> Col {
+        fn pick<T: Clone>(v: &[T], idx: &[usize]) -> Vec<T> {
+            idx.iter().map(|&i| v[i].clone()).collect()
+        }
+        match self {
+            Col::Str(v) => Col::Str(pick(v, idx)),
+            Col::I64(v) => Col::I64(pick(v, idx)),
+            Col::F64(v) => Col::F64(pick(v, idx)),
+            Col::Bool(v) => Col::Bool(pick(v, idx)),
+            Col::Mixed(v) => Col::Mixed(pick(v, idx)),
+        }
+    }
+
     pub fn len(&self) -> usize {
         match self {
             Col::Str(v) => v.len(),
@@ -283,7 +297,7 @@ pub struct TableSpec {
     pub columns: Vec<ColSpec>,
 }
 
-/// A bundle contract 1.2 (`tables.json`, `manifest.schema.json`), copied from the tool's sdist.
+/// A bundle contract 1.2 or 1.3 (`tables.json`, `manifest.schema.json`), copied from the tool's sdist.
 pub struct Contract {
     /// In the contract's order (it orders `missing`).
     pub tables: Vec<(String, TableSpec)>,
@@ -318,18 +332,26 @@ fn spec(v: &Value) -> TableSpec {
     }
 }
 
-/// The contract of `kinopt` or `tfopt`.
-pub fn contract(producer: &str) -> Contract {
-    let (tables, schema) = match producer {
-        "kinopt" => (
+/// The contract of `kinopt` or `tfopt`, version 1.2 (static runs) or 1.3 (1.2 plus the smooth-mode tables, spec §6).
+pub fn contract(producer: &str, version: &str) -> Contract {
+    let (tables, schema) = match (producer, version) {
+        ("kinopt", "1.2") => (
             include_str!("../../contract/kinopt/1.2/tables.json"),
             include_str!("../../contract/kinopt/1.2/manifest.schema.json"),
         ),
-        "tfopt" => (
+        ("tfopt", "1.2") => (
             include_str!("../../contract/tfopt/1.2/tables.json"),
             include_str!("../../contract/tfopt/1.2/manifest.schema.json"),
         ),
-        p => panic!("no contract for {p}"),
+        ("kinopt", "1.3") => (
+            include_str!("../../contract/kinopt/1.3/tables.json"),
+            include_str!("../../contract/kinopt/1.3/manifest.schema.json"),
+        ),
+        ("tfopt", "1.3") => (
+            include_str!("../../contract/tfopt/1.3/tables.json"),
+            include_str!("../../contract/tfopt/1.3/manifest.schema.json"),
+        ),
+        (p, v) => panic!("no contract {v} for {p}"),
     };
     let raw: Value = serde_json::from_str(tables).unwrap();
     let ordered = raw["tables"]

@@ -95,6 +95,16 @@ pub struct SmoothWorkspace {
     gc: Vec<f64>,
     th: Vec<f64>,
     gt: Vec<f64>,
+    /// S3: the step's rows (Δα, Δb, Δβ), α + Δα, ΔA, the two parts of Δz, Δŷ, the step at one t.
+    dalpha: Vec<f64>,
+    db: Vec<f64>,
+    dbeta: Vec<f64>,
+    alpha1: Vec<f64>,
+    da: Vec<f64>,
+    dz: Vec<f64>,
+    dz2: Vec<f64>,
+    dyhat: Vec<f64>,
+    dth: Vec<f64>,
     pub(crate) vbuf: Vec<f64>,
     pub(crate) xbuf: Vec<f64>,
     pub(crate) scratch: Scratch,
@@ -329,8 +339,19 @@ impl SmoothObjective {
                 beta[c0 * tp..c0 * tp + t].fill(1.0);
             }
         }
+        let ws = self.obj.workspace();
+        let (na, nz) = (ws.a.len(), ws.z.len());
         SmoothWorkspace {
-            ws: self.obj.workspace(),
+            ws,
+            dalpha: vec![0.0; ne * tp],
+            db: vec![0.0; nt * tp],
+            dbeta: vec![0.0; nc * tp],
+            alpha1: vec![0.0; ne * tp],
+            da: vec![0.0; na],
+            dz: vec![0.0; nz],
+            dz2: vec![0.0; nz],
+            dyhat: vec![0.0; nz],
+            dth: vec![0.0; l.n_params()],
             alpha: vec![0.0; ne * tp],
             b: vec![0.0; nt * tp],
             beta,
@@ -521,6 +542,132 @@ impl SmoothObjective {
             f_alpha,
             f_beta,
         }
+    }
+}
+
+impl SmoothObjective {
+    /// Spec §6 S3: ΔΦ_λ = Φ_λ(x + d) − Φ_λ(x) as a sum of per-term differences, without forming Φ: Δz = Δb +
+    /// Σ (Δα ⊙ A + (α + Δα) ⊙ ΔA), ΔA = Σ Δβ ⊙ x (exact algebra of the bilinear z, `ops` kernels); Δŷ by
+    /// `ops::transform_delta`; the data term and derivative penalty by `Objective::fit_delta`; the penalties per t by
+    /// `Objective::penalties_delta`, averaged over t; F_α and F_β by Δv(2v + Δv). Returns the differences of Φ,
+    /// F_fit, F_α and F_β. Its precision follows the size of the change, not of Φ.
+    pub fn delta(
+        &self,
+        x: &[f64],
+        d: &[f64],
+        lam: (f64, f64),
+        sw: &mut SmoothWorkspace,
+    ) -> SmoothValue {
+        let l = self.obj.layer();
+        let (t, tp) = (l.t, l.tp);
+        let k = self.obj.kernel();
+        let (ne, nt) = (l.edge_reg.len(), l.n_targets());
+        for e in 0..ne {
+            sw.alpha[e * tp..e * tp + t].copy_from_slice(&x[e * t..(e + 1) * t]);
+            sw.dalpha[e * tp..e * tp + t].copy_from_slice(&d[e * t..(e + 1) * t]);
+        }
+        if l.baseline_share {
+            for i in 0..nt {
+                let p = ne + i;
+                sw.b[i * tp..i * tp + t].copy_from_slice(&x[p * t..(p + 1) * t]);
+                sw.db[i * tp..i * tp + t].copy_from_slice(&d[p * t..(p + 1) * t]);
+            }
+        }
+        for j in 0..l.regulators.len() {
+            let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
+            if c1 - c0 > 1 {
+                for c in c0..c1 {
+                    let p = l.beta_ptr[j] + (c - c0);
+                    for m in 0..t {
+                        sw.beta[c * tp + m] = x[self.at(p, m)];
+                        sw.dbeta[c * tp + m] = d[self.at(p, m)];
+                    }
+                }
+            }
+        }
+        sw.alpha1.copy_from_slice(&sw.alpha);
+        k.axpy(&mut sw.alpha1, 1.0, &sw.dalpha);
+        let ws = &mut sw.ws;
+        ops::act_t(k, &l.x, &l.comp_ptr, &sw.beta, tp, &mut ws.a);
+        ops::pred_t(
+            k,
+            &ws.a,
+            &l.edge_ptr,
+            &l.edge_reg,
+            &sw.alpha,
+            l.baseline_share.then_some(&sw.b[..]),
+            tp,
+            &mut ws.z,
+        );
+        ops::transform(k, &ws.z, self.obj.settings().transform, &mut ws.yhat, None);
+        ops::act_t(k, &l.x, &l.comp_ptr, &sw.dbeta, tp, &mut sw.da);
+        ops::pred_t(
+            k,
+            &ws.a,
+            &l.edge_ptr,
+            &l.edge_reg,
+            &sw.dalpha,
+            l.baseline_share.then_some(&sw.db[..]),
+            tp,
+            &mut sw.dz,
+        );
+        ops::pred_t(
+            k,
+            &sw.da,
+            &l.edge_ptr,
+            &l.edge_reg,
+            &sw.alpha1,
+            None,
+            tp,
+            &mut sw.dz2,
+        );
+        k.axpy(&mut sw.dz, 1.0, &sw.dz2);
+        ops::transform_delta(&ws.z, &sw.dz, self.obj.settings().transform, &mut sw.dyhat);
+        let mut fit = self.obj.fit_delta(&ws.yhat, &sw.dyhat, &mut ws.rows);
+        let s = self.obj.settings();
+        if s.alpha_uniform.is_some()
+            || s.beta_uniform.is_some()
+            || s.alpha_prior.is_some()
+            || self.obj.has_tf_reg()
+        {
+            let mut acc = 0.0;
+            for m in 0..t {
+                self.theta_at(x, m, &mut sw.th);
+                self.theta_at(d, m, &mut sw.dth);
+                acc += self.obj.penalties_delta(&sw.th, &sw.dth);
+            }
+            fit += acc / t as f64;
+        }
+        let (f_alpha, f_beta) = self.variation_delta(x, d);
+        SmoothValue {
+            phi: fit + lam.0 * f_alpha + lam.1 * f_beta,
+            fit,
+            f_alpha,
+            f_beta,
+        }
+    }
+
+    /// ΔF_α and ΔF_β for x → x + d: Σ Δv(2v + Δv), v = (x_{m+1} − x_m)/Δτ_m, Δv likewise from d.
+    pub fn variation_delta(&self, x: &[f64], d: &[f64]) -> (f64, f64) {
+        let t = self.n_times();
+        let rows = |n0: usize, n: usize| {
+            let mut f = 0.0;
+            for p in n0..n0 + n {
+                let r = p * t;
+                for m in 0..t - 1 {
+                    let v = (x[r + m + 1] - x[r + m]) / self.dtau[m];
+                    let dv = (d[r + m + 1] - d[r + m]) / self.dtau[m];
+                    f += dv * (2.0 * v + dv);
+                }
+            }
+            f
+        };
+        let fa = rows(0, self.n_alpha);
+        let fb = match self.vary {
+            Vary::AlphaBeta => rows(self.n_alpha, self.n_beta),
+            Vary::Alpha => 0.0,
+        };
+        (fa, fb)
     }
 }
 

@@ -11,7 +11,7 @@
 //! of up to `SHIFT_CHUNK` iterations; repeat until full SPG stops or `max_iter` iterations of both are spent. The
 //! result is the last full SPG run's, so its pg and tol are the A9 test at the returned point.
 use crate::smooth::objective::{Block, Coord, Domain, SmoothObjective, SmoothWorkspace, Vary};
-use crate::smooth::spg::{spg, spg_tol, SpgResult, SpgStatus, Stop};
+use crate::smooth::spg::{spg, spg_tol, Fns, Merit, SpgResult, SpgStatus, Stop};
 
 /// Iterations of one full SPG run, and at most of one shift run, between switches (ruling R36).
 pub const SHIFT_CHUNK: usize = 2000;
@@ -67,16 +67,13 @@ fn shift_domain(so: &SmoothObjective, x: &[f64]) -> (Domain, Vec<(bool, usize)>)
 
 /// One shift SPG run from x on the objective `value` (Φ, or the gap fill's augmented Lagrangian; both depend on Θ
 /// through F_fit and F_var only); returns the new Θ and the iterations.
-fn shift_step<F>(
+fn shift_step<M: Merit>(
     so: &SmoothObjective,
     x: &[f64],
-    value: &mut F,
+    merit: &mut M,
     max_iter: usize,
     sw: &mut SmoothWorkspace,
-) -> (Vec<f64>, usize)
-where
-    F: FnMut(&[f64], Option<&mut [f64]>, &mut SmoothWorkspace) -> f64,
-{
+) -> (Vec<f64>, usize) {
     let t = so.n_times();
     let (dom, map) = shift_domain(so, x);
     let z0: Vec<f64> = map
@@ -95,24 +92,46 @@ where
             }
         }
     };
+    // the step dz of the shift as a step of Θ: d on every t of a row, on the entry of a shared β
+    let spread = |dz: &[f64], dx: &mut [f64]| {
+        dx.iter_mut().for_each(|v| *v = 0.0);
+        for (k, &(row, i)) in map.iter().enumerate() {
+            if row {
+                dx[i..i + t].iter_mut().for_each(|v| *v = dz[k]);
+            } else {
+                dx[i] = dz[k];
+            }
+        }
+    };
     let (mut xs, mut gx) = (x.to_vec(), vec![0.0; x.len()]);
+    let (mut xd, mut dx) = (x.to_vec(), vec![0.0; x.len()]);
+    let merit = std::cell::RefCell::new(merit);
     let r = spg(
         &dom,
         &z0,
-        |z, g, sw| {
-            build(z, &mut xs);
-            let v = value(&xs, g.is_some().then_some(&mut gx[..]), sw);
-            if let Some(g) = g {
-                for (k, &(row, i)) in map.iter().enumerate() {
-                    g[k] = if row {
-                        gx[i..i + t].iter().sum()
-                    } else {
-                        gx[i]
-                    };
+        Fns(
+            |z: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace| {
+                build(z, &mut xs);
+                let v = merit
+                    .borrow_mut()
+                    .value(&xs, g.is_some().then_some(&mut gx[..]), sw);
+                if let Some(g) = g {
+                    for (k, &(row, i)) in map.iter().enumerate() {
+                        g[k] = if row {
+                            gx[i..i + t].iter().sum()
+                        } else {
+                            gx[i]
+                        };
+                    }
                 }
-            }
-            v
-        },
+                v
+            },
+            |z: &[f64], dz: &[f64], sw: &mut SmoothWorkspace| {
+                build(z, &mut xd);
+                spread(dz, &mut dx);
+                merit.borrow_mut().delta(&xd, &dx, sw)
+            },
+        ),
         max_iter,
         sw,
     );
@@ -126,33 +145,30 @@ where
 
 /// Minimise `value` (Φ = f + h; `value(x, grad)` writes ∇f) from x0 by SPG alternated with the shift step, at most
 /// `max_iter` iterations of both; `stop` is the λ-relative stop of polished points (R34).
-pub fn smooth_solve<F>(
+pub fn smooth_solve<M: Merit>(
     so: &SmoothObjective,
     x0: &[f64],
-    mut value: F,
+    mut merit: M,
     max_iter: usize,
     stop: Stop,
     sw: &mut SmoothWorkspace,
-) -> SpgResult
-where
-    F: FnMut(&[f64], Option<&mut [f64]>, &mut SmoothWorkspace) -> f64,
-{
+) -> SpgResult {
     let mut x = x0.to_vec();
     let mut total = 0;
     loop {
         let budget = SHIFT_CHUNK.min(max_iter - total);
-        let mut r = spg_tol(so.domain(), &x, &mut value, budget, stop, sw);
+        let mut r = spg_tol(so.domain(), &x, &mut merit, budget, stop, sw);
         total += r.iterations.max(1);
         if r.status == SpgStatus::Converged || total >= max_iter {
             r.iterations = total;
             return r;
         }
-        let (xs, k) = shift_step(so, &r.x, &mut value, SHIFT_CHUNK.min(max_iter - total), sw);
+        let (xs, k) = shift_step(so, &r.x, &mut merit, SHIFT_CHUNK.min(max_iter - total), sw);
         total += k.max(1);
         x = xs;
         if total >= max_iter {
             // the budget ends on a shift run: report the full test at its point
-            let mut r = spg_tol(so.domain(), &x, &mut value, 0, stop, sw);
+            let mut r = spg_tol(so.domain(), &x, &mut merit, 0, stop, sw);
             r.iterations = total;
             if r.status != SpgStatus::Converged {
                 r.status = SpgStatus::MaxIter;
@@ -163,12 +179,22 @@ where
 }
 
 impl SmoothObjective {
+    /// Φ_λ as a `Merit`: `eval` and `delta`.
+    pub fn merit(&self, lam: (f64, f64)) -> impl Merit + '_ {
+        Fns(
+            move |x: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace| {
+                self.eval(x, lam, g, sw).phi
+            },
+            move |x: &[f64], d: &[f64], sw: &mut SmoothWorkspace| self.delta(x, d, lam, sw).phi,
+        )
+    }
+
     /// The smooth solve of Φ_λ from x0 (`smooth_solve`, SPG_MAXITER, the A9 stop).
     pub fn solve(&self, x0: &[f64], lam: (f64, f64), sw: &mut SmoothWorkspace) -> SpgResult {
         smooth_solve(
             self,
             x0,
-            |x, g, sw| self.eval(x, lam, g, sw).phi,
+            self.merit(lam),
             crate::smooth::spg::SPG_MAXITER,
             None,
             sw,

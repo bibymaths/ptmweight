@@ -428,7 +428,7 @@ fn run_starts(
         let r = smooth_solve(
             so,
             x0,
-            |x, g, sw| so.eval(x, lam, g, sw).phi,
+            so.merit(lam),
             s.max_iter,
             polish.then_some(&stop_at as &dyn Fn(&[f64]) -> f64),
             &mut sw,
@@ -1083,23 +1083,54 @@ fn augmented_lagrangian(
         let res = smooth_solve(
             so,
             &x,
-            |x, g, sw| {
-                let fc = so.f_comp(x);
-                let mut w = m.clone();
-                for c in 0..k {
-                    if active[c] {
-                        w[c] = (m[c] + r[c] * (fc[c] - eps[c])).max(0.0);
+            crate::smooth::spg::Fns(
+                |x: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace| {
+                    let fc = so.f_comp(x);
+                    let mut w = m.clone();
+                    for c in 0..k {
+                        if active[c] {
+                            w[c] = (m[c] + r[c] * (fc[c] - eps[c])).max(0.0);
+                        }
                     }
-                }
-                let v = so.eval(x, so.lam_of(&w), g, sw);
-                let mut l = v.fit;
-                for c in 0..k {
-                    if active[c] {
-                        l += (w[c] * w[c] - m[c] * m[c]) / (2.0 * r[c]);
+                    let v = so.eval(x, so.lam_of(&w), g, sw);
+                    let mut l = v.fit;
+                    for c in 0..k {
+                        l += if active[c] {
+                            (w[c] * w[c] - m[c] * m[c]) / (2.0 * r[c])
+                        } else {
+                            m[c] * fc[c]
+                        };
                     }
-                }
-                l
-            },
+                    l
+                },
+                // S3: ΔL from ΔF_fit, ΔF_c and ψ(c) = (max(0, μ + ρc)² − μ²)/(2ρ) by ΔF_c·(u + u′)/2 where
+                // u = μ + ρc and u′ = u + ρΔF_c are both > 0
+                |x: &[f64], d: &[f64], sw: &mut SmoothWorkspace| {
+                    let fc = so.f_comp(x);
+                    let dv = so.delta(x, d, (0.0, 0.0), sw);
+                    let dc: Vec<f64> = match so.vary() {
+                        Vary::Alpha => vec![dv.f_alpha + dv.f_beta],
+                        Vary::AlphaBeta => vec![dv.f_alpha, dv.f_beta],
+                    };
+                    let mut l = dv.fit;
+                    for c in 0..k {
+                        l += if active[c] {
+                            let u = m[c] + r[c] * (fc[c] - eps[c]);
+                            let u1 = u + r[c] * dc[c];
+                            if u > 0.0 && u1 > 0.0 {
+                                dc[c] * (0.5 * (u + u1))
+                            } else if u <= 0.0 && u1 <= 0.0 {
+                                0.0
+                            } else {
+                                (u1.max(0.0) * u1.max(0.0) - u.max(0.0) * u.max(0.0)) / (2.0 * r[c])
+                            }
+                        } else {
+                            m[c] * dc[c]
+                        };
+                    }
+                    l
+                },
+            ),
             s.max_iter,
             stop,
             sw,

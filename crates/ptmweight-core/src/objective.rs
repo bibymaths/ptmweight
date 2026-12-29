@@ -492,6 +492,87 @@ impl Objective {
         f
     }
 
+    /// Spec §6 S3: the difference of the data term and the derivative penalty for ŷ → ŷ + Δŷ, from per-term
+    /// differences (`ops::resid_delta`; the derivative penalty's e² by Δe(2e + Δe)), never forming F.
+    pub(crate) fn fit_delta(&self, yhat: &[f64], dyhat: &[f64], rows: &mut [f64]) -> f64 {
+        let l = &self.layer;
+        let (nt, t, tp) = (l.n_targets(), l.t, l.tp);
+        ops::resid_delta(self.kernel, &l.y, yhat, dyhat, &self.w, self.rho, tp, rows);
+        let mut f = rows.iter().sum::<f64>() * self.inv_c;
+        if let Some(d) = &self.derivative {
+            let c = d.strength * self.scale / ((nt * (t - 1)) as f64 * d.variance);
+            let mut acc = 0.0;
+            for k in 0..nt {
+                let (y, e) = (&yhat[k * tp..k * tp + t], &dyhat[k * tp..k * tp + t]);
+                for i in 0..t - 1 {
+                    let r = d.slopes[k * (t - 1) + i] - (y[i + 1] - y[i]) / d.dtau[i];
+                    let dr = -((e[i + 1] - e[i]) / d.dtau[i]);
+                    acc += dr * (2.0 * r + dr);
+                }
+            }
+            f += acc * c;
+        }
+        f
+    }
+
+    /// Spec §6 S3: the difference of the penalties for θ → θ + d: the quadratic terms by Δ(2x + Δ) (x the offset
+    /// from the term's centre), TFOpt's |β| by sign(β)·Δβ where β and β + Δβ share a sign (else |β′| − |β|).
+    pub(crate) fn penalties_delta(&self, theta: &[f64], d: &[f64]) -> f64 {
+        let l = &self.layer;
+        let nt = l.n_targets();
+        let sq = |x: f64, dx: f64| dx * (2.0 * x + dx);
+        let mut out = 0.0;
+        if let Some((l1, l2, _)) = self.tf_reg {
+            let (mut s1, mut s2) = (0.0, 0.0);
+            for (&b, &db) in theta[l.n_alpha()..].iter().zip(&d[l.n_alpha()..]) {
+                let b1 = b + db;
+                s1 += if (b >= 0.0) == (b1 >= 0.0) {
+                    if b >= 0.0 {
+                        db
+                    } else {
+                        -db
+                    }
+                } else {
+                    b1.abs() - b.abs()
+                };
+                s2 += sq(b, db);
+            }
+            out += self.scale * (l1 * s1 + l2 * s2);
+        }
+        if let Some((strength, mean)) = &self.settings.alpha_prior {
+            let c = strength / nt as f64;
+            let acc: f64 = mean
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| m.is_finite())
+                .map(|(e, m)| sq(theta[e] - m, d[e]))
+                .sum();
+            out += c * acc;
+        }
+        if let Some(lam) = self.settings.alpha_uniform {
+            let c = lam * self.scale / nt as f64;
+            let acc: f64 = self
+                .alpha_target
+                .iter()
+                .enumerate()
+                .filter_map(|(e, tgt)| tgt.map(|tgt| sq(theta[e] - tgt, d[e])))
+                .sum();
+            out += c * acc;
+        }
+        if let Some(lam) = self.settings.beta_uniform {
+            let c = lam * self.scale / self.n_multi.max(1) as f64;
+            let mut acc = 0.0;
+            for j in 0..l.regulators.len() {
+                let (p0, p1) = (l.beta_ptr[j], l.beta_ptr[j + 1]);
+                for p in p0..p1 {
+                    acc += sq(theta[p] - 1.0 / (p1 - p0) as f64, d[p]);
+                }
+            }
+            out += c * acc;
+        }
+        out
+    }
+
     /// The penalties on θ (our static layout), in closed form; each gradient entry is scaled by `gscale` and added
     /// to `grad`. With `no_l1_grad`, TFOpt's L1 term on β is left out of the gradient (the proximal step of the
     /// smooth mode takes it); its value is always counted.

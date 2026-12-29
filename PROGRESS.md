@@ -169,6 +169,21 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R105 (A8 layer under R104; committed before the noisy run): R104's (b) shows why R97 and other layers fail. At
+  the front's free end the estimate is the exact fit with the smallest F_α, so α comes back only if the truth passes
+  that problem's KKT test: F_α's gradient at every time must lie in span{X(tₘ), 1}. Two consequences fixed the
+  design: (1) a target's non-switching regulators must agree at the times where its ramp bends (with the switch's
+  change shared equally among them); (2) F_α = Σ (Δα/Δτ)² is flat for steps ∝ Δτ², so the ramp's steps are spaced
+  so (`Ramp::Penalty`), not equally per time index as in R97. It stays piecewise linear, in the coordinate the
+  penalty measures rather than in t; R97's ramp was linear in the index, not in t, either. Candidates tried, on
+  (a) and (b) only (KinOpt preset, noiseless): R97 (a 7.4, b 0.123); 4 edges per target on R97's series, ramp 3 or 6
+  steps (b 0.106, 0.091); 4 edges on six distinct shapes (a 13.3, b 0.136, 0.119); regulators split into switching
+  {0, 1} and others {2-5} that agree at the bend times, index ramps (a 29.4, b 0.048); three more choices of the
+  others' shapes (a 23.0, 20.2, 9.2); the last with the penalty ramp passes (a 9.2, b 2e-6 KinOpt, 2e-7 TFOpt) and
+  is `synthetic::design` (results `gates/results/a8_recoverability.json`). 48 edges, so the top quartile is the 12
+  switching edges exactly. The benches stay on the R97 layer (`synthetic::r97`), so docs/BENCHMARKS.md still
+  describes what ran. Cost if wrong: the layer is built so that the truth is the penalty's own choice; A8 then tests
+  noise and CV selection, not whether real α(t) is the smoothest explanation of real data (it need not be).
 - R103 (smooth figures; owner's decision 2026-12-29): R29 left out KinOpt's t-SNE and TFOpt's PCA as static
   figures; in smooth mode a weight is a curve, so the owner chose four embedding figures, each by PCA, t-SNE and
   UMAP, with the raso crates (spec §6 "Figures"). The crates are built without their rayon feature and seeded

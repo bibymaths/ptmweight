@@ -1,0 +1,26 @@
+{
+  "rule": "R104",
+  "a8": {
+    "condition": 9.231145097994949,
+    "condition_max": 10.0,
+    "best_front_rmse": {
+      "kinopt": 2.115097241314006e-6,
+      "tfopt": 2.2080284100820894e-7
+    },
+    "rmse_max": 0.01,
+    "n_edges": 48,
+    "pass": true
+  },
+  "r97": {
+    "condition": 7.400219391656475,
+    "condition_max": 10.0,
+    "best_front_rmse": {
+      "kinopt": 0.1233712844221751,
+      "tfopt": 0.12337121087012352
+    },
+    "rmse_max": 0.01,
+    "n_edges": 72,
+    "pass": false
+  },
+  "command": "cargo test -p ptmweight-core --release --test a8 the_a8_layer_is_recoverable"
+}

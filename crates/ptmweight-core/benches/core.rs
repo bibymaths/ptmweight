@@ -1,5 +1,5 @@
 //! Criterion benches (docs/plan.md task 11): the kernels, the static objective, the smooth Φ and a whole static
-//! solve, on the invented layer of `synthetic::layer` (12 targets, 72 edges, 10 times). Per available kernel where
+//! solve, on the invented R97 layer of `synthetic::r97` (12 targets, 72 edges, 10 times). Per available kernel where
 //! the kernel matters. End-to-end runs against the Python tools are gate A11 (`gates/a11_speed.py`).
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 use ptmweight_core::config::KinoptConfig;
@@ -14,7 +14,7 @@ fn fit() -> (StaticFit, KinoptConfig) {
     let cfg = KinoptConfig::from_toml_table(&text.parse().unwrap())
         .unwrap()
         .0;
-    let f = kinopt_fit(&cfg, synthetic::layer(1).layer, None).unwrap();
+    let f = kinopt_fit(&cfg, synthetic::r97(1).layer, None).unwrap();
     (f, cfg)
 }
 

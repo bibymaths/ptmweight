@@ -1,6 +1,7 @@
 //! Gate A8 (synthetic recovery, ACCEPTANCE): on the invented layer of `synthetic::layer` the CV-selected α(t) has RMSE
 //! ≤ 0.05 against the truth, the switching edges rank in the top quartile of the edges' total variation, and the
-//! static RMSE is larger than the smooth one. Both presets, their defaults, `weight_time_mode = "smooth"`.
+//! static RMSE is larger than the smooth one. Both presets, their defaults, `weight_time_mode = "smooth"`. The layer
+//! meets R104's recoverability rule (tests below); the R97 layer, which does not, is `synthetic::r97`.
 #![cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 use std::time::Instant;
@@ -11,14 +12,14 @@ use ptmweight_core::smooth::front::{front, FrontSettings};
 use ptmweight_core::smooth::objective::SmoothObjective;
 use ptmweight_core::smooth::select::{select, variation, SelectRule};
 use ptmweight_core::solve::solve_static;
-use ptmweight_core::synthetic;
+use ptmweight_core::synthetic::{self, Design, Synthetic};
 use serde_json::json;
 
 const SEED: u64 = 1;
 const RMSE_MAX: f64 = 0.05;
 
-fn case(preset: &str) -> (StaticFit, WeightTimeConfig, FrontSettings) {
-    let syn = synthetic::layer(SEED);
+fn case(preset: &str, syn: &Synthetic) -> (StaticFit, WeightTimeConfig, FrontSettings) {
+    let syn = syn.clone();
     let text = "time_unit = \"min\"\nvalue_type = \"linear_fc\"\nweight_time_mode = \"smooth\"\n";
     match preset {
         "kinopt" => {
@@ -38,10 +39,35 @@ fn case(preset: &str) -> (StaticFit, WeightTimeConfig, FrontSettings) {
     }
 }
 
+/// The front of a layer and its α RMSE against the truth at each point.
+fn front_rmse(preset: &str, syn: &Synthetic) -> Vec<f64> {
+    let (fit, wt, settings) = case(preset, syn);
+    let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    let best = sol.selected();
+    let mut so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, &wt).unwrap();
+    let f = front(&mut so, &best.x, best.kkt.passed, &settings, None);
+    f.points
+        .iter()
+        .map(|p| {
+            let (mut se, mut n, mut e) = (0.0, 0.0, 0);
+            for ak in &syn.alpha {
+                for akj in ak {
+                    for (m, &truth) in akj.iter().enumerate() {
+                        se += (p.theta[so.index_at(e, m)] - truth).powi(2);
+                        n += 1.0;
+                    }
+                    e += 1;
+                }
+            }
+            (se / n).sqrt()
+        })
+        .collect()
+}
+
 fn run(preset: &str) -> (bool, serde_json::Value) {
     let syn = synthetic::layer(SEED);
     let clock = Instant::now();
-    let (fit, wt, settings) = case(preset);
+    let (fit, wt, settings) = case(preset, &syn);
     let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
     let best = sol.selected();
     let mut so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, &wt).unwrap();
@@ -58,12 +84,22 @@ fn run(preset: &str) -> (bool, serde_json::Value) {
     assert_eq!(s.rule, SelectRule::Cv);
     let p = &f.points[s.index];
     let t = so.n_times();
-    let n_edges = synthetic::N_TARGETS * synthetic::N_REGULATORS;
+    let n_edges = syn.n_edges();
+    // the first edge of each target
+    let first: Vec<usize> = syn
+        .alpha
+        .iter()
+        .scan(0, |e, a| {
+            let f = *e;
+            *e += a.len();
+            Some(f)
+        })
+        .collect();
     // RMSE of α over every edge and time: the chosen point, and the static solution tiled
     let (mut se_smooth, mut se_static) = (0.0, 0.0);
     for (k, ak) in syn.alpha.iter().enumerate() {
         for (j, akj) in ak.iter().enumerate() {
-            let e = k * synthetic::N_REGULATORS + j;
+            let e = first[k] + j;
             for (m, &truth) in akj.iter().enumerate() {
                 se_smooth += (p.theta[so.index_at(e, m)] - truth).powi(2);
                 se_static += (best.x[e] - truth).powi(2);
@@ -80,7 +116,7 @@ fn run(preset: &str) -> (bool, serde_json::Value) {
     let quartile = n_edges.div_ceil(4);
     let ranks: Vec<usize> = (0..synthetic::N_TARGETS)
         .map(|k| {
-            let e = k * synthetic::N_REGULATORS + syn.switching[k];
+            let e = first[k] + syn.switching[k];
             tv.iter().filter(|&&v| v >= tv[e]).count()
         })
         .collect();
@@ -120,6 +156,7 @@ fn the_synthetic_truth_is_on_the_simplex_and_switches_once() {
     assert_eq!(syn.layer.times.len(), 10);
     assert_eq!(syn.layer.targets.len(), 12);
     assert_eq!(syn.layer.regulators.len(), 6);
+    assert_eq!(syn.n_edges(), 48);
     for (k, a) in syn.alpha.iter().enumerate() {
         for m in 0..10 {
             let s: f64 = a.iter().map(|e| e[m]).sum();
@@ -132,4 +169,45 @@ fn the_synthetic_truth_is_on_the_simplex_and_switches_once() {
     }
     assert!(syn.sigma > 0.0);
     assert!(syn.layer.observed.iter().flatten().all(|&v| v > 0.0));
+}
+
+/// R104 (a) and (b) for a design: its condition number, and per preset the best α RMSE over the front of its noiseless
+/// layer.
+fn recoverability(d: &Design) -> serde_json::Value {
+    let mut quiet = d.clone();
+    quiet.noise = 0.0;
+    let syn = synthetic::build(&quiet, SEED);
+    let best = |p: &str| {
+        front_rmse(p, &syn)
+            .into_iter()
+            .fold(f64::INFINITY, f64::min)
+    };
+    let cond = synthetic::condition(d);
+    let (k, t) = (best("kinopt"), best("tfopt"));
+    json!({"condition": cond, "condition_max": COND_MAX, "best_front_rmse": {"kinopt": k, "tfopt": t},
+           "rmse_max": ORACLE_MAX, "n_edges": syn.n_edges(),
+           "pass": cond <= COND_MAX && k <= ORACLE_MAX && t <= ORACLE_MAX})
+}
+
+const COND_MAX: f64 = 10.0;
+const ORACLE_MAX: f64 = RMSE_MAX / 5.0;
+
+/// R104: the A8 layer meets the recoverability rule; the R97 layer's result is reported beside it.
+#[test]
+fn the_a8_layer_is_recoverable() {
+    let a8 = recoverability(&synthetic::design());
+    let r97 = recoverability(&synthetic::r97_design());
+    let out = json!({
+        "rule": "R104", "a8": a8, "r97": r97,
+        "command": "cargo test -p ptmweight-core --release --test a8 the_a8_layer_is_recoverable",
+    });
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../gates/results/a8_recoverability.json");
+    std::fs::write(&path, serde_json::to_string_pretty(&out).unwrap() + "\n").unwrap();
+    assert_eq!(
+        a8["pass"],
+        true,
+        "{}",
+        serde_json::to_string_pretty(&out).unwrap()
+    );
 }

@@ -261,6 +261,11 @@ impl Objective {
         (&self.w, self.inv_c)
     }
 
+    /// The per-point loss ρ of the data term.
+    pub(crate) fn rho(&self) -> Rho {
+        self.rho
+    }
+
     pub(crate) fn has_tf_reg(&self) -> bool {
         self.tf_reg.is_some()
     }

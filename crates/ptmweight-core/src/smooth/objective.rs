@@ -146,6 +146,30 @@ impl SmoothObjective {
             Vary::Alpha
         };
         let tau = time_coordinate(&l.times, &wt.metric);
+        Self::with_tau(obj, geometry, vary, tau)
+    }
+
+    /// The cross-validation fold without time index `m` (spec §6 Selection): the static objective rebuilt on the
+    /// layer without that time (its normaliser and penalties from the kept data, the same settings and kernel), τ
+    /// the full design's without τₘ (so S5's t₁ does not move), the same blocks and bounds. Scales are not set.
+    pub fn fold(&self, m: usize, geometry: &Geometry) -> Result<Self, String> {
+        let layer = self.obj.layer().without_time(m);
+        let obj = Objective::new(layer, self.obj.settings().clone())
+            .map_err(|e| format!("cross-validation without time {m}: {e}"))?
+            .with_kernel(self.obj.kernel());
+        let mut tau = self.tau.clone();
+        tau.remove(m);
+        Self::with_tau(obj, geometry, self.vary, tau)
+    }
+
+    fn with_tau(
+        obj: Objective,
+        geometry: &Geometry,
+        vary: Vary,
+        tau: Vec<f64>,
+    ) -> Result<Self, String> {
+        let l = obj.layer();
+        let t = l.t;
         let dtau: Vec<f64> = tau.windows(2).map(|p| p[1] - p[0]).collect();
         if dtau.iter().any(|d| !(d.is_finite() && *d > 0.0)) {
             return Err("weight_time_mode = 'smooth' needs increasing time points".into());
@@ -270,6 +294,11 @@ impl SmoothObjective {
                 Vary::Alpha => self.n_alpha * t + q,
             }
         }
+    }
+
+    /// The entry of Θ that holds static parameter `p` at time index `m` (a shared β: its one entry).
+    pub fn index_at(&self, p: usize, m: usize) -> usize {
+        self.at(p, m)
     }
 
     fn at(&self, p: usize, m: usize) -> usize {

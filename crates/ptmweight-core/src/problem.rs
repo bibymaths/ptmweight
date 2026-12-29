@@ -119,6 +119,39 @@ impl Layer {
         })
     }
 
+    /// The layer without time index `m` (the cross-validation folds of the smooth mode, spec §6 Selection): every
+    /// series loses its value at `m` and is padded again.
+    pub fn without_time(&self, m: usize) -> Layer {
+        assert!(m < self.t, "time index {m} of {}", self.t);
+        let t = self.t - 1;
+        let tp = t.div_ceil(W) * W;
+        let drop = |rows: &[f64]| {
+            let mut out = Vec::with_capacity(rows.len() / self.tp * tp);
+            for row in rows.chunks(self.tp) {
+                let kept: Vec<f64> = (0..self.t).filter(|&i| i != m).map(|i| row[i]).collect();
+                pad(&kept, tp, &mut out);
+            }
+            out
+        };
+        let mut times = self.times.clone();
+        times.remove(m);
+        Layer {
+            times,
+            t,
+            tp,
+            targets: self.targets.clone(),
+            regulators: self.regulators.clone(),
+            component_names: self.component_names.clone(),
+            y: drop(&self.y),
+            x: drop(&self.x),
+            edge_ptr: self.edge_ptr.clone(),
+            edge_reg: self.edge_reg.clone(),
+            comp_ptr: self.comp_ptr.clone(),
+            beta_ptr: self.beta_ptr.clone(),
+            baseline_share: self.baseline_share,
+        }
+    }
+
     /// Number of α (and b) parameters.
     pub fn n_alpha(&self) -> usize {
         self.beta_ptr[0]

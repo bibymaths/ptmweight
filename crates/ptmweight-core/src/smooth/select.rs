@@ -74,10 +74,8 @@ pub struct Selection {
     pub index: usize,
     /// Per front point (cv; empty for knee).
     pub cv: Vec<CvScore>,
-    /// Elementwise band of Θ at the chosen point, and the number of starts in it.
-    pub lo: Vec<f64>,
-    pub hi: Vec<f64>,
-    pub band_starts: usize,
+    /// Θ of the accepted starts of the chosen point (the band), the point's own Θ last.
+    pub band: Vec<Vec<f64>>,
     pub warnings: Vec<Warning>,
 }
 
@@ -182,15 +180,21 @@ pub fn cv_scores(
         fo.set_scales(sc);
         fold_so.push(fo);
     }
+    // each fold's static solution (one SLSQP start from the full static solution, on the fold's data): the λ = ∞
+    // refit, and the warm start of every finite point's refit, so that no refit starts from Θ fitted to the
+    // left-out time (ruling R93)
+    let fold_static: Vec<(Vec<f64>, bool)> = par_map(&fold_so, |fo| {
+        let o = solve_start(fo.objective(), geometry, 0, theta_static, rule);
+        let ok = o.kkt.passed;
+        (o.x, ok)
+    });
     let jobs: Vec<(usize, usize)> = (0..f.points.len())
         .flat_map(|i| (0..ms.len()).map(move |j| (i, j)))
         .collect();
     let runs: Vec<(f64, bool)> = par_map(&jobs, |&(i, j)| {
         let (m, fo, p) = (ms[j], &fold_so[j], &f.points[i]);
         let (theta, kkt) = if p.lambda_alpha.is_infinite() {
-            let o = solve_start(fo.objective(), geometry, 0, theta_static, rule);
-            let ok = o.kkt.passed;
-            (o.x, ok)
+            fold_static[j].clone()
         } else {
             let sc = fo.scales().expect("fold scales");
             let lam = |lh: f64, c: f64| if c > 0.0 { lh * sc.c_fit / c } else { 0.0 };
@@ -199,7 +203,7 @@ pub fn cv_scores(
                 lam(p.lambda_hat_beta, sc.c_beta),
             );
             let mut sw = fo.workspace();
-            let x0 = drop_time(so, fo, &p.theta, m);
+            let x0 = fo.tile(&fold_static[j].0);
             let r = fo.solve(&x0, lam, &mut sw);
             let ok = r.status == SpgStatus::Converged || r.pg <= r.tol.max(fo.pg_floor(&r.x, lam));
             (interpolate(fo, &r.x, m, so.tau()), ok)
@@ -219,15 +223,10 @@ pub fn cv_scores(
         .collect())
 }
 
-/// Elementwise min/max of Θ over the accepted starts of point `i` (the static solve's at λ = ∞).
-pub fn band(
-    so: &SmoothObjective,
-    f: &Front,
-    i: usize,
-    sol: &Solution,
-) -> (Vec<f64>, Vec<f64>, usize) {
+/// Θ of the accepted starts of point `i` (the static solve's at λ = ∞, tiled), the point's own Θ last.
+pub fn band_thetas(so: &SmoothObjective, f: &Front, i: usize, sol: &Solution) -> Vec<Vec<f64>> {
     let p = &f.points[i];
-    let thetas: Vec<Vec<f64>> = if p.starts.is_empty() {
+    if p.starts.is_empty() {
         let best = sol.selected().fun;
         let mut v: Vec<Vec<f64>> = sol
             .outcomes
@@ -261,7 +260,18 @@ pub fn band(
             .collect();
         v.push(p.theta.clone());
         v
-    };
+    }
+}
+
+/// Elementwise min/max of Θ over the accepted starts of point `i`, and their number (the point itself not counted).
+pub fn band(
+    so: &SmoothObjective,
+    f: &Front,
+    i: usize,
+    sol: &Solution,
+) -> (Vec<f64>, Vec<f64>, usize) {
+    let p = &f.points[i];
+    let thetas = band_thetas(so, f, i, sol);
     let n = p.theta.len();
     let (mut lo, mut hi) = (p.theta.clone(), p.theta.clone());
     for t in &thetas {
@@ -322,14 +332,11 @@ pub fn select(
             }
         },
     };
-    let (lo, hi, band_starts) = band(so, f, index, sol);
     Selection {
         rule: select_rule,
         index,
         cv,
-        lo,
-        hi,
-        band_starts,
+        band: band_thetas(so, f, index, sol),
         warnings,
     }
 }

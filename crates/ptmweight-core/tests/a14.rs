@@ -165,24 +165,43 @@ fn diff(a: f64, b: f64) -> f64 {
 fn compare(a: &Front, b: &Front) -> serde_json::Value {
     let same = a.points.len() == b.points.len();
     let (mut dl, mut du, mut dv, mut dt) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    // the points over the tolerance, with their λ̂ and whether both runs passed the KKT test there
+    let mut over = Vec::new();
     if same {
         for (p, q) in a.points.iter().zip(&b.points) {
-            dl = dl
-                .max(diff(p.lambda_hat_alpha, q.lambda_hat_alpha))
+            let pl = diff(p.lambda_hat_alpha, q.lambda_hat_alpha)
                 .max(diff(p.lambda_hat_beta, q.lambda_hat_beta));
-            du = du.max(diff(p.u, q.u));
-            dv = dv
-                .max(diff(p.v_alpha, q.v_alpha))
-                .max(diff(p.v_beta, q.v_beta));
-            for (x, y) in p.theta.iter().zip(&q.theta) {
-                dt = dt.max(diff(*x, *y));
+            let pu = diff(p.u, q.u);
+            let pv = diff(p.v_alpha, q.v_alpha).max(diff(p.v_beta, q.v_beta));
+            let pt = p
+                .theta
+                .iter()
+                .zip(&q.theta)
+                .fold(0.0f64, |m, (x, y)| m.max(diff(*x, *y)));
+            (dl, du, dv, dt) = (dl.max(pl), du.max(pu), dv.max(pv), dt.max(pt));
+            if pl.max(pu).max(pv).max(pt) > TOL {
+                over.push(serde_json::json!({
+                    "lambda_hat": [p.lambda_hat_alpha, p.lambda_hat_beta], "source": p.source.as_str(),
+                    "d_u": pu, "d_v": pv, "d_theta": pt, "kkt_passed": [p.kkt_passed, q.kkt_passed],
+                }));
             }
         }
     }
     let pass = same && dl <= TOL && du <= TOL && dv <= TOL && dt <= TOL;
+    let not_kkt = over
+        .iter()
+        .filter(|o| {
+            o["kkt_passed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| !v.as_bool().unwrap())
+        })
+        .count();
     serde_json::json!({
         "points": [a.points.len(), b.points.len()], "same_number_of_points": same,
-        "max_abs_lambda_hat": dl, "max_abs_u": du, "max_abs_v": dv, "max_abs_theta": dt, "pass": pass,
+        "max_abs_lambda_hat": dl, "max_abs_u": du, "max_abs_v": dv, "max_abs_theta": dt,
+        "points_over_tol": over.len(), "over_tol_without_kkt_pass": not_kkt, "over_tol": over, "pass": pass,
     })
 }
 
@@ -234,7 +253,15 @@ fn gate_a14() {
             if !r["pass"].as_bool().unwrap() {
                 fails.push(format!("{preset} [{settings}] {}", v.name));
             }
-            eprintln!("{r}");
+            eprintln!(
+                "{} {} [{}]: over tol {} (no KKT pass {}), max |Δθ| {:e}",
+                r["preset"],
+                r["variant"],
+                settings.replace('\n', " "),
+                r["points_over_tol"],
+                r["over_tol_without_kkt_pass"],
+                r["max_abs_theta"].as_f64().unwrap()
+            );
             rows.push(r);
         }
     }

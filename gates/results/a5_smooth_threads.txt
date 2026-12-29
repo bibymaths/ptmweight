@@ -1,0 +1,6 @@
+A5 smooth fronts, threads 1/2/7, Intel Xeon E5-2687W v4, cargo test -p ptmweight-core --release --test smooth fronts_do_not_depend_on_the_thread_count
+kinopt : 13714 words bit-identical for 1, 2, 7 threads
+weight_time_max_points = 40: 10856 words bit-identical for 1, 2, 7 threads
+tfopt : 27737 words bit-identical for 1, 2, 7 threads
+weight_time_max_points = 40: 26300 words bit-identical for 1, 2, 7 threads
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 311.29s

@@ -216,3 +216,65 @@ fn gates_a7_a9() {
     assert!(a7_fail.is_empty(), "A7 fails: {a7_fail:?}");
     assert!(a9_fail.is_empty(), "A9 fails: {a9_fail:?}");
 }
+
+/// Every bit of a front (points, starts, fills): λ̂, λ, ε, F, u, v, Θ, Φ and pg of every start.
+fn front_bits(f: &ptmweight_core::smooth::front::Front) -> Vec<u64> {
+    let mut out = vec![f.points.len() as u64];
+    for p in &f.points {
+        for v in [
+            p.lambda_hat_alpha,
+            p.lambda_hat_beta,
+            p.lambda_alpha,
+            p.lambda_beta,
+            p.eps_alpha,
+            p.eps_beta,
+            p.fit,
+            p.u,
+            p.v_alpha,
+            p.v_beta,
+        ] {
+            out.push(v.to_bits());
+        }
+        out.extend(p.theta.iter().map(|v| v.to_bits()));
+        for s in &p.starts {
+            out.extend(s.theta.iter().map(|v| v.to_bits()));
+            out.extend([s.value.phi.to_bits(), s.pg.to_bits(), s.iterations as u64]);
+        }
+    }
+    out
+}
+
+/// A5 for the smooth mode: the adaptive fronts (S2), 1-D and 2-D, are bit-identical for 1, 2 and 7 threads (the
+/// insertion order is fixed by the front, the parallel solves of a pass depend only on the front before it).
+#[test]
+fn fronts_do_not_depend_on_the_thread_count() {
+    for mk in [
+        || kinopt_case(""),
+        || kinopt_case("weight_time_vary = \"alpha_beta\"\nweight_time_max_points = 40"),
+        || tfopt_case(""),
+        || tfopt_case("weight_time_vary = \"alpha_beta\"\nweight_time_max_points = 40"),
+    ] {
+        let run = |threads: usize| {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap();
+            pool.install(|| {
+                let mut c = mk();
+                let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
+                (c.name, front_bits(&f))
+            })
+        };
+        let (name, want) = run(1);
+        for threads in [2, 7] {
+            assert!(
+                run(threads).1 == want,
+                "{name}: {threads} threads differ from 1"
+            );
+        }
+        eprintln!(
+            "{name}: {} words bit-identical for 1, 2, 7 threads",
+            want.len()
+        );
+    }
+}

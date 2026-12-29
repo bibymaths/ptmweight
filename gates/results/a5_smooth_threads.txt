@@ -1,7 +1,6 @@
-A5 smooth fronts, threads 1/2/7, Intel Xeon E5-2687W v4, commit c5778de (projected Newton refinement, R66 re-solves, fills with perturbed starts, caps 128/2500), cargo test -p ptmweight-core --release --test smooth fronts_do_not_depend_on_the_thread_count
+A5 smooth fronts, threads 1/2/7, Intel Xeon E5-2687W v4, commit 10a90a5 (projected Newton refinement, R66 re-solves, fills with perturbed starts, caps 128/2500), cargo test -p ptmweight-core --release --test smooth fronts_do_not_depend_on_the_thread_count
 kinopt : 24347 words bit-identical for 1, 2, 7 threads
 weight_time_max_points = 40: 10856 words bit-identical for 1, 2, 7 threads
 tfopt : 55833 words bit-identical for 1, 2, 7 threads
 weight_time_max_points = 40: 27027 words bit-identical for 1, 2, 7 threads
-test fronts_do_not_depend_on_the_thread_count has been running for over 60 seconds
 test fronts_do_not_depend_on_the_thread_count ... ok

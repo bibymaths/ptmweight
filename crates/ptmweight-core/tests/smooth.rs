@@ -362,3 +362,55 @@ fn starts_at_the_same_minimum_select_the_lowest_id_at_any_scale() {
         assert_eq!(s(&[(1.0 + 1e-12, false), (1.0, false)]), 0);
     }
 }
+
+/// Ruling R87 (spec §6, orthant projection at the L1 kink): at points of the TFOpt fixture's 2-D front (loss 5, L1 on
+/// β) where the plain two-metric direction was not a descent direction (a failed line search, branch smooth-2d-front
+/// 10a90a5), the refinement with the orthant projection converges to the A9 test.
+#[test]
+fn newton_with_the_orthant_projection_converges_at_the_kink() {
+    let mut c = tfopt_case("weight_time_vary = \"alpha_beta\"");
+    let text = std::fs::read_to_string(fixtures().join("tfopt/smooth_newton_kink.json")).unwrap();
+    let d: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let v: Vec<f64> = d["scales"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect();
+    c.so.set_scales(ptmweight_core::smooth::scale::Scales {
+        c_fit: v[0],
+        c_alpha: v[1],
+        c_beta: v[2],
+        s: v[3],
+        hess_inf_alpha: v[4],
+        hess_inf_beta: v[5],
+        directions: v[6] as usize,
+        power_steps: v[7] as usize,
+    });
+    for p in d["points"].as_array().unwrap() {
+        let x: Vec<f64> = p["theta"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect();
+        let lam = (p["la"].as_f64().unwrap(), p["lb"].as_f64().unwrap());
+        let mut sw = c.so.workspace();
+        let r = ptmweight_core::smooth::newton::refine(&c.so, &x, lam, None, &mut sw);
+        let floor = c.so.pg_floor(&r.x, lam);
+        eprintln!(
+            "lambda_hat ({}, {}): {:?} after {} iterations, pg {:e} (tol {:e}, floor {:e})",
+            p["lha"], p["lhb"], r.status, r.iterations, r.pg, r.tol, floor
+        );
+        assert!(
+            r.pg <= r.tol.max(floor),
+            "lambda_hat ({}, {}): {:?}, pg {:e} > max({:e}, {:e})",
+            p["lha"],
+            p["lhb"],
+            r.status,
+            r.pg,
+            r.tol,
+            floor
+        );
+    }
+}

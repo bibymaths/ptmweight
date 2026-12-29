@@ -151,9 +151,38 @@ pub struct SmoothStart {
     /// Projected Newton iterations after SPG reached its limit (R65; 0 when it did not run).
     pub newton_iterations: usize,
     pub status: SpgStatus,
-    /// pg ≤ max(pg_tol, pg_floor) (A9).
+    /// pg ≤ max(pg_tol, pg_floor).
     pub kkt_passed: bool,
+    /// Amendment 9's status (A9).
+    pub kkt_status: KktStatus,
 }
+
+/// A point's KKT status (ACCEPTANCE amendment 9): `Kkt` pg ≤ SPG_PG_TOL·max(S, ‖∇Φ‖∞); `Precision` otherwise, with
+/// pg ≤ PG_FLOOR or the ulp probe passing; `Fail` otherwise. A9 passes a point unless it is `Fail`. The solver's own
+/// decisions keep `kkt_passed`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KktStatus {
+    Kkt,
+    Precision,
+    Fail,
+}
+
+impl KktStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            KktStatus::Kkt => "kkt",
+            KktStatus::Precision => "precision",
+            KktStatus::Fail => "fail",
+        }
+    }
+    pub fn passed(self) -> bool {
+        self != KktStatus::Fail
+    }
+}
+
+/// Amendment 9's probe: C·ulp of Φ, the steps 2⁻ᵏ for k = 0..=PROBE_STEPS.
+pub const PROBE_C: f64 = 4.0;
+pub const PROBE_STEPS: i32 = 52;
 
 impl SmoothStart {
     /// The tolerance of the KKT verdict: max(pg_tol, pg_floor).
@@ -233,6 +262,8 @@ pub struct FrontPoint {
     pub v_alpha: f64,
     pub v_beta: f64,
     pub kkt_passed: bool,
+    /// Amendment 9's status (A9).
+    pub kkt_status: KktStatus,
     pub source: Source,
     /// The point's Θ (its selected start).
     pub theta: Vec<f64>,
@@ -352,9 +383,11 @@ impl SmoothObjective {
     ) -> SmoothStart {
         let value = self.eval(&res.x, lam, None, sw);
         let floor = self.pg_floor(&res.x, lam);
+        let kkt_status = self.kkt_status(&res.x, lam, res.pg, res.tol, floor, sw);
         SmoothStart {
             start_id: id,
             kkt_passed: res.pg <= res.tol.max(floor),
+            kkt_status,
             value,
             pg: res.pg,
             pg_tol: res.tol,
@@ -407,6 +440,55 @@ impl SmoothObjective {
     /// PG_FLOOR at x (amendment 5; 0 before the scales are set).
     pub fn pg_floor(&self, x: &[f64], lam: (f64, f64)) -> f64 {
         self.scales().map_or(0.0, |sc| sc.pg_floor(x, lam))
+    }
+
+    /// Amendment 9's status of x, given its pg, SPG_PG_TOL and PG_FLOOR.
+    pub fn kkt_status(
+        &self,
+        x: &[f64],
+        lam: (f64, f64),
+        pg: f64,
+        tol: f64,
+        floor: f64,
+        sw: &mut SmoothWorkspace,
+    ) -> KktStatus {
+        if pg <= tol {
+            KktStatus::Kkt
+        } else if pg <= floor || self.probe(x, lam, sw) {
+            KktStatus::Precision
+        } else {
+            KktStatus::Fail
+        }
+    }
+
+    /// Amendment 9's probe: no step s = 2⁻ᵏ (k = 0..=52) along d = P(x − ∇Φ) − x lowers Φ_λ (with h) by more than
+    /// 4 ulp of Φ_λ(x).
+    pub fn probe(&self, x: &[f64], lam: (f64, f64), sw: &mut SmoothWorkspace) -> bool {
+        let n = x.len();
+        let mut g = vec![0.0; n];
+        let v0 = self.eval(x, lam, Some(&mut g), sw);
+        let phi = |so: &Self, y: &[f64], sw: &mut SmoothWorkspace| {
+            so.eval(y, lam, None, sw).phi + so.h(y)
+        };
+        let f0 = v0.phi + self.h(x);
+        let (mut buf, mut p) = (vec![0.0; n], vec![0.0; n]);
+        pg_test(self.domain(), x, &g, &mut buf, &mut p, sw);
+        let ulp = |v: f64| {
+            let a = v.abs();
+            f64::from_bits(a.to_bits() + 1) - a
+        };
+        let bound = f0 - PROBE_C * ulp(f0);
+        let mut y = vec![0.0; n];
+        for k in 0..=PROBE_STEPS {
+            let step = 2f64.powi(-k);
+            for i in 0..n {
+                y[i] = x[i] + step * (p[i] - x[i]);
+            }
+            if phi(self, &y, sw) < bound {
+                return false;
+            }
+        }
+        true
     }
 
     /// The projected-gradient test of Φ_λ at x: (‖P(x − ∇Φ) − x‖∞, its tolerance).
@@ -519,6 +601,7 @@ fn point(lam: (f64, f64), source: Source, starts: Vec<SmoothStart>, selected: us
         f_alpha: s.value.f_alpha,
         f_beta: s.value.f_beta,
         kkt_passed: s.kkt_passed,
+        kkt_status: s.kkt_status,
         source,
         theta: s.theta.clone(),
         selected_start: Some(selected),
@@ -837,6 +920,12 @@ fn static_point(so: &SmoothObjective, x_inf: Vec<f64>, static_kkt: bool) -> Fron
         v_alpha: 0.0,
         v_beta: 0.0,
         kkt_passed: static_kkt,
+        // the λ = ∞ point is the static solution: its verdict is the static solve's (A7)
+        kkt_status: if static_kkt {
+            KktStatus::Kkt
+        } else {
+            KktStatus::Fail
+        },
         source: Source::Path,
         theta: x_inf,
         starts: Vec::new(),
@@ -1330,6 +1419,7 @@ fn resolve_dominated(
                 (p.eps_alpha, p.eps_beta) = (st.value.f_alpha, st.value.f_beta);
                 (p.fit, p.f_alpha, p.f_beta) = (st.value.fit, st.value.f_alpha, st.value.f_beta);
                 p.kkt_passed = st.kkt_passed;
+                p.kkt_status = st.kkt_status;
                 p.theta = st.theta.clone();
                 changed[i] = true;
             }
@@ -1489,6 +1579,7 @@ fn augmented_lagrangian(
     let mut st = so.start_from(0, res, lam, sw);
     let floor = so.pg_floor(&x, lam);
     (st.pg, st.pg_tol, st.pg_floor, st.kkt_passed) = (pg, tol, floor, pg <= tol.max(floor));
+    st.kkt_status = so.kkt_status(&x, lam, pg, tol, floor, sw);
     let gf = GapFill {
         eps_target: eps.to_vec(),
         outer_iterations: outer,

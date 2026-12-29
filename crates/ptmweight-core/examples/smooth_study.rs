@@ -65,14 +65,14 @@ fn main() {
     for p in f.points.iter().skip(1) {
         let sel = &p.starts[p.selected_start.unwrap()];
         let pl = polish(&so, p, &settings);
-        let pass = p.kkt_passed && pl.as_ref().is_none_or(|q| q.passed);
+        let pass = p.kkt_status.passed() && pl.as_ref().is_none_or(|q| q.passed);
         a9 &= pass;
         rows.push(json!({
             "source": p.source.as_str(), "lambda_hat_alpha": p.lambda_hat_alpha,
             "lambda_hat_beta": p.lambda_hat_beta, "lambda_alpha": p.lambda_alpha, "lambda_beta": p.lambda_beta,
             "eps_alpha": p.eps_alpha, "eps_beta": p.eps_beta, "F_fit": p.fit, "u": p.u, "v_alpha": p.v_alpha,
             "v_beta": p.v_beta, "pg": sel.pg, "pg_tol": sel.pg_tol, "pg_floor": sel.pg_floor, "pg_eff": sel.pg_eff(),
-            "kkt_passed": p.kkt_passed, "spg_status": sel.status.as_str(), "iterations": sel.iterations,
+            "kkt_passed": p.kkt_passed, "kkt_status": p.kkt_status.as_str(), "spg_status": sel.status.as_str(), "iterations": sel.iterations,
             "newton_iterations": sel.newton_iterations, "selected_start": sel.start_id,
             "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
             "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),

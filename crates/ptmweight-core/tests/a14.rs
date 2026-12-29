@@ -177,7 +177,9 @@ fn smooth(fit: StaticFit, wt: &ptmweight_core::config::WeightTimeConfig, s: Fron
         .points
         .iter()
         .enumerate()
-        .map(|(i, p)| p.kkt_passed && (i == 0 || polish(&so, p, &s).is_none_or(|q| q.passed)))
+        .map(|(i, p)| {
+            p.kkt_status.passed() && (i == 0 || polish(&so, p, &s).is_none_or(|q| q.passed))
+        })
         .collect();
     let tol = front
         .points

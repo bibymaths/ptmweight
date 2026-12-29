@@ -157,21 +157,21 @@ fn gates_a7_a9() {
             "F_fit_bits_equal_F_static": p0.fit.to_bits() == f_static.to_bits(), "static_kkt_passed": c.kkt,
             "pass": ok7,
         }));
-        // A9: every finite point passes the projected-gradient test; polished points |μ − λ| ≤ 1e-4 λ (μ from the point,
+        // A9: every finite point passes the KKT test (amendment 9: status kkt or precision); polished points |μ − λ| ≤ 1e-4 λ (μ from the point,
         // its residual bounded, SLSQP confirming; amendment 8)
         let mut rows = Vec::new();
         let mut ok9 = true;
         for p in f.points.iter().skip(1) {
             let sel = &p.starts[p.selected_start.unwrap()];
             let pl = polish(&c.so, p, &c.settings);
-            let pass = p.kkt_passed && pl.as_ref().is_none_or(|q| q.passed);
+            let pass = p.kkt_status.passed() && pl.as_ref().is_none_or(|q| q.passed);
             ok9 &= pass;
             rows.push(serde_json::json!({
                 "source": p.source.as_str(), "lambda_hat_alpha": p.lambda_hat_alpha,
                 "lambda_hat_beta": p.lambda_hat_beta, "lambda_alpha": p.lambda_alpha, "lambda_beta": p.lambda_beta,
                 "eps_alpha": p.eps_alpha, "eps_beta": p.eps_beta, "F_fit": p.fit, "u": p.u, "v_alpha": p.v_alpha,
                 "v_beta": p.v_beta, "pg": sel.pg, "pg_tol": sel.pg_tol, "pg_floor": sel.pg_floor,
-                "pg_eff": sel.pg_eff(), "kkt_passed": p.kkt_passed,
+                "pg_eff": sel.pg_eff(), "kkt_passed": p.kkt_passed, "kkt_status": p.kkt_status.as_str(),
                 "spg_status": sel.status.as_str(), "spg_iterations": sel.iterations,
                 "newton_iterations": sel.newton_iterations,
                 "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
@@ -343,6 +343,11 @@ fn start(id: usize, phi: f64, kkt: bool) -> SmoothStart {
         newton_iterations: 0,
         status: ptmweight_core::smooth::spg::SpgStatus::Converged,
         kkt_passed: kkt,
+        kkt_status: if kkt {
+            ptmweight_core::smooth::front::KktStatus::Kkt
+        } else {
+            ptmweight_core::smooth::front::KktStatus::Fail
+        },
     }
 }
 
@@ -518,4 +523,149 @@ fn point_multipliers_meet_the_bound_at_the_kink_and_in_the_inf_norm() {
         }
     }
     assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// Amendment 9's probe accepts a converged point and rejects the same point moved off it: at a front point (status
+/// `kkt`), and at that point moved halfway to the static solution (no longer stationary), the status is `fail`.
+#[test]
+fn the_precision_probe_accepts_a_minimum_and_rejects_a_moved_point() {
+    let mut c = tfopt_case("");
+    c.settings.max_points = 3;
+    let f = front(&mut c.so, &c.theta, c.kkt, &c.settings, None);
+    let p = f.points.last().unwrap();
+    assert_eq!(p.kkt_status, ptmweight_core::smooth::front::KktStatus::Kkt);
+    let lam = (p.lambda_alpha, p.lambda_beta);
+    let mut sw = c.so.workspace();
+    assert!(
+        c.so.probe(&p.theta, lam, &mut sw),
+        "no descent at a minimum"
+    );
+    let stat = &f.points[0].theta;
+    let moved: Vec<f64> = p
+        .theta
+        .iter()
+        .zip(stat)
+        .map(|(a, b)| 0.5 * (a + b))
+        .collect();
+    let (pg, tol) = c.so.kkt(&moved, lam, &mut sw);
+    let floor = c.so.pg_floor(&moved, lam);
+    assert!(
+        !c.so.probe(&moved, lam, &mut sw),
+        "the probe finds the descent"
+    );
+    assert_eq!(
+        c.so.kkt_status(&moved, lam, pg, tol, floor, &mut sw),
+        ptmweight_core::smooth::front::KktStatus::Fail
+    );
+}
+
+// ---- issue #1 diagnostic (after fix 3, before fix 1): is the A9 residual near its bound cancellation in F_α?
+
+/// a + b exactly as (sum, error) (Knuth).
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let s = a + b;
+    let bb = s - a;
+    (s, (a - (s - bb)) + (b - bb))
+}
+
+/// a·b exactly as (product, error) (Dekker, no FMA).
+fn two_prod(a: f64, b: f64) -> (f64, f64) {
+    let split = |x: f64| {
+        let c = 134217729.0 * x;
+        let h = c - (c - x);
+        (h, x - h)
+    };
+    let p = a * b;
+    let ((ah, al), (bh, bl)) = (split(a), split(b));
+    (p, ((ah * bh - p) + ah * bl + al * bh) + al * bl)
+}
+
+type Dd = (f64, f64);
+fn dd_add(a: Dd, b: Dd) -> Dd {
+    let (s, e) = two_sum(a.0, b.0);
+    let (s, e2) = two_sum(s, e + a.1 + b.1);
+    (s, e2)
+}
+fn dd_mul_d(a: Dd, b: f64) -> Dd {
+    let (p, e) = two_prod(a.0, b);
+    two_sum(p, e + a.1 * b)
+}
+fn dd_div_d(a: Dd, b: f64) -> Dd {
+    let q = a.0 / b;
+    let (p, e) = two_prod(q, b);
+    let r = ((a.0 - p) - e + a.1) / b;
+    two_sum(q, r)
+}
+
+/// ∇(λ_α F_α + λ_β F_β) at x in double-double, rounded once per entry; and the count of the differences x(t+1) − x(t)
+/// that are inexact in double (an exact difference leaves nothing for double-double to recover).
+fn variation_grad_dd(so: &SmoothObjective, x: &[f64], lam: (f64, f64)) -> (Vec<f64>, usize, usize) {
+    let t = so.n_times();
+    let n_alpha = so.objective().layer().n_alpha();
+    let dtau = so.dtau();
+    let mut g: Vec<Dd> = vec![(0.0, 0.0); x.len()];
+    let (mut inexact, mut diffs) = (0, 0);
+    let rows: Vec<usize> = (0..x.len() / t).filter(|&p| !so.is_shared(p * t)).collect();
+    for (row, &p) in rows.iter().enumerate() {
+        let l = if row < n_alpha { lam.0 } else { lam.1 };
+        if l == 0.0 {
+            continue;
+        }
+        let r = p * t;
+        for m in 0..t - 1 {
+            let d = two_sum(x[r + m + 1], -x[r + m]);
+            diffs += 1;
+            inexact += (d.1 != 0.0) as usize;
+            let v = dd_div_d(d, dtau[m]);
+            let term = dd_mul_d(dd_div_d(v, dtau[m]), 2.0 * l);
+            g[r + m + 1] = dd_add(g[r + m + 1], term);
+            g[r + m] = dd_add(g[r + m], (-term.0, -term.1));
+        }
+    }
+    (g.iter().map(|v| v.0 + v.1).collect(), inexact, diffs)
+}
+
+/// Issue #1's diagnostic: at the front points nearest their A9 bound (pg / max(tol, floor)), recompute ∇F_α, ∇F_β
+/// in double-double and the pg test with them, nothing else changed. Writes gates/results/issue1_diagnostic.json.
+#[test]
+fn issue1_diagnostic_cancellation() {
+    use ptmweight_core::smooth::spg::pg_test;
+    let mut out = Vec::new();
+    for mut c in gate_cases() {
+        let f = front(&mut c.so, &c.theta, c.kkt, &c.settings, None);
+        let mut pts: Vec<_> = f.points.iter().skip(1).collect();
+        let ratio = |p: &&ptmweight_core::smooth::front::FrontPoint| {
+            let s = p.selected().unwrap();
+            s.pg / s.pg_eff()
+        };
+        pts.sort_by(|a, b| ratio(b).total_cmp(&ratio(a)));
+        let mut sw = c.so.workspace();
+        for p in pts.iter().take(5) {
+            let lam = (p.lambda_alpha, p.lambda_beta);
+            let x = &p.theta;
+            let n = x.len();
+            let mut g = vec![0.0; n];
+            c.so.eval(x, lam, Some(&mut g), &mut sw);
+            let (mut a, mut b) = (vec![0.0; n], vec![0.0; n]);
+            let (pg, tol) = pg_test(c.so.domain(), x, &g, &mut a, &mut b, &mut sw);
+            // the same with the variation part in double-double
+            let mut gf = vec![0.0; n];
+            c.so.eval(x, (0.0, 0.0), Some(&mut gf), &mut sw);
+            let (gv, inexact, diffs) = variation_grad_dd(&c.so, x, lam);
+            let gdd: Vec<f64> = gf.iter().zip(&gv).map(|(a, b)| a + b).collect();
+            let (pg_dd, _) = pg_test(c.so.domain(), x, &gdd, &mut a, &mut b, &mut sw);
+            let floor = c.so.pg_floor(x, lam);
+            out.push(serde_json::json!({
+                "case": c.name, "lambda_hat_alpha": p.lambda_hat_alpha, "lambda_hat_beta": p.lambda_hat_beta,
+                "source": p.source.as_str(), "pg": pg, "pg_double_double": pg_dd, "tol": tol, "floor": floor,
+                "ratio": pg / tol.max(floor), "kkt_status": p.kkt_status.as_str(),
+                "inexact_differences": inexact, "differences": diffs,
+            }));
+        }
+    }
+    write(
+        "issue1_diagnostic.json",
+        &serde_json::json!({"diagnostic": "issue #1, after fix 3", "cpu": cpu(), "points": out,
+            "command": "cargo test -p ptmweight-core --release --test smooth issue1_diagnostic_cancellation"}),
+    );
 }

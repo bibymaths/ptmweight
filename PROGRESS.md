@@ -125,6 +125,20 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R56-R63 (task 10c, wasm front end, merged ffe09df): R56 every input read and result write goes through `vfs`
+  (std::fs natively, an in-memory tree inside `with_memory`), so there is one set of writers; all front ends write
+  through `KinoptRun::write` / `TfoptRun::write`, the wasm job using setup + select where the CLI and wheel use
+  setup + solve. R57 workbooks are read from bytes with calamine (format by extension). R58 in memory the files live
+  under `/ptmweight`, the config at `/ptmweight/config.toml`. R59 settings only from the TOML; the options object has
+  only `createdUtc` (required: no clock in wasm), `kernel`, `png`; a TOML `n_jobs` has no effect in wasm. R60
+  rust_xlsxwriter's `wasm` feature (wasm32 only) is enabled because `Workbook::new` reads the clock; the value is
+  overwritten by the fixed 1980-01-01 time (R54), so no output depends on it; without it every wasm run panics.
+  R61 per-start results are fixed binary records (floats as bit patterns); `finish` consumes the job and refuses a set
+  unless every start is present once with its x0 bit-identical, so arrival order cannot change the selection.
+  R62 `runtime_s` is NaN in wasm. R63 plots stay in the wasm build; SVGs equal native except the runtime plot, PDFs
+  differ only in svg2pdf's font-subset tag (a hash over usize lengths, 32- vs 64-bit). Not done: a browser run,
+  wasm-opt, smooth-mode jobs per CV fold or front point; the wasm-bindgen CLI (0.2.130) is not pinned to the crate's
+  0.2.131. Sizes: 15,536,282 bytes after wasm-bindgen, 4.6 MB gzip -9.
 - R48-R55 (task 10b, Python wheel, merged 643c21c): R48 `.run()` fits and writes nothing, `.write(dir=None)` writes
   the CLI's files (spec §9 names write separately; cost: users expecting files after run). R49 `from_config` takes a
   file, `from_study` a folder; the wrong kind is refused naming the other. R50 `run()` overrides act like the CLI flags,

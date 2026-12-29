@@ -1,9 +1,10 @@
-//! Gate A14 (ACCEPTANCE, amendments 6 and 7): the smooth front is scale-free. On the smooth fixtures of both
+//! Gate A14 (ACCEPTANCE, amendments 6, 7 and 8): the smooth front is scale-free. On the smooth fixtures of both
 //! presets, defaults and `vary = "alpha_beta"`: (i) minutes → hours, (ii) the time design ×3, (iii) the observed data
 //! ×10 (TFOpt loss 0 and KinOpt base, `prediction_transform = "none"`) give the same front: the same number of
-//! points, every point's λ̂ within 1e-6 absolute, u and v within 1e-6 absolute at every point that passes A9 (the
-//! KKT test and, where polished, the multiplier check) in both runs, and the selected point's α(t) and β(t) within
-//! 1e-6 absolute; (iv) a layer with no time-varying direction gives the static point alone with its Warning. Writes
+//! points, every point's λ̂ within 1e-6 absolute, u and v within the point's solver-determined tolerance (amendment 8:
+//! max(1e-6, tol(run 1) + tol(run 2)), `tolerances`) at every point that passes A9 (the KKT test and, where
+//! polished, the multiplier check) in both runs, and the selected point's α(t) and β(t) within 1e-6 absolute; (iv) a
+//! layer with no time-varying direction gives the static point alone with its Warning. Writes
 //! gates/results/a14_scale_free.json.
 //!
 //! The selection rule (cv / knee, task 9d) is not built yet: the α(t), β(t) part is `not run` (amendment 7). Points
@@ -15,8 +16,9 @@ use std::path::{Path, PathBuf};
 use ptmweight_core::config::{KinoptConfig, TfoptConfig};
 use ptmweight_core::inputs::{kinopt, tfopt};
 use ptmweight_core::presets::{kinopt_fit, tfopt_fit, StaticFit};
-use ptmweight_core::smooth::front::{front, polish, Front, FrontSettings};
-use ptmweight_core::smooth::objective::SmoothObjective;
+use ptmweight_core::smooth::front::{front, polish, Front, FrontPoint, FrontSettings};
+use ptmweight_core::smooth::newton::{free_set, sensitivity};
+use ptmweight_core::smooth::objective::{SmoothObjective, Vary};
 use ptmweight_core::solve::solve_static;
 
 const TOL: f64 = 1e-6;
@@ -110,6 +112,60 @@ fn temp(name: &str) -> PathBuf {
 struct Run {
     front: Front,
     a9: Vec<bool>,
+    /// Per point: the amendment 8 tolerances [u, v_α, v_β] and whether its curvature is certified.
+    tol: Vec<([f64; 3], bool)>,
+}
+
+/// Amendment 8 (R88): a point's own first-order tolerances on u, v_α, v_β. ρ = max(SPG_PG_TOL·max(S, ‖∇Φ‖∞),
+/// PG_FLOOR); w_c = H⁻¹P_N∇F_c on the refinement's free set (`sensitivity`); δ_c = ρ‖w_c‖₁ per live component,
+/// δ_fit = ρΣ_c λ_c‖w_c‖₁; tol_u = δ_fit/(F_static − F_free), tol_v_c = δ_c/F_c,free (1-D: the one component's δ for
+/// v_α and v_β). Not certified (CG meets pᵀHp ≤ 0 or does not reach PN_CG_TOL): no allowance, [0; 3]. λ = ∞: [0; 3].
+fn tolerances(so: &SmoothObjective, f: &Front, p: &FrontPoint) -> ([f64; 3], bool) {
+    let lam = (p.lambda_alpha, p.lambda_beta);
+    if !lam.0.is_finite() {
+        return ([0.0; 3], true);
+    }
+    let mut sw = so.workspace();
+    let (free, _) = free_set(so, &p.theta, lam, &mut sw);
+    let rho = so
+        .kkt(&p.theta, lam, &mut sw)
+        .1
+        .max(so.pg_floor(&p.theta, lam));
+    let live = so.live(&p.theta);
+    let lam_c = p.lam_comp(so);
+    let n = p.theta.len();
+    let mut delta = vec![0.0; so.n_comp()];
+    for c in 0..so.n_comp() {
+        if !live[c] {
+            continue;
+        }
+        let wt = match (so.vary(), c) {
+            (Vary::Alpha, _) => (1.0, 1.0),
+            (_, 0) => (1.0, 0.0),
+            _ => (0.0, 1.0),
+        };
+        let mut g = vec![0.0; n];
+        so.variation(&p.theta, wt, Some(&mut g));
+        match sensitivity(so, &p.theta, lam, &free, &g, &mut sw) {
+            Some(w) => delta[c] = rho * w.iter().map(|v| v.abs()).sum::<f64>(),
+            None => return ([0.0; 3], false),
+        }
+    }
+    let d_fit: f64 = delta.iter().zip(&lam_c).map(|(d, l)| d * l).sum();
+    let r = |a: f64, b: f64| if b > 0.0 { a / b } else { 0.0 };
+    let (d_a, d_b) = if delta.len() == 1 {
+        (delta[0], delta[0])
+    } else {
+        (delta[0], delta[1])
+    };
+    (
+        [
+            r(d_fit, f.f_static - f.free.0),
+            r(d_a, f.free.1),
+            r(d_b, f.free.2),
+        ],
+        true,
+    )
 }
 
 fn smooth(fit: StaticFit, wt: &ptmweight_core::config::WeightTimeConfig, s: FrontSettings) -> Run {
@@ -123,7 +179,12 @@ fn smooth(fit: StaticFit, wt: &ptmweight_core::config::WeightTimeConfig, s: Fron
         .enumerate()
         .map(|(i, p)| p.kkt_passed && (i == 0 || polish(&so, p, &s).is_none_or(|q| q.passed)))
         .collect();
-    Run { front, a9 }
+    let tol = front
+        .points
+        .iter()
+        .map(|p| tolerances(&so, &front, p))
+        .collect();
+    Run { front, a9, tol }
 }
 
 fn kinopt_front(extra: &str, v: Variant, tag: &str) -> Run {
@@ -181,12 +242,19 @@ fn compare(a: &Run, b: &Run) -> serde_json::Value {
     let same = fa.points.len() == fb.points.len();
     let (mut dl, mut du, mut dv) = (0.0f64, 0.0f64, 0.0f64);
     let (mut compared, mut over, mut not_a9) = (0usize, Vec::new(), Vec::new());
+    let (mut over_uv, mut uncertified) = (0usize, 0usize);
     if same {
         for (k, (p, q)) in fa.points.iter().zip(&fb.points).enumerate() {
             let pl = diff(p.lambda_hat_alpha, q.lambda_hat_alpha)
                 .max(diff(p.lambda_hat_beta, q.lambda_hat_beta));
             let pu = diff(p.u, q.u);
-            let pv = diff(p.v_alpha, q.v_alpha).max(diff(p.v_beta, q.v_beta));
+            let pva = diff(p.v_alpha, q.v_alpha);
+            let pvb = diff(p.v_beta, q.v_beta);
+            let pv = pva.max(pvb);
+            // amendment 8: max(1e-6, tol(run 1) + tol(run 2))
+            let (ta, tb) = (a.tol[k], b.tol[k]);
+            let t: Vec<f64> = (0..3).map(|j| TOL.max(ta.0[j] + tb.0[j])).collect();
+            let within_uv = pu <= t[0] && pva <= t[1] && pvb <= t[2];
             let pt = p
                 .theta
                 .iter()
@@ -195,12 +263,18 @@ fn compare(a: &Run, b: &Run) -> serde_json::Value {
             dl = dl.max(pl);
             let row = serde_json::json!({
                 "lambda_hat": [p.lambda_hat_alpha, p.lambda_hat_beta], "source": p.source.as_str(),
-                "d_lambda_hat": pl, "d_u": pu, "d_v": pv, "d_theta_info": pt, "a9_passed": [a.a9[k], b.a9[k]],
+                "d_lambda_hat": pl, "d_u": pu, "d_v_alpha": pva, "d_v_beta": pvb, "d_theta_info": pt,
+                "tol_u_v": t, "tol_runs": [ta.0, tb.0], "curvature_certified": [ta.1, tb.1],
+                "a9_passed": [a.a9[k], b.a9[k]],
             });
+            if !(ta.1 && tb.1) {
+                uncertified += 1;
+            }
             if a.a9[k] && b.a9[k] {
                 compared += 1;
                 (du, dv) = (du.max(pu), dv.max(pv));
-                if pl.max(pu).max(pv) > TOL {
+                if pl > TOL || !within_uv {
+                    over_uv += usize::from(!within_uv);
                     over.push(row);
                 }
             } else {
@@ -208,11 +282,12 @@ fn compare(a: &Run, b: &Run) -> serde_json::Value {
             }
         }
     }
-    let pass = same && dl <= TOL && du <= TOL && dv <= TOL;
+    let pass = same && dl <= TOL && over_uv == 0;
     serde_json::json!({
         "points": [fa.points.len(), fb.points.len()], "same_number_of_points": same,
         "max_abs_lambda_hat": dl, "points_compared_u_v": compared, "max_abs_u": du, "max_abs_v": dv,
-        "points_over_tol": over.len(), "over_tol": over,
+        "points_over_tol": over.len(), "points_over_tol_u_v": over_uv,
+        "points_curvature_not_certified": uncertified, "over_tol": over,
         "points_failing_a9_reported": not_a9.len(), "failing_a9": not_a9,
         "selected_point_theta": "not run (selection, task 9d)", "pass": pass,
     })
@@ -320,8 +395,10 @@ fn gate_a14() {
         "gate": "A14", "status": if fails.is_empty() { "pass" } else { "fail" },
         "cpu": std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| s.lines()
             .find(|l| l.starts_with("model name")).map(|l| l[l.find(':').unwrap() + 2..].to_string())),
-        "rule": "amendment 7: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within \
-                 1e-6 absolute at every point passing A9 in both runs (others reported); the selected point's \
+        "rule": "amendments 7, 8: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within \
+                 max(1e-6, tol(run 1) + tol(run 2)) at every point passing A9 in both runs (others reported), tol \
+                 the point's first-order tolerance of amendment 8 (rho ||w_c||_1, w_c = H^-1 P_N grad F_c, rho = \
+                 max(SPG_PG_TOL, PG_FLOOR); 0 where the curvature is not certified); the selected point's \
                  alpha(t), beta(t) within 1e-6 absolute: not run until selection (task 9d); a layer with no \
                  time-varying direction gives the static point alone with its Warning",
         "selected_point_theta": "not run",

@@ -206,9 +206,9 @@ fn smooth_settings_and_refusals() {
     );
     assert_eq!((d.starts, d.front_tol, d.polish_max_vars), (4, 0.02, 2000));
     assert_eq!(d.lambda_range, [1e-6, 1e6]);
-    assert_eq!(d.max_points(), 64);
+    assert_eq!(d.max_points(), 128);
     let ab = kin("weight_time_mode = 'smooth'\nweight_time_vary = 'alpha_beta'").unwrap();
-    assert_eq!(ab.weight_time.max_points(), 256);
+    assert_eq!(ab.weight_time.max_points(), 2500);
     assert_eq!(
         kin("weight_time_max_points = 10")
             .unwrap()

@@ -172,6 +172,7 @@ fn gates_a7_a9() {
                 "v_beta": p.v_beta, "pg": sel.pg, "pg_tol": sel.pg_tol, "pg_floor": sel.pg_floor,
                 "pg_eff": sel.pg_eff(), "kkt_passed": p.kkt_passed,
                 "spg_status": sel.status.as_str(), "spg_iterations": sel.iterations,
+                "newton_iterations": sel.newton_iterations,
                 "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
                 "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
                 "polish_multipliers": pl.as_ref().map(|q| q.multipliers.iter().map(|m| serde_json::json!({
@@ -277,4 +278,36 @@ fn fronts_do_not_depend_on_the_thread_count() {
             want.len()
         );
     }
+}
+
+/// R65: the free point (λ̂ = λ̂_min) of TFOpt's loss-0 fixture, where SPG reaches its iteration limit, passes A9 with
+/// the projected Newton refinement (measured before at b78de67: pg 4.0 × its tolerance, iteration limit).
+#[test]
+fn newton_finishes_the_point_spg_cannot() {
+    let mut c = tfopt_case(
+        "loss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\"",
+    );
+    c.settings.max_points = 3;
+    let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
+    let p = f.points.last().unwrap();
+    assert_eq!(p.lambda_hat_alpha, c.settings.lambda_range[0]);
+    let sel = p.selected().unwrap();
+    let pl = polish(&c.so, p, &c.settings);
+    eprintln!(
+        "λ̂ {:e}: starts with Newton {}/{}, selected: SPG {} it, Newton {} it, {}, pg {:.3e} <= {:.3e}; polish {:?}",
+        p.lambda_hat_alpha,
+        p.starts.iter().filter(|s| s.newton_iterations > 0).count(),
+        p.starts.len(),
+        sel.iterations,
+        sel.newton_iterations,
+        sel.status.as_str(),
+        sel.pg,
+        sel.pg_eff(),
+        pl.as_ref().map(|q| q.multipliers.iter().map(|m| m.rel_err).collect::<Vec<_>>())
+    );
+    assert!(
+        p.starts.iter().any(|s| s.newton_iterations > 0),
+        "SPG reached the stop alone"
+    );
+    assert!(p.kkt_passed && pl.is_none_or(|q| q.passed));
 }

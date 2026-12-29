@@ -255,6 +255,12 @@ impl Objective {
         self.tf_reg.map_or(0.0, |(l1, _, _)| self.scale * l1)
     }
 
+    /// The time weights w and 1/C of the data term inv_c·Σ wₜ ρ(y − ŷ) (the Gauss–Newton diagonal of the projected
+    /// Newton preconditioner, spec §6).
+    pub(crate) fn data_weights(&self) -> (&[f64], f64) {
+        (&self.w, self.inv_c)
+    }
+
     pub(crate) fn has_tf_reg(&self) -> bool {
         self.tf_reg.is_some()
     }

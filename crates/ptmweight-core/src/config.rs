@@ -342,7 +342,7 @@ pub struct WeightTimeConfig {
     pub lambda_range: [f64; 2],
     /// Largest normalised distance between front neighbours (S2).
     pub front_tol: f64,
-    /// Point cap of the front; None: 64 (1-D) or 256 (2-D front, vary = alpha_beta).
+    /// Point cap of the front; None: 128 (1-D) or 2500 (2-D front, vary = alpha_beta).
     pub max_points: Option<usize>,
     /// Perturbed starts per front point.
     pub starts: usize,
@@ -367,10 +367,10 @@ impl Default for WeightTimeConfig {
 }
 
 impl WeightTimeConfig {
-    /// The point cap: `weight_time_max_points`, else 64 (1-D front) or 256 (2-D, vary = alpha_beta).
+    /// The point cap: `weight_time_max_points`, else 128 (1-D front) or 2500 (2-D, vary = alpha_beta; R64).
     pub fn max_points(&self) -> usize {
         self.max_points
-            .unwrap_or(if self.vary == "alpha_beta" { 256 } else { 64 })
+            .unwrap_or(if self.vary == "alpha_beta" { 2500 } else { 128 })
     }
 
     fn read(k: &mut Keys) -> Result<Self, ConfigError> {

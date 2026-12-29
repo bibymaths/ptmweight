@@ -178,6 +178,38 @@ pub fn smooth_solve<M: Merit>(
     }
 }
 
+/// One shift SPG run of Φ_λ from x (at most `SHIFT_CHUNK` iterations): the new Θ and the iterations.
+pub fn shift_run(
+    so: &SmoothObjective,
+    x: &[f64],
+    lam: (f64, f64),
+    sw: &mut SmoothWorkspace,
+) -> (Vec<f64>, usize) {
+    shift_step(so, x, &mut so.merit(lam), SHIFT_CHUNK, sw)
+}
+
+/// The smooth solve of Φ_λ (`smooth_solve`), then the projected Newton refinement where it reached the iteration
+/// limit (spec §6, R65). `iterations` counts SPG and shift iterations, `newton_iterations` Newton's.
+pub fn solve_phi(
+    so: &SmoothObjective,
+    x0: &[f64],
+    lam: (f64, f64),
+    max_iter: usize,
+    stop: Stop,
+    sw: &mut SmoothWorkspace,
+) -> SpgResult {
+    let r = smooth_solve(so, x0, so.merit(lam), max_iter, stop, sw);
+    if r.status != SpgStatus::MaxIter {
+        return r;
+    }
+    let nr = crate::smooth::newton::refine(so, &r.x, lam, stop, sw);
+    SpgResult {
+        iterations: r.iterations,
+        evaluations: r.evaluations + nr.evaluations,
+        ..nr
+    }
+}
+
 impl SmoothObjective {
     /// Φ_λ as a `Merit`: `eval` and `delta`.
     pub fn merit(&self, lam: (f64, f64)) -> impl Merit + '_ {
@@ -189,15 +221,8 @@ impl SmoothObjective {
         )
     }
 
-    /// The smooth solve of Φ_λ from x0 (`smooth_solve`, SPG_MAXITER, the A9 stop).
+    /// The smooth solve of Φ_λ from x0 (`solve_phi`, SPG_MAXITER, the A9 stop).
     pub fn solve(&self, x0: &[f64], lam: (f64, f64), sw: &mut SmoothWorkspace) -> SpgResult {
-        smooth_solve(
-            self,
-            x0,
-            self.merit(lam),
-            crate::smooth::spg::SPG_MAXITER,
-            None,
-            sw,
-        )
+        solve_phi(self, x0, lam, crate::smooth::spg::SPG_MAXITER, None, sw)
     }
 }

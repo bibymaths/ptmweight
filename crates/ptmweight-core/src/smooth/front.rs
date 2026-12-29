@@ -37,7 +37,7 @@ use crate::config::{KinoptConfig, TfoptConfig, WeightTimeConfig};
 use crate::rng::SplitMix;
 use crate::smooth::objective::{SmoothObjective, SmoothValue, SmoothWorkspace, Vary};
 use crate::smooth::scale::{scales, Scales};
-use crate::smooth::shift::smooth_solve;
+use crate::smooth::shift::{smooth_solve, solve_phi};
 use crate::smooth::spg::{pg_test, SpgStatus, Stop, SPG_MAXITER};
 use crate::warning::Warning;
 use basin::{
@@ -145,6 +145,8 @@ pub struct SmoothStart {
     pub pg_floor: f64,
     pub iterations: usize,
     pub evaluations: usize,
+    /// Projected Newton iterations after SPG reached its limit (R65; 0 when it did not run).
+    pub newton_iterations: usize,
     pub status: SpgStatus,
     /// pg ≤ max(pg_tol, pg_floor) (A9).
     pub kkt_passed: bool,
@@ -336,6 +338,7 @@ impl SmoothObjective {
             pg_floor: floor,
             iterations: res.iterations,
             evaluations: res.evaluations,
+            newton_iterations: res.newton_iterations,
             status: res.status,
             theta: res.x,
         }
@@ -425,10 +428,10 @@ fn run_starts(
     let stop_at = |x: &[f64]| so.polish_stop(&mu, x);
     let one = |(i, x0): (usize, &Vec<f64>)| {
         let mut sw = so.workspace();
-        let r = smooth_solve(
+        let r = solve_phi(
             so,
             x0,
-            so.merit(lam),
+            lam,
             s.max_iter,
             polish.then_some(&stop_at as &dyn Fn(&[f64]) -> f64),
             &mut sw,

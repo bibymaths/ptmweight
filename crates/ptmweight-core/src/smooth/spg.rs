@@ -94,6 +94,8 @@ pub struct SpgResult {
     pub stop_tol: f64,
     pub iterations: usize,
     pub evaluations: usize,
+    /// Iterations of the projected Newton refinement after SPG (R65; 0 when it did not run).
+    pub newton_iterations: usize,
     pub status: SpgStatus,
 }
 
@@ -175,6 +177,7 @@ pub fn spg_tol<M: Merit>(
                     stop_tol,
                     iterations: it,
                     evaluations,
+                    newton_iterations: 0,
                     status: $status,
                 }
             };

@@ -546,6 +546,64 @@ impl SmoothObjective {
 }
 
 impl SmoothObjective {
+    /// The number of α/b parameters (rows 0.. of Θ that F_α covers).
+    pub(crate) fn n_alpha_params(&self) -> usize {
+        self.n_alpha
+    }
+
+    /// The diagonal of the Gauss–Newton matrix of the data term at x (spec §6, the projected Newton preconditioner):
+    /// 2·inv_c·Σ wₜ (∂ŷ/∂Θᵢ)², with ∂ŷ/∂Θᵢ through the bilinear z and the transform's derivative; for β the sum over
+    /// the regulator's edges (exact when a regulator has one edge per target). The derivative penalty and the
+    /// penalties on θ are left out. Uses `eval`'s activities and transform derivative at x.
+    pub(crate) fn gn_diag(&self, x: &[f64], out: &mut [f64], sw: &mut SmoothWorkspace) {
+        let mut g = vec![0.0; x.len()];
+        self.eval(x, (0.0, 0.0), Some(&mut g), sw);
+        let l = self.obj.layer();
+        let (t, tp) = (l.t, l.tp);
+        let (w, inv_c) = self.obj.data_weights();
+        let (ne, nt) = (l.edge_reg.len(), l.n_targets());
+        let (a, gp) = (&sw.ws.a, &sw.ws.gp);
+        out.iter_mut().for_each(|v| *v = 0.0);
+        for i in 0..nt {
+            for e in l.edge_ptr[i]..l.edge_ptr[i + 1] {
+                let j = l.edge_reg[e];
+                for m in 0..t {
+                    let d = gp[i * tp + m] * a[j * tp + m];
+                    out[e * t + m] = 2.0 * inv_c * w[m] * (d * d);
+                }
+            }
+            if l.baseline_share {
+                let p = ne + i;
+                for m in 0..t {
+                    let d = gp[i * tp + m];
+                    out[p * t + m] = 2.0 * inv_c * w[m] * (d * d);
+                }
+            }
+        }
+        for j in 0..l.regulators.len() {
+            let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
+            if c1 - c0 < 2 {
+                continue;
+            }
+            for i in 0..nt {
+                for e in l.edge_ptr[i]..l.edge_ptr[i + 1] {
+                    if l.edge_reg[e] != j {
+                        continue;
+                    }
+                    for c in c0..c1 {
+                        let p = l.beta_ptr[j] + (c - c0);
+                        for m in 0..t {
+                            let d = gp[i * tp + m] * sw.alpha[e * tp + m] * l.x[c * tp + m];
+                            out[self.at(p, m)] += 2.0 * inv_c * w[m] * (d * d);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl SmoothObjective {
     /// Spec §6 S3: ΔΦ_λ = Φ_λ(x + d) − Φ_λ(x) as a sum of per-term differences, without forming Φ: Δz = Δb +
     /// Σ (Δα ⊙ A + (α + Δα) ⊙ ΔA), ΔA = Σ Δβ ⊙ x (exact algebra of the bilinear z, `ops` kernels); Δŷ by
     /// `ops::transform_delta`; the data term and derivative penalty by `Objective::fit_delta`; the penalties per t by

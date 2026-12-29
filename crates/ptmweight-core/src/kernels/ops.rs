@@ -82,6 +82,65 @@ pub fn transform(_k: Kernel, z: &[f64], tr: Transform, yhat: &mut [f64], gp: Opt
     }
 }
 
+/// Δŷ = g(z + Δz) − g(z) without forming g (spec §6 S3): none Δz; clip Δz where z and z + Δz are both > 0, 0
+/// where both are ≤ 0, else max(z + Δz, 0) − max(z, 0); softplus log1p(σ(z)·expm1(Δz)) for |Δz| ≤ 1 (from
+/// ln((1 + e^{z+Δz})/(1 + e^z))), else the plain difference, whose size is then of order 1 or more (ruling R52).
+pub fn transform_delta(z: &[f64], dz: &[f64], tr: Transform, out: &mut [f64]) {
+    let sp = |v: f64| (if v > 0.0 { v } else { 0.0 }) + libm::log1p(libm::exp(-v.abs()));
+    for ((o, &v), &e) in out.iter_mut().zip(z).zip(dz) {
+        let v1 = v + e;
+        *o = match tr {
+            Transform::None => e,
+            Transform::Clip => {
+                if v > 0.0 && v1 > 0.0 {
+                    e
+                } else if v <= 0.0 && v1 <= 0.0 {
+                    0.0
+                } else {
+                    (if v1 > 0.0 { v1 } else { 0.0 }) - (if v > 0.0 { v } else { 0.0 })
+                }
+            }
+            Transform::Softplus => {
+                if e.abs() <= 1.0 {
+                    libm::log1p(libm::expm1(e) / (1.0 + libm::exp(-v)))
+                } else {
+                    sp(v1) - sp(v)
+                }
+            }
+        };
+    }
+}
+
+/// The S3 difference of `resid`: per target, Σₜ wₜ (ρ(d − Δŷ) − ρ(d)), d = y − ŷ, into `rows` (`Rho::delta`; the
+/// square by its kernel).
+pub fn resid_delta(
+    k: Kernel,
+    y: &[f64],
+    yhat: &[f64],
+    dyhat: &[f64],
+    w: &[f64],
+    rho: Rho,
+    tp: usize,
+    rows: &mut [f64],
+) {
+    for (i, out) in rows.iter_mut().enumerate() {
+        let r = i * tp..(i + 1) * tp;
+        let (yi, hi, ei) = (&y[r.clone()], &yhat[r.clone()], &dyhat[r]);
+        *out = if rho == Rho::Square {
+            k.resid_delta_square(yi, hi, ei, w)
+        } else {
+            let mut s = [0.0f64; 4];
+            for c in 0..yi.len() / 4 {
+                for l in 0..4 {
+                    let t = 4 * c + l;
+                    s[l] += w[t] * rho.delta(yi[t] - hi[t], -ei[t]);
+                }
+            }
+            (s[0] + s[1]) + (s[2] + s[3])
+        };
+    }
+}
+
 /// `resid`: per target, Σₜ wₜ ρ(dₖ(t)) with d = y − ŷ (4 accumulators), into `rows`; with `q`, also
 /// q = ∂F/∂ŷ = −wₜ ρ′(d) · inv_c.
 pub fn resid(

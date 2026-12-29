@@ -71,3 +71,18 @@ pub fn resid_square(
     }
     (s[0] + s[1]) + (s[2] + s[3])
 }
+
+/// One row of the S3 difference for ρ = d² (spec §6 S3): Σₜ wₜ (ρ(d′) − ρ(d)) with d = y − ŷ, d′ = d − Δŷ, as
+/// wₜ·(Δŷ·(Δŷ − 2d)) = wₜ·(d′ − d)(d′ + d), never forming ρ.
+pub fn resid_delta_square(y: &[f64], yhat: &[f64], dyhat: &[f64], w: &[f64]) -> f64 {
+    let mut s = [0.0f64; 4];
+    for c in 0..y.len() / 4 {
+        for l in 0..4 {
+            let i = 4 * c + l;
+            let d = y[i] - yhat[i];
+            let e = dyhat[i];
+            s[l] += w[i] * (e * (e - 2.0 * d));
+        }
+    }
+    (s[0] + s[1]) + (s[2] + s[3])
+}

@@ -136,6 +136,11 @@ impl Kernel {
     ) -> f64 {
         dispatch!(self, resid_square(y, yhat, w, inv_c, q))
     }
+    /// One row of the S3 difference for ρ = d²: Σₜ wₜ(ρ(d − Δŷ) − ρ(d)), d = y − ŷ
+    #[inline]
+    pub fn resid_delta_square(self, y: &[f64], yhat: &[f64], dyhat: &[f64], w: &[f64]) -> f64 {
+        dispatch!(self, resid_delta_square(y, yhat, dyhat, w))
+    }
 }
 
 /// The per-point loss ρ(d) of each preset's losses, with ρ′(d). JAX's convention abs′(0) = 1.
@@ -158,6 +163,35 @@ pub enum Rho {
 }
 
 impl Rho {
+    /// ρ(d + dd) − ρ(d) by an identity that does not cancel (spec §6 S3), with Δ² := dd(2d + dd) = d′² − d²:
+    /// d² → Δ²; |d| → |d′| − |d| (sign(d)·dd when d, d′ share a sign); 2(√(1 + ½d²) − 1) → Δ²/(s′ + s);
+    /// ln(1 + ½d²) → log1p(½Δ²/(1 + ½d²)); 2(√(1 + d²) − 1) → 2Δ²/(s′ + s); log1p(d²) → log1p(Δ²/(1 + d²));
+    /// arctan(d²) → arctan(Δ²/(1 + d²d′²)) (tan(a − b) = (tan a − tan b)/(1 + tan a tan b), d²d′² ≥ 0).
+    #[inline]
+    pub fn delta(self, d: f64, dd: f64) -> f64 {
+        let d1 = d + dd;
+        let q = dd * (2.0 * d + dd);
+        match self {
+            Rho::Square => q,
+            Rho::Abs => {
+                if (d >= 0.0) == (d1 >= 0.0) {
+                    if d >= 0.0 {
+                        dd
+                    } else {
+                        -dd
+                    }
+                } else {
+                    d1.abs() - d.abs()
+                }
+            }
+            Rho::SoftL1Half => q / ((1.0 + 0.5 * (d1 * d1)).sqrt() + (1.0 + 0.5 * (d * d)).sqrt()),
+            Rho::CauchyHalf => libm::log1p(0.5 * q / (1.0 + 0.5 * (d * d))),
+            Rho::SoftL1 => 2.0 * q / ((1.0 + d1 * d1).sqrt() + (1.0 + d * d).sqrt()),
+            Rho::Cauchy => libm::log1p(q / (1.0 + d * d)),
+            Rho::Arctan => libm::atan(q / (1.0 + (d * d) * (d1 * d1))),
+        }
+    }
+
     #[inline]
     pub fn eval(self, d: f64) -> (f64, f64) {
         let d2 = d * d;

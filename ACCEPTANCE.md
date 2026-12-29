@@ -15,7 +15,7 @@ of kinopt 0.14.0 and tfopt 0.4.0 in `.ref-env` (SciPy and JAX as their pins reso
 | A6 | Bundle | every Rust bundle passes the Python tool's `check_bundle` (1.2; and 1.3 for smooth with the 1.3 contract copied in) |
 | A7 | Smooth λ = ∞ | equals the static solution tiled over t, bit for bit; F_α = F_β = 0 |
 | A8 | Synthetic recovery | invented layer (12 targets, 6 regulators, 10 times, known piecewise-linear α(t) with one switching edge per target, noise σ = 0.01 of the range): the CV-selected α(t) has RMSE ≤ 0.05 against the truth, the switching edges rank in the top quartile of `edge_variation`, and static RMSE > smooth RMSE |
-| A9 | Smooth KKT | every front point: ‖P(θ − ∇Φ) − θ‖∞ ≤ SPG_PG_TOL = 1e-9·max(1, \|∇Φ\|∞); polished points: \|μ_SLSQP − λ\| ≤ 1e-4·λ |
+| A9 | Smooth KKT | every front point: ‖P(θ − ∇Φ) − θ‖∞ ≤ max(SPG_PG_TOL, PG_FLOOR), SPG_PG_TOL = 1e-9·max(1, \|∇Φ\|∞), PG_FLOOR = ε_mach·‖θ‖∞·(λ_α‖∇²F_α‖∞ + λ_β‖∇²F_β‖∞) (amendment 5); polished points: \|μ_SLSQP − λ\| ≤ 1e-4·λ (each multiplier on a 2-D front) |
 | A10 | Projections | proptest: feasible to 1e-15 (sum) and exactly within bounds; idempotent; equals the QP solution by basin SLSQP within 1e-12 |
 | A12 | Network exports | every export of the Pinto2023 kinopt and tfopt static runs and of the invented smooth fixture: libSBML `checkConsistency` 0 errors; the SBGN file valid against libsbgn 0.3 SBGN.xsd; TabularQual `to-sbml` on the CSVs succeeds with 0 libSBML errors; ŷ evaluated from the SBML rules at every time point equals Estimated within 1e-12 |
 | A13 | Examples | `ptmweight kinopt example` and `tfopt example` (study folder and `--separate-files`) write what the Python commands write: the same file set; text files byte for byte (TFOpt's clock-time `created` in the network manifest checked against its pattern only); Parquet column names, order, row count and every value bit for bit (nulls in the same places); data.xlsx sheet names in order and every cell's value and type |
@@ -42,3 +42,13 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
 4. 2026-12-29, A13 added (the `example` commands, spec §9) at the owner's request. It had been measured before the
    amendment (`gates/results/a13_examples.json`, task 10a, merged in fa49c84): 6 of 6 cases pass (n_starts 4 and 7;
    KinOpt study, TFOpt study and separate files). The rule above is the one that run applied; it is not relaxed.
+
+5. 2026-12-29, A9 floating-point floor. PG_FLOOR is the bound on the change of ∇(λ_α F_α + λ_β F_β) when every
+   entry of θ is rounded once (|δθᵢ| ≤ ε_mach·‖θ‖∞, ε_mach = 2⁻⁵², F_α and F_β quadratic so their Hessians are
+   exact constants of the τ grid): no point can be verified below it in double precision. It applies only where
+   it exceeds SPG_PG_TOL; the multiplier rule is unchanged. Measured before the amendment
+   (`gates/results/smooth_pinto2023_tfopt.json`, commit 5606fd3, Pinto2023 tfopt defaults): the path point at
+   λ = 1e6·F_static (λ = 3.13e7, ‖∇²F_α‖∞ = 16.75 on τ = ln(1 + t/min) for t = 0, 180, …, 2880 min) had
+   pg 1.90e-8 against SPG_PG_TOL 1.82e-9; ±1-ulp perturbations of θ there gave pg 3.5e-8 to 6.5e-8; PG_FLOOR at
+   ‖θ‖∞ ≤ 1 is 1.16e-7. The two failing gap fills there (pg/tol 6001 and 148) are not covered by the floor; they are
+   addressed by the recalibrated gap trigger (spec §6, R45), not by a tolerance.

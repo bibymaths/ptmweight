@@ -235,9 +235,15 @@ minimising Φ_λ = F_fit + λ_α F_α + λ_β F_β:
    warm-starting each point from the previous one, plus `weight_time_starts` (default 4) perturbed starts per point.
 3. Each point is a KKT point of the ε-constraint problem `min F_fit s.t. F_α ≤ ε` with ε = F_α(θ_λ) and multiplier
    μ = λ, so the front carries its slope for free.
-4. Where consecutive points jump in ε by more than a factor `weight_time_gap` (default 10), the penalty path has
-   skipped a non-convex part. Fill it with ε-constraint solves: an augmented Lagrangian on the one scalar
-   constraint, with SPG as the inner solver.
+4. Where consecutive points jump in ε by more than a factor `weight_time_gap` (default 10) **beyond the local
+   trend**, the penalty path has skipped a non-convex part. Fill it with ε-constraint solves: an augmented
+   Lagrangian on the one scalar constraint, with SPG as the inner solver. The trend (owner amendment R45,
+   2026-12-29): on a smooth stretch ε falls as a power of λ (∝ λ⁻² near the static end), so a fixed factor fires
+   between every pair of grid points. For the interval (i, i+1), with sᵢ = ln(εᵢ₊₁/εᵢ) / ln(λᵢ₊₁/λᵢ), take the
+   slope s of the nearest neighbouring interval on each side that has ε > 0 at both ends, and the one of smaller
+   magnitude when both exist. Fill when |ln(εᵢ₊₁/εᵢ)| > ln(`weight_time_gap`) + |s|·|ln(λᵢ₊₁/λᵢ)|. With no
+   neighbouring interval, the fixed factor applies. On the 2-D front the rule is applied along each grid axis, to
+   ε_α and to ε_β.
 5. On problems with at most `weight_time_polish_max_vars` variables (default 2000), polish the selected point with
    basin SLSQP on the ε-constraint form, and compare its multiplier with λ as a self-check (A9).
 

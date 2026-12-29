@@ -201,11 +201,17 @@ fn data_type(c: &Col) -> DataType {
 }
 
 /// A workbook (`index=False` sheets, header bold, bordered and centred as pandas writes it). A missing or non-finite
-/// value is an empty cell.
+/// value is an empty cell. Its created / modified time is the zip epoch, as the zip entries' (rust_xlsxwriter
+/// writes 1980-01-01 there and the clock's time into docProps/core.xml): the bytes do not depend on the clock, and
+/// the bundle that holds the workbook neither.
 pub fn workbook(sheets: &[(&str, &Table)]) -> Result<Vec<u8>, String> {
-    use rust_xlsxwriter::{Format, FormatAlign, FormatBorder, Workbook};
+    use rust_xlsxwriter::{
+        DocProperties, ExcelDateTime, Format, FormatAlign, FormatBorder, Workbook,
+    };
     let e = |x: rust_xlsxwriter::XlsxError| x.to_string();
     let mut wb = Workbook::new();
+    let epoch = ExcelDateTime::from_ymd(1980, 1, 1).map_err(e)?;
+    wb.set_properties(&DocProperties::new().set_creation_datetime(&epoch));
     let head = Format::new()
         .set_bold()
         .set_border(FormatBorder::Thin)

@@ -1487,7 +1487,6 @@ dependencies = [
  "ptmweight-core",
  "rayon",
  "serde_json",
- "time",
  "toml",
  "zip",
 ]

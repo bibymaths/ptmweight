@@ -125,6 +125,12 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R45 (owner amendment to spec §6, 2026-12-29): gap fill fires on a jump in ε beyond the local power-law trend of
+  the neighbouring intervals, not on a fixed factor. Why: near the static end ε ∝ λ⁻², about 100× per decade of
+  the grid, so the factor 10 fired between every pair (10 of 23 Pinto2023 tfopt points were gap fills, 2 of them
+  failing A9 where the needed decrease is below ulp(Φ)), filling no non-convex part. Cost if wrong: a real skipped
+  region whose jump matches the neighbouring slope is not filled.
+- R46 (owner, ACCEPTANCE amendment 5, 2026-12-29): A9's pg tolerance has the floating-point floor PG_FLOOR.
 - R35 (tasks 9b-9c, smooth solve; what - why - cost if wrong): (a) Θ is parameter-major (entry p·T + m); a
   shared β (vary = alpha) is stored once. (b) TFOpt's L1 weight on β is s·λ₁/T per t when β varies, s·λ₁ when
   shared (R30's average). (c) SPG_MAXITER = 100000, the line search gives up after 100 backtracks;
@@ -222,12 +228,8 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- (open, task 10a) Gate A13 (the `example` commands equal the Python tools' output, bit for bit where the
-  format allows) was added with the CLI and passes; ACCEPTANCE changes only by owner amendment: add A13 there?
-- (open, task 9c) A9 on Pinto2023 tfopt: 3 of 23 points cannot meet pg ≤ 1e-9·max(1, ‖∇Φ‖∞) in double
-  precision (see GATES). Options: a line search on accumulated differences of Φ (~150 lines, touches the
-  objective), a grid top scaled so the θ floor stays below the tolerance, or an amended A9 with a
-  floating-point floor.
+- (resolved 2026-12-29: added, ACCEPTANCE amendment 4) Gate A13 in ACCEPTANCE.
+- (resolved 2026-12-29: R45 gap trigger, ACCEPTANCE amendment 5 floor) A9 on Pinto2023 tfopt.
 - (resolved 2026-12-28: correct it, R32) TFOpt's Goodness_of_Fit labels outliers wrongly.
 - (resolved 2026-12-28: owner chose the floor; `reconstruction_max_error` also passes within 1e-12 absolute)
   `gates/analysis_tfopt.py`, softplus case: `reconstruction_max_error` of one target is 2.2e-16

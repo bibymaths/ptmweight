@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use ptmweight, please cite it as below."
+title: "ptmweight: kinase and transcription-factor weights, static and time-resolved"
+type: software
+authors:
+  - family-names: Mishra
+    given-names: Abhinav
+version: 0.1.0
+license: BSD-3-Clause
+repository-code: "https://github.com/bibymaths/ptmweight"
+abstract: >-
+  KinOpt (kinase to phosphosite) and TFOpt (TF to mRNA) in one Rust library: static weights with the behaviour of
+  KinOpt 0.14.0 and TFOpt 0.4.0, and time-resolved weights on a fit-versus-variation Pareto front. Native,
+  WebAssembly, command line and Python.
+keywords:
+  - phosphoproteomics
+  - kinase activity
+  - transcription factors
+  - optimisation

@@ -1,0 +1,239 @@
+{
+ "gate": "A11",
+ "status": "measured",
+ "rule": "no pass rule (ACCEPTANCE.md): wall time and peak memory, Rust vs Python",
+ "command": ".ref-env/bin/python -I gates/a11_speed.py --alpha-beta",
+ "study": "Pinto2023",
+ "repeats_static": 3,
+ "hardware": {
+  "cpu": "Intel(R) Xeon(R) CPU E5-2687W v4 @ 3.00GHz",
+  "logical_cpus": 48,
+  "mem_total": "264008692 kB",
+  "kernel": "7.0.0-48-generic",
+  "machine": "x86_64"
+ },
+ "versions": {
+  "ptmweight_commit": "6d9de9bf773e4c0fccf0abe260f99686b1376a82",
+  "ptmweight_dirty": true,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "python": "3.13.18",
+  "kinopt": "0.14.0",
+  "tfopt": "0.4.0"
+ },
+ "settings": "tool defaults (n_jobs, plots, bundle as the study's tools set them)",
+ "rows": [
+  {
+   "tool": "kinopt",
+   "mode": "static",
+   "side": "python",
+   "runs": [
+    {
+     "wall_s": 129.73,
+     "peak_rss_bytes": 697270272,
+     "exit": 0,
+     "loadavg_before": [
+      6.013671875,
+      2.63134765625,
+      2.81201171875
+     ]
+    },
+    {
+     "wall_s": 129.64,
+     "peak_rss_bytes": 701313024,
+     "exit": 0,
+     "loadavg_before": [
+      5.85693359375,
+      4.814453125,
+      3.6767578125
+     ]
+    },
+    {
+     "wall_s": 130.1,
+     "peak_rss_bytes": 693125120,
+     "exit": 0,
+     "loadavg_before": [
+      6.55859375,
+      6.54736328125,
+      4.54833984375
+     ]
+    }
+   ],
+   "median_wall_s": 129.73,
+   "median_peak_rss_bytes": 697270272
+  },
+  {
+   "tool": "kinopt",
+   "mode": "static",
+   "side": "ptmweight",
+   "runs": [
+    {
+     "wall_s": 0.48,
+     "peak_rss_bytes": 24629248,
+     "exit": 0,
+     "loadavg_before": [
+      5.39111328125,
+      7.1728515625,
+      5.12744140625
+     ]
+    },
+    {
+     "wall_s": 0.47,
+     "peak_rss_bytes": 25178112,
+     "exit": 0,
+     "loadavg_before": [
+      5.39111328125,
+      7.1728515625,
+      5.12744140625
+     ]
+    },
+    {
+     "wall_s": 0.47,
+     "peak_rss_bytes": 24809472,
+     "exit": 0,
+     "loadavg_before": [
+      5.39111328125,
+      7.1728515625,
+      5.12744140625
+     ]
+    }
+   ],
+   "median_wall_s": 0.47,
+   "median_peak_rss_bytes": 24809472
+  },
+  {
+   "tool": "kinopt",
+   "mode": "smooth alpha",
+   "side": "ptmweight",
+   "runs": [
+    {
+     "wall_s": 0.47,
+     "peak_rss_bytes": 25300992,
+     "exit": 0,
+     "loadavg_before": [
+      5.39111328125,
+      7.1728515625,
+      5.12744140625
+     ]
+    }
+   ],
+   "median_wall_s": 0.47,
+   "median_peak_rss_bytes": 25300992
+  },
+  {
+   "tool": "tfopt",
+   "mode": "static",
+   "side": "python",
+   "runs": [
+    {
+     "wall_s": 93.13,
+     "peak_rss_bytes": 940605440,
+     "exit": 0,
+     "loadavg_before": [
+      5.39111328125,
+      7.1728515625,
+      5.12744140625
+     ]
+    },
+    {
+     "wall_s": 92.7,
+     "peak_rss_bytes": 936845312,
+     "exit": 0,
+     "loadavg_before": [
+      5.31494140625,
+      7.57470703125,
+      5.5361328125
+     ]
+    },
+    {
+     "wall_s": 92.39,
+     "peak_rss_bytes": 939159552,
+     "exit": 0,
+     "loadavg_before": [
+      3.18212890625,
+      6.5771484375,
+      5.39013671875
+     ]
+    }
+   ],
+   "median_wall_s": 92.7,
+   "median_peak_rss_bytes": 939159552
+  },
+  {
+   "tool": "tfopt",
+   "mode": "static",
+   "side": "ptmweight",
+   "runs": [
+    {
+     "wall_s": 0.49,
+     "peak_rss_bytes": 42074112,
+     "exit": 0,
+     "loadavg_before": [
+      3.5859375,
+      6.37939453125,
+      5.47607421875
+     ]
+    },
+    {
+     "wall_s": 0.52,
+     "peak_rss_bytes": 41881600,
+     "exit": 0,
+     "loadavg_before": [
+      3.5859375,
+      6.37939453125,
+      5.47607421875
+     ]
+    },
+    {
+     "wall_s": 0.5,
+     "peak_rss_bytes": 42377216,
+     "exit": 0,
+     "loadavg_before": [
+      3.5859375,
+      6.37939453125,
+      5.47607421875
+     ]
+    }
+   ],
+   "median_wall_s": 0.5,
+   "median_peak_rss_bytes": 42074112
+  },
+  {
+   "tool": "tfopt",
+   "mode": "smooth alpha",
+   "side": "ptmweight",
+   "runs": [
+    {
+     "wall_s": 15.21,
+     "peak_rss_bytes": 43126784,
+     "exit": 0,
+     "loadavg_before": [
+      3.5859375,
+      6.37939453125,
+      5.47607421875
+     ]
+    }
+   ],
+   "median_wall_s": 15.21,
+   "median_peak_rss_bytes": 43126784
+  },
+  {
+   "tool": "tfopt",
+   "mode": "smooth alpha_beta",
+   "side": "ptmweight",
+   "runs": [
+    {
+     "wall_s": 636.05,
+     "peak_rss_bytes": 93618176,
+     "exit": 0,
+     "loadavg_before": [
+      3.58544921875,
+      6.2451171875,
+      5.44580078125
+     ]
+    }
+   ],
+   "median_wall_s": 636.05,
+   "median_peak_rss_bytes": 93618176
+  }
+ ]
+}

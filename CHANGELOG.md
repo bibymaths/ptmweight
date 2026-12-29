@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Static mode with the behaviour of KinOpt 0.14.0 and TFOpt 0.4.0: inputs (study folders, separate files, the
+  tools' legacy defaults), the objective and its analytic gradient, multistart SLSQP with the tools' starts,
+  acceptance and selection, TFOpt's polish, and every table, sheet, analysis and figure of the tools, in their row
+  and parameter order. Run bundles of contract 1.2 that pass the tools' own `check_bundle` (gate A6).
+- Smooth mode (`weight_time_mode = "smooth"`): time-resolved α(t), and β(t) with `weight_time_vary = "alpha_beta"`,
+  on an adaptive fit-versus-variation Pareto front (1-D, or 2-D for alpha_beta), with the point chosen by
+  leave-one-time-out cross-validation or the knee, bands over the accepted starts, and per-edge variation. Contract
+  1.3: the 1.2 tables plus `edge_weights_t`, `regulator_weights_t`, `pareto_front`, `edge_variation` and the
+  manifest's `smooth` block; four more workbook sheets.
+- Network exports: SBML, SBGN and SBML-qual, with α(t) in the SBML annotation of smooth runs.
+- Kernels: scalar reference, AVX2, NEON and simd128, bit-identical to the scalar one; runtime dispatch natively.
+- Front ends: the `ptmweight` CLI (`kinopt`, `tfopt`, `check-bundle`), the Python wheel (`ptmweight.KinOpt`,
+  `ptmweight.TFOpt`, abi3, Python ≥ 3.11) and the wasm module with `worker-pool.js`. One progress stream (stages,
+  starts, front points) for all three.
+- Gates A0-A14 with their commands and results (`GATES.md`). A8 (synthetic recovery) and A14 fail; see there.

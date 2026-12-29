@@ -153,6 +153,11 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   (spec leaves them open), fixed before A8 ran: all 6 regulators per target (72 edges, so the 12 switching edges can
   fit in the top quartile at all), one series per regulator, X_j = 1 + 0.6 sin(ω_j τ + φ_j), the switching edge 0.05
   → 0.55 over three steps, the rest scaled to stay on the simplex, seed 1.
+- R102 (task 11): A11 has no pass rule, so its status is `measured`, not pass. Both sides run with defaults on
+  a fresh copy of the study (plots and bundle included); 3 static runs per side (medians), 1 smooth run
+  (ptmweight only). The Criterion benches run on the invented synthetic layer, not on a reference study (no data
+  in benches). CI runs the full workspace tests, so it shows the failing A8 and A14 tests instead of skipping
+  them (rule 5). The smooth-mode fixes the owner approved are filed as issue #1, to be done after task 11.
 - R98-R101 (task 9e, contract 1.3 in the run path): R98 a smooth run (`weight_time_mode = "smooth"`) builds the
   front and selects its point in `KinoptRun` / `TfoptRun` right after the static solve (stage `front`), so the CLI,
   the wheel and the wasm job all get it; `setup_*` refuses a smooth run whose objective cannot be built (T < 4)

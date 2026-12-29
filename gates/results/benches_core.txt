@@ -1,0 +1,54 @@
+ 19:26:57 up 21 days,  9:46,  2 users,  load average: 0,83, 1,37, 2,57
+Benchmarking kernel/dot4_4096/scalar
+kernel/dot4_4096/scalar time:   [1.2617 µs 1.2621 µs 1.2625 µs]
+Found 2 outliers among 100 measurements (2.00%)
+  1 (1.00%) high mild
+  1 (1.00%) high severe
+Benchmarking kernel/vaxpy_4096/scalar
+kernel/vaxpy_4096/scalar
+                        time:   [2.2126 µs 2.2128 µs 2.2129 µs]
+Found 4 outliers among 100 measurements (4.00%)
+  3 (3.00%) high mild
+  1 (1.00%) high severe
+Benchmarking kernel/dot4_4096/avx2
+kernel/dot4_4096/avx2   time:   [1.0710 µs 1.0711 µs 1.0712 µs]
+Found 7 outliers among 100 measurements (7.00%)
+  1 (1.00%) low mild
+  2 (2.00%) high mild
+  4 (4.00%) high severe
+Benchmarking kernel/vaxpy_4096/avx2
+kernel/vaxpy_4096/avx2  time:   [1.6536 µs 1.6544 µs 1.6557 µs]
+Found 8 outliers among 100 measurements (8.00%)
+  3 (3.00%) low mild
+  1 (1.00%) high mild
+  4 (4.00%) high severe
+Benchmarking objective/static_value_grad/scalar
+objective/static_value_grad/scalar
+                        time:   [1.8000 µs 1.8005 µs 1.8013 µs]
+Found 6 outliers among 100 measurements (6.00%)
+  1 (1.00%) low mild
+  4 (4.00%) high mild
+  1 (1.00%) high severe
+Benchmarking objective/smooth_eval_grad/scalar
+objective/smooth_eval_grad/scalar
+                        time:   [5.1698 µs 5.1705 µs 5.1713 µs]
+Found 5 outliers among 100 measurements (5.00%)
+  1 (1.00%) low mild
+  4 (4.00%) high mild
+Benchmarking objective/static_value_grad/avx2
+objective/static_value_grad/avx2
+                        time:   [1.8337 µs 1.8339 µs 1.8340 µs]
+Found 10 outliers among 100 measurements (10.00%)
+  1 (1.00%) low mild
+  7 (7.00%) high mild
+  2 (2.00%) high severe
+Benchmarking objective/smooth_eval_grad/avx2
+objective/smooth_eval_grad/avx2
+                        time:   [5.1239 µs 5.1244 µs 5.1248 µs]
+Found 2 outliers among 100 measurements (2.00%)
+  2 (2.00%) high severe
+Benchmarking solve/static_kinopt_synthetic
+Warning: Unable to complete 10 samples in 5.0s. You may wish to increase target time to 9.3s or enable flat sampling.
+solve/static_kinopt_synthetic
+                        time:   [167.10 ms 167.86 ms 168.84 ms]
+ 19:29:13 up 21 days,  9:49,  2 users,  load average: 7,63, 2,75, 2,85

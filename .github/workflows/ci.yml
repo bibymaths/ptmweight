@@ -1,0 +1,86 @@
+# fmt, clippy, tests, NEON check, wasm build and kernel tests, licences, wheel (docs/plan.md task 11).
+# The workspace tests include the gate tests; A8 and A14 fail (GATES.md), so the `test` job reports them.
+name: ci
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p ptmweight-core --all-targets --features plots -- -D warnings
+      - run: cargo clippy --manifest-path crates/ptmweight-py/Cargo.toml --all-targets -- -D warnings
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace --release
+
+  neon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+      - run: cargo check -p ptmweight-core --target aarch64-unknown-linux-gnu --all-targets
+
+  wasm:
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: -C target-feature=+simd128
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # the CLI must match the wasm-bindgen crate in Cargo.lock
+      - run: cargo install wasm-bindgen-cli --version 0.2.131 --locked
+      - run: cargo build --release -p ptmweight-wasm --target wasm32-unknown-unknown
+      - run: >-
+          wasm-bindgen --target web --out-dir target/wasm-pkg
+          target/wasm32-unknown-unknown/release/ptmweight_wasm.wasm
+      - run: node --test crates/ptmweight-wasm/tests/node/pool.test.mjs
+      - run: >-
+          cargo test -p ptmweight-core --target wasm32-unknown-unknown --no-default-features
+          --features std,wasm,testing --test kernels_wasm
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
+
+  licences:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses
+
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install maturin numpy pyarrow pytest
+      - run: maturin build --release --out dist
+      - run: pip install dist/*.whl
+      - run: cargo build --release -p ptmweight-cli
+      - run: pytest python/tests

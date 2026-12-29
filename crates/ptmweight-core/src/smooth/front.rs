@@ -50,6 +50,8 @@ use std::convert::Infallible;
 
 /// RNG stream of the perturbed starts: (seed, [STREAM_SMOOTH, path point number, start, 0]).
 const STREAM_SMOOTH: u64 = 2;
+/// RNG stream of the perturbed starts of fills.
+const STREAM_FILL: u64 = 3;
 /// Augmented Lagrangian (fills): outer iterations, and the stop rule |max(c, −μ/ρ)| ≤ AL_TOL·ε (ruling R33).
 pub const AL_MAX_OUTER: usize = 50;
 pub const AL_TOL: f64 = 1e-6;
@@ -410,7 +412,13 @@ fn perturbed(
     point: usize,
     start: usize,
 ) -> Vec<f64> {
-    let mut r = SplitMix::new(s.seed, [STREAM_SMOOTH, point as u64, start as u64, 0]);
+    perturbed_key(so, x, s, [STREAM_SMOOTH, point as u64, start as u64, 0])
+}
+
+/// `perturbed` with its RNG key: path points [STREAM_SMOOTH, point, start, 0]; fills [STREAM_FILL, bits of the
+/// target ε of the first component, start, 0].
+fn perturbed_key(so: &SmoothObjective, x: &[f64], s: &FrontSettings, key: [u64; 4]) -> Vec<f64> {
+    let mut r = SplitMix::new(s.seed, key);
     let (lo, hi) = (so.lower(), so.upper());
     x.iter()
         .enumerate()
@@ -554,8 +562,12 @@ fn solve_path(
     p
 }
 
-/// `n` ε-constraint fills between a and b at evenly spaced ε, one start each (ruling R77), warm-started along the chain from the end of lower ε
-/// (the first component's), μ₀ interpolated in ln λ (linearly where a λ is 0); listed from a towards b.
+/// `n` ε-constraint fills between a and b at evenly spaced ε, warm-started along the chain from the end of lower ε
+/// (the first component's), μ₀ interpolated in ln λ (linearly where a λ is 0); listed from a towards b. Each fill
+/// runs from the warm start and `starts` perturbed starts (spec S2), in parallel; selected (ruling R77: the starts end
+/// at different multipliers, so Φ does not compare them): converged with the KKT test passed, then the lowest F_fit
+/// (ties: the lower start), whose multipliers are the point's λ and whose Θ warms
+/// the next fill.
 fn solve_fills(
     so: &SmoothObjective,
     a: &FrontPoint,
@@ -570,7 +582,6 @@ fn solve_fills(
     let (l_lo, l_hi) = (lo.lam_comp(so), hi.lam_comp(so));
     let mut out = Vec::with_capacity(n);
     let mut x = lo.theta.clone();
-    let mut sw = so.workspace();
     for k in 1..=n {
         let f = k as f64 / (n + 1) as f64;
         let eps: Vec<f64> = (0..e_lo.len())
@@ -585,10 +596,37 @@ fn solve_fills(
                 }
             })
             .collect();
-        let (st, gf, mu) = augmented_lagrangian(so, &x, &eps, &mu0, s, &mut sw);
-        x = st.theta.clone();
+        let x0s: Vec<Vec<f64>> =
+            std::iter::once(x.clone())
+                .chain((1..=s.starts).map(|r| {
+                    perturbed_key(so, &x, s, [STREAM_FILL, eps[0].to_bits(), r as u64, 0])
+                }))
+                .collect();
+        let runs = par_map(&x0s, |x0| {
+            let mut sw = so.workspace();
+            augmented_lagrangian(so, x0, &eps, &mu0, s, &mut sw)
+        });
+        let sel = (0..runs.len())
+            .min_by(|&i, &j| {
+                let key = |q: usize| !(runs[q].1.converged && runs[q].0.kkt_passed);
+                key(i)
+                    .cmp(&key(j))
+                    .then(runs[i].0.value.fit.total_cmp(&runs[j].0.value.fit))
+                    .then(i.cmp(&j))
+            })
+            .unwrap();
+        let (gf, mu) = (runs[sel].1.clone(), runs[sel].2.clone());
+        let starts: Vec<SmoothStart> = runs
+            .into_iter()
+            .enumerate()
+            .map(|(i, (mut st, _, _))| {
+                st.start_id = i;
+                st
+            })
+            .collect();
+        x = starts[sel].theta.clone();
         let lam = so.lam_of(&mu);
-        let mut p = point(lam, Source::GapFill, vec![st], 0);
+        let mut p = point(lam, Source::GapFill, starts, sel);
         (p.lambda_hat_alpha, p.lambda_hat_beta) = hat_of(sc, lam);
         p.gap_fill = Some(gf);
         out.push(p);

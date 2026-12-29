@@ -415,8 +415,9 @@ fn perturbed(
     perturbed_key(so, x, s, [STREAM_SMOOTH, point as u64, start as u64, 0])
 }
 
-/// `perturbed` with its RNG key: path points [STREAM_SMOOTH, point, start, 0]; fills [STREAM_FILL, bits of the
-/// target ε of the first component, start, 0].
+/// `perturbed` with its RNG key: path points [STREAM_SMOOTH, point, start, 0]; fills [STREAM_FILL, the path point
+/// number when the fill job was made, the job's place in its pass, (fill number in the chain) << 20 | start]: fixed by
+/// the front's decisions, not by values (A5, A14).
 fn perturbed_key(so: &SmoothObjective, x: &[f64], s: &FrontSettings, key: [u64; 4]) -> Vec<f64> {
     let mut r = SplitMix::new(s.seed, key);
     let (lo, hi) = (so.lower(), so.upper());
@@ -574,6 +575,7 @@ fn solve_fills(
     b: &FrontPoint,
     n: usize,
     s: &FrontSettings,
+    key: (usize, usize),
 ) -> Vec<FrontPoint> {
     let sc = so.scales().expect("the front sets the scales");
     let flip = b.eps_comp(so)[0] < a.eps_comp(so)[0];
@@ -596,12 +598,21 @@ fn solve_fills(
                 }
             })
             .collect();
-        let x0s: Vec<Vec<f64>> =
-            std::iter::once(x.clone())
-                .chain((1..=s.starts).map(|r| {
-                    perturbed_key(so, &x, s, [STREAM_FILL, eps[0].to_bits(), r as u64, 0])
-                }))
-                .collect();
+        let x0s: Vec<Vec<f64>> = std::iter::once(x.clone())
+            .chain((1..=s.starts).map(|r| {
+                perturbed_key(
+                    so,
+                    &x,
+                    s,
+                    [
+                        STREAM_FILL,
+                        key.0 as u64,
+                        key.1 as u64,
+                        ((k as u64) << 20) | r as u64,
+                    ],
+                )
+            }))
+            .collect();
         let runs = par_map(&x0s, |x0| {
             let mut sw = so.workspace();
             augmented_lagrangian(so, x0, &eps, &mu0, s, &mut sw)
@@ -754,7 +765,7 @@ fn refine_list(
                 Insert::Path { hat, warm } => {
                     vec![solve_path(so, (hat, 0.0), &lst[warm].theta, seqs[q], s)]
                 }
-                Insert::Fill { n } => solve_fills(so, &lst[k], &lst[k + 1], n, s),
+                Insert::Fill { n } => solve_fills(so, &lst[k], &lst[k + 1], n, s, (seqs[q], q)),
             };
             pts.iter_mut().for_each(|p| norm.set(p));
             pts

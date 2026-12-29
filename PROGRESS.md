@@ -125,7 +125,16 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
-- R45 (owner amendment to spec §6, 2026-12-29): gap fill fires on a jump in ε beyond the local power-law trend of
+- R47 (owner, 2026-12-29): the smooth mode is scale-free (spec §6 S1-S6): λ̂ relative to the curvatures of fit and
+  variation; an adaptive front in coordinates normalised by its own ends (replacing the λ grid, the gap factor
+  and R45's trend rule, which is withdrawn); line search on differences of Φ; SPG_PG_TOL on the problem's own
+  gradient scale (ACCEPTANCE amendment 6); τ = ln(1 + t/t₁) with t₁ from the data; a structural pre-check for
+  layers with nothing that can vary. Gate A14 tests it. Why: λ = 1e6·F_static, the gap factor, ulp(Φ), the
+  absolute 1 in the tolerance and the 1-minute τ reference each made a result depend on the data's size or the
+  time design (Pinto2023 tfopt A9 failures, needless gap fills, a degenerate front solved 23 times). Static mode
+  is untouched. Cost if wrong: the defaults of `weight_time_front_tol` (0.02) and `weight_time_lambda_range`
+  ([1e-6, 1e6]) set the front's resolution and reach.
+- R45 (withdrawn by R47) (owner amendment to spec §6, 2026-12-29): gap fill fires on a jump in ε beyond the local power-law trend of
   the neighbouring intervals, not on a fixed factor. Why: near the static end ε ∝ λ⁻², about 100× per decade of
   the grid, so the factor 10 fired between every pair (10 of 23 Pinto2023 tfopt points were gap fills, 2 of them
   failing A9 where the needed decrease is below ulp(Φ)), filling no non-convex part. Cost if wrong: a real skipped

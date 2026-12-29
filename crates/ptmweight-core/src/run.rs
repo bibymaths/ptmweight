@@ -557,7 +557,14 @@ impl KinoptRun {
         let (_, export) = crate::out::network::sbml(&self.network(&run));
         let report = self.report(dir, created_utc);
         let zip = crate::out::kinopt_bundle::kinopt_bundle(
-            &self.cfg, &self.inputs, &self.fit, &report, &run, created_utc, &[], &export,
+            &self.cfg,
+            &self.inputs,
+            &self.fit,
+            &report,
+            &run,
+            created_utc,
+            &[],
+            &export,
         )
         .map_err(RunError::Failed)?;
         bundle_manifest(zip, &run, "kinopt")
@@ -599,7 +606,14 @@ impl TfoptRun {
         let (_, export) = crate::out::network::sbml(&self.network(&run));
         let report = self.report(dir, created_utc);
         let zip = crate::out::tfopt_bundle::tfopt_bundle(
-            &self.cfg, &self.inputs, &self.fit, &report, &run, created_utc, &[], &export,
+            &self.cfg,
+            &self.inputs,
+            &self.fit,
+            &report,
+            &run,
+            created_utc,
+            &[],
+            &export,
         )
         .map_err(RunError::Failed)?;
         bundle_manifest(zip, &run, "tfopt")

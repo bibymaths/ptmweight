@@ -95,3 +95,14 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    rel_err 1e-4 to 0.086); Pinto2023 tfopt alpha_beta 220 of 2500 (8 KKT, 212 β multiplier, rel_err 5e-4 to 0.15);
    A14 8 of 12 variants pass, failing tfopt 1-D time ×3 (2 points, Δv 3.0e-6), tfopt 1-D data ×10 (79 points,
    Δu 1.5e-6), tfopt 2-D time ×3 (2498 against 2499 points), tfopt 2-D data ×10 (2497 against 2500 points).
+
+9. 2026-12-29, A9 precision clause (owner approval of issue #1, fix 3; written before it was measured, C and the
+   probe fixed here). Every front point gets a `kkt_status`: `kkt` if pg ≤ SPG_PG_TOL·max(S, ‖∇Φ‖∞); otherwise
+   `precision` if pg ≤ PG_FLOOR or the probe below passes; otherwise `fail`. The solver's stop (converged or its
+   iteration limit) is reported beside it, not as part of it. The probe: d = P(θ − ∇Φ) − θ, the step pg measures (P
+   the prox-projection, unit step); for s = 2⁻ᵏ, k = 0, 1, …, 52, Φ_λ(θ + s·d) ≥ Φ_λ(θ) − C·ulp(Φ_λ(θ)) with C = 4,
+   Φ_λ = F_fit + λ_α F_α + λ_β F_β + h evaluated as the solver evaluates it (θ + s·d is feasible for s ≤ 1, on the
+   segment between two feasible points). A point passes A9's KKT test, and counts as "passing A9" in A14, iff its
+   `kkt_status` is not `fail`; the multiplier rule and its residual bound are unchanged. Measured before the
+   amendment (develop at 19094b6): A9 pass on the fixtures and Pinto2023 (worst residual 1.000 of its bound, β
+   multiplier rel_err 8.9e-5 against 1e-4); A14 8 of 12 variants pass, as in amendment 8's last line.

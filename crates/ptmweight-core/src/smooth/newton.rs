@@ -441,6 +441,201 @@ fn hess_vec(
     2
 }
 
+/// The orthant ξ of each L1 entry (R87) and ∇Φ with c·ξ for the L1 part, from px = P(x − g) (`pg_test`'s output):
+/// sign(x), at x = 0 the side P(x − ∇Φ) moves it to (sign of −(the minimum-norm subgradient)), 0 where P keeps it
+/// on 0 (ε-active).
+fn orthant(c: &[f64], x: &[f64], g: &[f64], px: &[f64], xi: &mut [f64], ge: &mut [f64]) {
+    for i in 0..x.len() {
+        xi[i] = if c[i] == 0.0 {
+            0.0
+        } else if x[i] != 0.0 {
+            x[i].signum()
+        } else if px[i] != 0.0 {
+            px[i].signum()
+        } else {
+            0.0
+        };
+        ge[i] = g[i] + c[i] * xi[i];
+    }
+}
+
+/// The ε-active set at x (module doc; `held`: kink entries held at 0, R87), the fixed moves d (active entries onto
+/// their bound or kink, d₀ on the free ones) and the free set of the Newton system (`inset`: free entries in blocks
+/// with at least two of them). ε = min(PN_EPS, pg): an entry that P(x − ∇Φ) puts on its bound is at distance ≤ pg
+/// from it (pg is the largest move of that step), so the test against PN_EPS alone is the same set without the
+/// rounding of comparing a distance with the pg it defines.
+fn active_set(
+    so: &SmoothObjective,
+    x: &[f64],
+    px: &[f64],
+    held: &[bool],
+) -> (Vec<f64>, Vec<bool>, Vec<bool>) {
+    let n = x.len();
+    let dom = so.domain();
+    let (lo, hi, c) = (dom.lower(), dom.upper(), dom.l1_weights());
+    let eps = PN_EPS;
+    let mut d = vec![0.0; n];
+    let mut active = vec![false; n];
+    for i in 0..n {
+        if x[i] - lo[i] <= eps && px[i] == lo[i] {
+            active[i] = true;
+            d[i] = lo[i] - x[i];
+        } else if hi[i] - x[i] <= eps && px[i] == hi[i] {
+            active[i] = true;
+            d[i] = hi[i] - x[i];
+        } else if c[i] > 0.0 && x[i].abs() <= eps && (px[i] == 0.0 || held[i]) {
+            active[i] = true;
+            d[i] = -x[i];
+        }
+    }
+    // the free set and d₀
+    let mut inset = vec![false; n];
+    for b in so.blocks() {
+        // a block with every entry ε-active keeps one free: the entry of the largest move (ties: the first),
+        // whose step then keeps the sum (ruling R68)
+        if b.idx.iter().all(|&i| active[i]) {
+            let k =
+                b.idx.iter().copied().fold(
+                    b.idx[0],
+                    |k, i| {
+                        if d[i].abs() > d[k].abs() {
+                            i
+                        } else {
+                            k
+                        }
+                    },
+                );
+            active[k] = false;
+        }
+        let free: Vec<usize> = b.idx.iter().copied().filter(|&i| !active[i]).collect();
+        let moved: f64 = b.idx.iter().filter(|&&i| active[i]).map(|&i| d[i]).sum();
+        match free.len() {
+            0 => unreachable!("every block keeps a free entry"),
+            1 => d[free[0]] = -moved,
+            k => {
+                for &i in &free {
+                    d[i] = -moved / k as f64;
+                    inset[i] = true;
+                }
+            }
+        }
+    }
+    (d, active, inset)
+}
+
+/// Scratch of the Hessian-vector products.
+struct HvBuf {
+    xp: Vec<f64>,
+    gp: Vec<f64>,
+    gm: Vec<f64>,
+}
+
+/// Projected PCG for H z = r on the null space of the block sums over `inset` (r projected first; module doc). The
+/// result, whether CG met pᵀHp ≤ 0, whether it reached the relative residual PN_CG_TOL, and the evaluations used.
+#[allow(clippy::too_many_arguments)]
+fn pcg(
+    so: &SmoothObjective,
+    lay: &Layout,
+    x: &[f64],
+    lam: (f64, f64),
+    inset: &[bool],
+    dgn: &[f64],
+    mut r: Vec<f64>,
+    hb: &mut HvBuf,
+    sw: &mut SmoothWorkspace,
+) -> (Vec<f64>, bool, bool, usize) {
+    let n = x.len();
+    let mut evaluations = 0;
+    let pre = Precond::new(so, lay, inset, dgn, lam);
+    let mut z = vec![0.0; n];
+    let mut y = vec![0.0; n];
+    project_null(so, inset, &mut r);
+    pre.apply(lay, &r, &mut y);
+    let mut p = y.clone();
+    let mut rz: f64 = (0..n).map(|i| r[i] * y[i]).sum();
+    let rz0 = rz;
+    let nfree = inset.iter().filter(|&&f| f).count();
+    let mut neg = false;
+    let mut reached = false;
+    let mut q = vec![0.0; n];
+    for _ in 0..nfree {
+        if rz <= (PN_CG_TOL * PN_CG_TOL) * rz0 || rz <= 0.0 {
+            reached = true;
+            break;
+        }
+        evaluations += hess_vec(
+            so, x, &p, lam, &mut q, &mut hb.xp, &mut hb.gp, &mut hb.gm, sw,
+        );
+        let pq: f64 = (0..n).filter(|&i| inset[i]).map(|i| p[i] * q[i]).sum();
+        if pq <= 0.0 {
+            neg = true;
+            break;
+        }
+        let a = rz / pq;
+        for i in 0..n {
+            if inset[i] {
+                z[i] += a * p[i];
+                r[i] -= a * q[i];
+            }
+        }
+        project_null(so, inset, &mut r);
+        pre.apply(lay, &r, &mut y);
+        let rz1: f64 = (0..n).map(|i| r[i] * y[i]).sum();
+        let beta = rz1 / rz;
+        rz = rz1;
+        for i in 0..n {
+            p[i] = y[i] + beta * p[i];
+        }
+    }
+    if !neg && !reached {
+        reached = rz <= (PN_CG_TOL * PN_CG_TOL) * rz0 || rz <= 0.0;
+    }
+    (z, neg, reached, evaluations)
+}
+
+/// The free set of the refinement at x (the entries the ε-active test leaves free, in blocks with at least two of
+/// them; R86, R88), the set A9's multipliers and A14's sensitivities are taken on, and the orthant ξ of each entry
+/// (R87; 0 off the L1 blocks).
+pub fn free_set(
+    so: &SmoothObjective,
+    x: &[f64],
+    lam: (f64, f64),
+    sw: &mut SmoothWorkspace,
+) -> (Vec<bool>, Vec<f64>) {
+    let n = x.len();
+    let mut g = vec![0.0; n];
+    so.eval(x, lam, Some(&mut g), sw);
+    let (mut buf, mut px) = (vec![0.0; n], vec![0.0; n]);
+    pg_test(so.domain(), x, &g, &mut buf, &mut px, sw);
+    let (mut xi, mut ge) = (vec![0.0; n], vec![0.0; n]);
+    orthant(so.domain().l1_weights(), x, &g, &px, &mut xi, &mut ge);
+    (active_set(so, x, &px, &vec![false; n]).2, xi)
+}
+
+/// w = H⁻¹P_N v on the null space N of the block sums over `free` (H = ∇²Φ_λ as in the refinement), by its PCG
+/// (amendment 8, R88); `None` where CG meets pᵀHp ≤ 0 or does not reach PN_CG_TOL (curvature not certified).
+pub fn sensitivity(
+    so: &SmoothObjective,
+    x: &[f64],
+    lam: (f64, f64),
+    free: &[bool],
+    v: &[f64],
+    sw: &mut SmoothWorkspace,
+) -> Option<Vec<f64>> {
+    let n = x.len();
+    let lay = layout(so);
+    let mut dgn = vec![0.0; n];
+    so.gn_diag(x, &mut dgn, sw);
+    let r: Vec<f64> = (0..n).map(|i| if free[i] { v[i] } else { 0.0 }).collect();
+    let mut hb = HvBuf {
+        xp: vec![0.0; n],
+        gp: vec![0.0; n],
+        gm: vec![0.0; n],
+    };
+    let (z, neg, reached, _) = pcg(so, &lay, x, lam, free, &dgn, r, &mut hb, sw);
+    (!neg && reached).then_some(z)
+}
+
 /// Continue the minimisation of Φ_λ from x0 by projected Newton (module doc). `iterations` of the result counts
 /// Newton iterations, `evaluations` gradient and difference evaluations.
 pub fn refine(
@@ -453,14 +648,18 @@ pub fn refine(
     let n = x0.len();
     let lay = layout(so);
     let dom = so.domain();
-    let (lo, hi, c) = (dom.lower(), dom.upper(), dom.l1_weights());
+    let c = dom.l1_weights();
     let mut x = vec![0.0; n];
     so.prox(x0, 0.0, &mut x, sw);
     let mut g = vec![0.0; n];
     let mut phi = so.eval(&x, lam, Some(&mut g), sw).phi;
     let mut evaluations = 1;
     let (mut buf, mut px) = (vec![0.0; n], vec![0.0; n]);
-    let (mut xp, mut gpv, mut gmv) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+    let mut hb = HvBuf {
+        xp: vec![0.0; n],
+        gp: vec![0.0; n],
+        gm: vec![0.0; n],
+    };
     let mut ge = vec![0.0; n];
     let mut xi = vec![0.0; n];
     let mut dgn = vec![0.0; n];
@@ -486,73 +685,18 @@ pub fn refine(
         if it >= PN_MAXITER {
             return done(&x, phi, it, evaluations, SpgStatus::MaxIter);
         }
-        // px = P(x − g) (pg_test's output). The orthant ξ of an L1 entry (R87): sign(x), or at x = 0 the side
-        // P(x − ∇Φ) moves it to, sign(−(the minimum-norm subgradient)); 0 where P keeps it on 0 (ε-active below).
-        // ∇Φ with c·ξ for the L1 part.
-        for i in 0..n {
-            xi[i] = if c[i] == 0.0 {
-                0.0
-            } else if x[i] != 0.0 {
-                x[i].signum()
-            } else if px[i] != 0.0 {
-                px[i].signum()
-            } else {
-                0.0
-            };
-            ge[i] = g[i] + c[i] * xi[i];
-        }
-        // ε = min(PN_EPS, pg); an entry that P(x − ∇Φ) puts on its bound is at distance ≤ pg from it (pg is the
-        // largest move of that step), so the test against PN_EPS alone is the same set without the rounding of
-        // comparing a distance with the pg it defines
+        // the orthant ξ and ∇Φ with c·ξ (R87)
+        orthant(c, &x, &g, &px, &mut xi, &mut ge);
         let mut held = vec![false; n];
-        let (mut d, mut active, mut neg);
+        let (mut d, mut neg);
         loop {
-            let eps = PN_EPS;
-            d = vec![0.0; n];
-            active = vec![false; n];
-            for i in 0..n {
-                if x[i] - lo[i] <= eps && px[i] == lo[i] {
-                    active[i] = true;
-                    d[i] = lo[i] - x[i];
-                } else if hi[i] - x[i] <= eps && px[i] == hi[i] {
-                    active[i] = true;
-                    d[i] = hi[i] - x[i];
-                } else if c[i] > 0.0 && x[i].abs() <= eps && (px[i] == 0.0 || held[i]) {
-                    active[i] = true;
-                    d[i] = -x[i];
-                }
-            }
-            // the free set and d₀
-            let mut inset = vec![false; n];
-            for b in so.blocks() {
-                // a block with every entry ε-active keeps one free: the entry of the largest move (ties: the first),
-                // whose step then keeps the sum (ruling R68)
-                if b.idx.iter().all(|&i| active[i]) {
-                    let k = b.idx.iter().copied().fold(b.idx[0], |k, i| {
-                        if d[i].abs() > d[k].abs() {
-                            i
-                        } else {
-                            k
-                        }
-                    });
-                    active[k] = false;
-                }
-                let free: Vec<usize> = b.idx.iter().copied().filter(|&i| !active[i]).collect();
-                let moved: f64 = b.idx.iter().filter(|&&i| active[i]).map(|&i| d[i]).sum();
-                match free.len() {
-                    0 => unreachable!("every block keeps a free entry"),
-                    1 => d[free[0]] = -moved,
-                    k => {
-                        for &i in &free {
-                            d[i] = -moved / k as f64;
-                            inset[i] = true;
-                        }
-                    }
-                }
-            }
+            let (d0, active, inset) = active_set(so, &x, &px, &held);
+            d = d0;
             // rhs = −(∇Φ + H d_fixed) on the free set
             let mut hd = vec![0.0; n];
-            evaluations += hess_vec(so, &x, &d, lam, &mut hd, &mut xp, &mut gpv, &mut gmv, sw);
+            evaluations += hess_vec(
+                so, &x, &d, lam, &mut hd, &mut hb.xp, &mut hb.gp, &mut hb.gm, sw,
+            );
             let mut r = vec![0.0; n];
             for i in 0..n {
                 if inset[i] {
@@ -561,46 +705,12 @@ pub fn refine(
             }
             so.gn_diag(&x, &mut dgn, sw);
             evaluations += 1;
-            let pre = Precond::new(so, &lay, &inset, &dgn, lam);
-            // projected PCG
-            let mut z = vec![0.0; n];
-            let mut y = vec![0.0; n];
-            project_null(so, &inset, &mut r);
-            pre.apply(&lay, &r, &mut y);
-            let mut p = y.clone();
-            let mut rz: f64 = (0..n).map(|i| r[i] * y[i]).sum();
-            let rz0 = rz;
-            let nfree = inset.iter().filter(|&&f| f).count();
-            neg = false;
-            let mut q = vec![0.0; n];
-            for _ in 0..nfree {
-                if rz <= (PN_CG_TOL * PN_CG_TOL) * rz0 || rz <= 0.0 {
-                    break;
-                }
-                evaluations += hess_vec(so, &x, &p, lam, &mut q, &mut xp, &mut gpv, &mut gmv, sw);
-                let pq: f64 = (0..n).filter(|&i| inset[i]).map(|i| p[i] * q[i]).sum();
-                if pq <= 0.0 {
-                    neg = true;
-                    break;
-                }
-                let a = rz / pq;
-                for i in 0..n {
-                    if inset[i] {
-                        z[i] += a * p[i];
-                        r[i] -= a * q[i];
-                    }
-                }
-                project_null(so, &inset, &mut r);
-                pre.apply(&lay, &r, &mut y);
-                let rz1: f64 = (0..n).map(|i| r[i] * y[i]).sum();
-                let beta = rz1 / rz;
-                rz = rz1;
-                for i in 0..n {
-                    p[i] = y[i] + beta * p[i];
-                }
-            }
+            let (mut z, ng, _, ev) = pcg(so, &lay, &x, lam, &inset, &dgn, r, &mut hb, sw);
+            evaluations += ev;
+            neg = ng;
             if neg {
                 // −∇Φ on the null space of the free set
+                z = vec![0.0; n];
                 for b in so.blocks() {
                     let free: Vec<usize> = b.idx.iter().copied().filter(|&i| inset[i]).collect();
                     if free.is_empty() {
@@ -619,7 +729,7 @@ pub fn refine(
             // (R87: OWL-QN keeps such an entry at 0; the re-solve keeps the block sums of the other entries' step)
             let mut more = false;
             for i in 0..n {
-                if c[i] > 0.0 && !active[i] && x[i].abs() <= eps && (x[i] + d[i]) * xi[i] < 0.0 {
+                if c[i] > 0.0 && !active[i] && x[i].abs() <= PN_EPS && (x[i] + d[i]) * xi[i] < 0.0 {
                     held[i] = true;
                     more = true;
                 }

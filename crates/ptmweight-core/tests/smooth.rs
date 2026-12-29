@@ -157,7 +157,8 @@ fn gates_a7_a9() {
             "F_fit_bits_equal_F_static": p0.fit.to_bits() == f_static.to_bits(), "static_kkt_passed": c.kkt,
             "pass": ok7,
         }));
-        // A9: every finite point passes the projected-gradient test; polished points |μ − λ| ≤ 1e-4 λ
+        // A9: every finite point passes the projected-gradient test; polished points |μ − λ| ≤ 1e-4 λ (μ from the point,
+        // its residual bounded, SLSQP confirming; amendment 8)
         let mut rows = Vec::new();
         let mut ok9 = true;
         for p in f.points.iter().skip(1) {
@@ -176,8 +177,14 @@ fn gates_a7_a9() {
                 "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
                 "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
                 "polish_multipliers": pl.as_ref().map(|q| q.multipliers.iter().map(|m| serde_json::json!({
-                    "component": m.component, "lambda": m.lambda, "eps": m.eps, "mu": m.mu, "rel_err": m.rel_err,
-                    "passed": m.passed})).collect::<Vec<_>>()),
+                    "component": m.component, "lambda": m.lambda, "eps": m.eps, "mu": m.mu,
+                    "mu_slsqp": m.mu_slsqp, "rel_err": m.rel_err, "passed": m.passed})).collect::<Vec<_>>()),
+                "multiplier_residual": pl.as_ref().map(|q| q.residual),
+                "multiplier_residual_tol": pl.as_ref().map(|q| q.residual_tol),
+                "slsqp_fit_drop": pl.as_ref().map(|q| q.fit_drop), "slsqp_fit_drop_tol": pl.as_ref().map(|q| q.fit_drop_tol),
+                "slsqp_theta_move": pl.as_ref().map(|q| q.theta_move),
+                "slsqp_theta_move_tol": pl.as_ref().map(|q| q.theta_move_tol),
+                "slsqp_confirmed": pl.as_ref().map(|q| q.confirmed),
                 "polish_converged": pl.as_ref().map(|q| q.converged), "polish_passed": pl.as_ref().map(|q| q.passed),
                 "pass": pass,
             }));
@@ -214,7 +221,9 @@ fn gates_a7_a9() {
             "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= max(SPG_PG_TOL, PG_FLOOR), \
                      SPG_PG_TOL = 1e-9 max(S, ||grad Phi||_inf), PG_FLOOR = eps_mach ||theta||_inf (lambda_alpha \
                      ||H_alpha||_inf + lambda_beta ||H_beta||_inf) (amendments 5, 6); polished points: each \
-                     |mu_SLSQP - lambda| <= 1e-4 lambda",
+                     |mu - lambda| <= 1e-4 lambda, mu the least-squares multipliers at the point with residual <= \
+                     max(SPG_PG_TOL, PG_FLOOR), and the SLSQP polish neither lowering F_fit beyond its accuracy nor \
+                     moving theta by more than 1e-6 max(1, ||theta||_inf) (amendment 8; mu_slsqp reported beside)",
             "cases": a9, "failures": a9_fail,
         }),
     );

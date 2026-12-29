@@ -55,7 +55,7 @@ const STREAM_FILL: u64 = 3;
 /// Augmented Lagrangian (fills): outer iterations, and the stop rule |max(c, −μ/ρ)| ≤ AL_TOL·ε (ruling R33).
 pub const AL_MAX_OUTER: usize = 50;
 pub const AL_TOL: f64 = 1e-6;
-/// The multiplier self-check of a polished point (ACCEPTANCE A9): |μ_SLSQP − λ| ≤ this·λ.
+/// The multiplier self-check of a polished point (ACCEPTANCE A9): |μ − λ| ≤ this·λ, μ from the point (R86).
 pub const POLISH_MU_REL: f64 = 1e-4;
 /// Neighbours whose λ̂ differ by less than this factor are a jump of the penalty path (S2).
 pub const JUMP_RATIO: f64 = 1.0 + 1e-3;
@@ -179,8 +179,10 @@ pub struct Multiplier {
     pub eps: f64,
     /// The point's λ of this component.
     pub lambda: f64,
-    /// SLSQP's multiplier (basin: L = f + μ c, c ≤ 0, so μ = λ at the SPG point).
+    /// The multiplier from the point (R86, spec §6 S2): least squares on the free set.
     pub mu: f64,
+    /// SLSQP's multiplier (basin: L = f + μ c, c ≤ 0), reported beside μ (R86).
+    pub mu_slsqp: f64,
     /// |μ − λ| / λ.
     pub rel_err: f64,
     /// |μ − λ| ≤ POLISH_MU_REL·λ.
@@ -196,7 +198,18 @@ pub struct Polish {
     pub message: String,
     pub nit: u64,
     pub multipliers: Vec<Multiplier>,
-    /// Every multiplier passed.
+    /// ‖P_N(∇F_fit + c·ξ + Σ_c μ_c∇F_c)‖∞ on the free set at μ (R86) and its bound max(SPG_PG_TOL·max(S, ‖∇Φ‖∞),
+    /// PG_FLOOR).
+    pub residual: f64,
+    pub residual_tol: f64,
+    /// SLSQP's confirmation (R86): F_fit(point) − F_fit(SLSQP) against its accuracy (polish_accuracy·f0), and
+    /// ‖θ_SLSQP − θ‖∞ against 1e-6·max(1, ‖θ‖∞).
+    pub fit_drop: f64,
+    pub fit_drop_tol: f64,
+    pub theta_move: f64,
+    pub theta_move_tol: f64,
+    pub confirmed: bool,
+    /// Every multiplier passed, the residual is within its bound and SLSQP confirmed the point (A9, amendment 8).
     pub passed: bool,
 }
 
@@ -1532,9 +1545,98 @@ impl ConstraintJacobian for EpsProblem<'_> {
     }
 }
 
-/// Spec §6 S2: polish a front point with basin SLSQP on min F_fit s.t. F_c ≤ ε_c (ε_c = F_c at the point, for
-/// the live components, `SmoothObjective::live`), sum and bound constraints, from the point; compare each SLSQP multiplier with the
-/// point's λ_c (A9). `None` for the λ = ∞ point, a point with every ε_c = 0, or more than `polish_max_vars` variables.
+/// The multipliers of the components `comps` at x from the point itself (R86, spec §6 S2): least squares of
+/// P_N(∇F_fit + c·ξ + Σ_c μ_c∇F_c) = 0 on the refinement's free set (`newton::free_set`; N the null space of the
+/// block sums there; components not in `comps` at their λ), by QR (modified Gram–Schmidt, twice). The μ and the
+/// residual ‖·‖∞.
+pub fn point_multipliers(
+    so: &SmoothObjective,
+    x: &[f64],
+    lam: (f64, f64),
+    comps: &[usize],
+) -> (Vec<f64>, f64) {
+    let n = x.len();
+    let mut sw = so.workspace();
+    let (free, xi) = crate::smooth::newton::free_set(so, x, lam, &mut sw);
+    let c = so.domain().l1_weights();
+    let mut pf = vec![0.0; n];
+    so.eval(x, (0.0, 0.0), Some(&mut pf), &mut sw);
+    for i in 0..n {
+        pf[i] += c[i] * xi[i];
+    }
+    let lam_c = so.mu_of(lam);
+    let mut cols = Vec::new();
+    for (k, &lk) in lam_c.iter().enumerate() {
+        let w = if comps.contains(&k) { 1.0 } else { lk };
+        let mut g = vec![0.0; n];
+        so.variation(x, so.comp_weight(k, w), Some(&mut g));
+        if comps.contains(&k) {
+            cols.push(g);
+        } else {
+            pf.iter_mut().zip(&g).for_each(|(a, b)| *a += b);
+        }
+    }
+    let proj = |v: &mut [f64]| {
+        for i in 0..n {
+            if !free[i] {
+                v[i] = 0.0;
+            }
+        }
+        for b in so.blocks() {
+            let f: Vec<usize> = b.idx.iter().copied().filter(|&i| free[i]).collect();
+            if f.is_empty() {
+                continue;
+            }
+            let m = f.iter().map(|&i| v[i]).sum::<f64>() / f.len() as f64;
+            for &i in &f {
+                v[i] -= m;
+            }
+        }
+    };
+    proj(&mut pf);
+    cols.iter_mut().for_each(|g| proj(g));
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+    // QR of the columns: q orthonormal, r upper triangular; μ = −R⁻¹Qᵀpf
+    let m = cols.len();
+    let mut q: Vec<Vec<f64>> = Vec::with_capacity(m);
+    let mut r = vec![vec![0.0; m]; m];
+    for (k, col) in cols.iter().enumerate() {
+        let mut v = col.clone();
+        for _ in 0..2 {
+            for (j, qj) in q.iter().enumerate() {
+                let d = dot(qj, &v);
+                r[j][k] += d;
+                v.iter_mut().zip(qj).for_each(|(a, b)| *a -= d * b);
+            }
+        }
+        let nv = dot(&v, &v).sqrt();
+        r[k][k] = nv;
+        if nv > 0.0 {
+            v.iter_mut().for_each(|a| *a /= nv);
+        }
+        q.push(v);
+    }
+    let mut mu = vec![0.0; m];
+    for k in (0..m).rev() {
+        let mut y = -dot(&q[k], &pf);
+        for j in k + 1..m {
+            y -= r[k][j] * mu[j];
+        }
+        mu[k] = if r[k][k] > 0.0 { y / r[k][k] } else { f64::NAN };
+    }
+    let mut res = pf;
+    for (k, col) in cols.iter().enumerate() {
+        res.iter_mut().zip(col).for_each(|(a, b)| *a += mu[k] * b);
+    }
+    (mu, res.iter().fold(0.0f64, |a, v| a.max(v.abs())))
+}
+
+/// Spec §6 S2: A9's check of a front point. The multipliers of the live components (`SmoothObjective::live`) come
+/// from the point (`point_multipliers`, R86) and are compared with the point's λ_c; the residual must be within
+/// max(SPG_PG_TOL·max(S, ‖∇Φ‖∞), PG_FLOOR). Basin SLSQP on min F_fit s.t. F_c ≤ ε_c (ε_c = F_c at the point), sum
+/// and bound constraints, from the point, confirms it: it must not lower F_fit by more than its accuracy nor move θ
+/// by more than 1e-6·max(1, ‖θ‖∞); its multipliers are reported beside. `None` for the λ = ∞ point, a point with
+/// every ε_c = 0, or more than `polish_max_vars` variables.
 pub fn polish(so: &SmoothObjective, p: &FrontPoint, s: &FrontSettings) -> Option<Polish> {
     let n = p.theta.len();
     let fc = so.f_comp(&p.theta);
@@ -1581,13 +1683,21 @@ pub fn polish(so: &SmoothObjective, p: &FrontPoint, s: &FrontSettings) -> Option
     let converged = r.report.termination.is_converged();
     let raw = r.solver.inequality_multipliers();
     let lam_c = p.lam_comp(so);
+    let lam = (p.lambda_alpha, p.lambda_beta);
+    let (mu_point, residual) = point_multipliers(so, &p.theta, lam, &comps);
+    let mut sw = so.workspace();
+    let residual_tol = so
+        .kkt(&p.theta, lam, &mut sw)
+        .1
+        .max(so.pg_floor(&p.theta, lam));
     let multipliers: Vec<Multiplier> = comps
         .iter()
         .enumerate()
         .map(|(k, &c)| {
-            let mu = raw
+            let mu_slsqp = raw
                 .and_then(|m| m.get(k).copied())
                 .map_or(f64::NAN, |m| m * f0 / eps[k]);
+            let mu = mu_point[k];
             let lam = lam_c[c];
             let rel_err = (mu - lam).abs() / lam;
             Multiplier {
@@ -1595,20 +1705,33 @@ pub fn polish(so: &SmoothObjective, p: &FrontPoint, s: &FrontSettings) -> Option
                 eps: eps[k],
                 lambda: lam,
                 mu,
+                mu_slsqp,
                 rel_err,
                 passed: rel_err <= POLISH_MU_REL,
             }
         })
         .collect();
-    let mut sw = so.workspace();
-    let value = so.eval(&theta, (p.lambda_alpha, p.lambda_beta), None, &mut sw);
+    let value = so.eval(&theta, lam, None, &mut sw);
+    let fit_drop = p.fit - value.fit;
+    let fit_drop_tol = s.polish_accuracy * f0;
+    let inf = |v: &mut dyn Iterator<Item = f64>| v.fold(0.0f64, |a, b| a.max(b.abs()));
+    let theta_move = inf(&mut theta.iter().zip(&p.theta).map(|(a, b)| a - b));
+    let theta_move_tol = 1e-6 * inf(&mut p.theta.iter().copied()).max(1.0);
+    let confirmed = fit_drop <= fit_drop_tol && theta_move <= theta_move_tol;
     Some(Polish {
         value,
         converged,
         message: format!("{:?}", r.report.termination),
         nit: r.report.iteration,
-        passed: multipliers.iter().all(|m| m.passed),
+        passed: multipliers.iter().all(|m| m.passed) && residual <= residual_tol && confirmed,
         multipliers,
+        residual,
+        residual_tol,
+        fit_drop,
+        fit_drop_tol,
+        theta_move,
+        theta_move_tol,
+        confirmed,
         theta,
     })
 }

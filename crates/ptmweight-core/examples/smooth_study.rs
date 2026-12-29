@@ -76,7 +76,15 @@ fn main() {
             "newton_iterations": sel.newton_iterations, "selected_start": sel.start_id,
             "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
             "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
-            "polish_rel_err": pl.as_ref().map(|q| q.multipliers.iter().map(|m| m.rel_err).collect::<Vec<_>>()),
+            "polish_multipliers": pl.as_ref().map(|q| q.multipliers.iter().map(|m| json!({
+                "component": m.component, "lambda": m.lambda, "mu": m.mu, "mu_slsqp": m.mu_slsqp,
+                "rel_err": m.rel_err, "passed": m.passed})).collect::<Vec<_>>()),
+            "multiplier_residual": pl.as_ref().map(|q| q.residual),
+            "multiplier_residual_tol": pl.as_ref().map(|q| q.residual_tol),
+            "slsqp_fit_drop": pl.as_ref().map(|q| q.fit_drop), "slsqp_fit_drop_tol": pl.as_ref().map(|q| q.fit_drop_tol),
+            "slsqp_theta_move": pl.as_ref().map(|q| q.theta_move),
+            "slsqp_theta_move_tol": pl.as_ref().map(|q| q.theta_move_tol),
+            "slsqp_confirmed": pl.as_ref().map(|q| q.confirmed),
             "polish_passed": pl.as_ref().map(|q| q.passed),
             "pass": pass,
         }));

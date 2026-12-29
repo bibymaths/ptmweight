@@ -45,7 +45,7 @@ fn run(preset: &str) -> (bool, serde_json::Value) {
     let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
     let best = sol.selected();
     let mut so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, &wt).unwrap();
-    let f = front(&mut so, &best.x, best.kkt.passed, &settings);
+    let f = front(&mut so, &best.x, best.kkt.passed, &settings, None);
     let s = select(
         &so,
         &f,

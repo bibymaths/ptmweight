@@ -16,7 +16,7 @@ import pytest
 import ptmweight
 from ptmweight import KinOpt, TFOpt
 
-from conftest import CASES, FIXED, ROOT
+from conftest import CASES, FIXED, FIXTURES, ROOT
 
 TOOLS = {"kinopt": KinOpt, "tfopt": TFOpt}
 #: Measured, not computed: wall time differs between two runs of the same input.
@@ -307,3 +307,27 @@ def test_ctrl_c_stops_the_wait(make_case):
             time.sleep(0.3)
     with pytest.raises(KeyboardInterrupt):
         KinOpt.from_config(path).run(plots=False, threads=1, progress=interrupt)
+
+
+# ------------------------------------------------------------------------------------------------- smooth mode
+
+
+def test_smooth_run_has_a_front_and_writes_contract_1_3(tmp_path):
+    """weight_time_mode = "smooth" (spec §6): `.front` is the Pareto Front sheet; the bundle is contract 1.3."""
+    shutil.copytree(FIXTURES / "kinopt/smooth_files", tmp_path / "data")
+    cfg = tmp_path / "config.toml"
+    cfg.write_text('[kinopt]\ntime_unit = "min"\nvalue_type = "linear_fc"\nn_starts = 4\n'
+                   'weight_time_mode = "smooth"\nweight_time_max_points = 8\n')
+    r = KinOpt.from_config(cfg).run(plots=False)
+    f = r.front
+    assert f is not None
+    n = {len(v) for v in f.values()}
+    assert len(n) == 1 and n.pop() >= 2
+    assert int(np.sum(f["selected"])) == 1
+    out = tmp_path / "out"
+    r.write(out)
+    zpath = next(out.glob("*.kinopt.zip"))
+    z = zipfile.ZipFile(zpath)
+    m = json.loads(z.read(next(x for x in z.namelist() if x.endswith("/manifest.json"))))
+    assert m["bundle_schema"] == "1.3"
+    assert m["smooth"]["n_points"] == len(f["point"])

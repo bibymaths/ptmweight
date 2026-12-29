@@ -178,8 +178,10 @@ pub fn kinopt_bundle(
     created_utc: &str,
     logs: &[(String, Vec<u8>)],
     extra_warnings: &[Warning],
+    smooth: Option<&crate::smooth::fit::SmoothFit>,
 ) -> Result<Vec<u8>, String> {
-    let c = contract("kinopt", "1.2");
+    let schema = if smooth.is_some() { "1.3" } else { "1.2" };
+    let c = contract("kinopt", schema);
     let rc = &report.run_config;
     let rec = &inputs.record;
     let sheet = |n: &str| &report.sheets.iter().find(|(s, _)| s == n).unwrap().1;
@@ -551,6 +553,24 @@ pub fn kinopt_bundle(
         .col("tolerance", Col::f64(vec![1e-12; rec_err.len()]))
         .col("reproduced", Col::bool(rec_err.iter().map(|e| *e <= 1e-12)));
 
+    // contract 1.3: the smooth-mode tables (spec §6)
+    if let Some(sf) = smooth {
+        let st = crate::out::smooth::smooth_tables(
+            sf,
+            fit,
+            &crate::out::smooth::Source {
+                ew: &ew,
+                ew_ids: &["protein", "psite", "kinase"],
+                conditional: "conditional",
+                rw: &rw,
+                rw_ids: &["kinase", "component"],
+                beta_status: "beta_status",
+            },
+        );
+        for (n, t) in st.tables {
+            tables.push((n, t));
+        }
+    }
     for (n, t) in [
         ("edge_weights", ew),
         ("regulator_weights", rw),
@@ -756,7 +776,13 @@ pub fn kinopt_bundle(
             "{} site(s) lost a kinase: {}", len(&data["conditional_sites"]), data["conditional_weights"].as_str().unwrap_or(""))}));
     }
     // ptmweight: every change to the input and every export id change (CLAUDE.md rule 10)
-    for w in inputs.warnings.iter().chain(extra_warnings) {
+    let smooth_warnings = smooth.map(|sf| sf.warnings()).unwrap_or_default();
+    for w in inputs
+        .warnings
+        .iter()
+        .chain(extra_warnings)
+        .chain(&smooth_warnings)
+    {
         warnings.push(json!({"code": w.code, "message": w.message}));
     }
     prov.sort_by(|x, y| x.0.cmp(&y.0));
@@ -900,8 +926,8 @@ pub fn kinopt_bundle(
     if let Value::Object(o) = &mut prior_m {
         o.remove("means");
     }
-    let manifest = json!({
-        "bundle_schema": "1.2",
+    let mut manifest = json!({
+        "bundle_schema": schema,
         "bundle_id": format!("kopt-{}", &hex(format!("{cfg_json}{created}").as_bytes())[..16]),
         "created_utc": created_utc,
         "run_created_utc": created,
@@ -938,6 +964,9 @@ pub fn kinopt_bundle(
         "skipped": skipped,
         "warnings": warnings,
     });
+    if let Some(sf) = smooth {
+        manifest["smooth"] = crate::out::smooth::smooth_manifest(sf);
+    }
     let root = format!("{run}.kinopt");
     let mut entries: Vec<(String, Vec<u8>)> = vec![(
         format!("{root}/manifest.json"),

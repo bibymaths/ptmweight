@@ -358,6 +358,7 @@ fn write_results_writes_tfopts_plot_files() {
             &inputs,
             &fit,
             &sol,
+            None,
             &ptmweight_core::out::WriteOptions::at("2026-12-28T00:00:00Z"),
         )
         .unwrap();

@@ -118,7 +118,7 @@ fn gates_a7_a9() {
     let (mut a7_fail, mut a9_fail) = (Vec::new(), Vec::new());
     for mut c in gate_cases() {
         let clock = std::time::Instant::now();
-        let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
+        let f = front(&mut c.so, &c.theta, c.kkt, &c.settings, None);
         let front_s = clock.elapsed().as_secs_f64();
         // A7: the λ = ∞ point is the static solution tiled, bit for bit, with F_α = F_β = 0 and F_fit = F_static
         let p0 = &f.points[0];
@@ -275,7 +275,7 @@ fn fronts_do_not_depend_on_the_thread_count() {
                 .unwrap();
             pool.install(|| {
                 let mut c = mk();
-                let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
+                let f = front(&mut c.so, &c.theta, c.kkt, &c.settings, None);
                 (c.name, front_bits(&f))
             })
         };
@@ -301,7 +301,7 @@ fn newton_finishes_the_point_spg_cannot() {
         "loss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\"",
     );
     c.settings.max_points = 3;
-    let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
+    let f = front(&mut c.so, &c.theta, c.kkt, &c.settings, None);
     let p = f.points.last().unwrap();
     assert_eq!(p.lambda_hat_alpha, c.settings.lambda_range[0]);
     let sel = p.selected().unwrap();

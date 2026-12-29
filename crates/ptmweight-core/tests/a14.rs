@@ -172,7 +172,7 @@ fn smooth(fit: StaticFit, wt: &ptmweight_core::config::WeightTimeConfig, s: Fron
     let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
     let best = sol.selected();
     let mut so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, wt).unwrap();
-    let front = front(&mut so, &best.x, best.kkt.passed, &s);
+    let front = front(&mut so, &best.x, best.kkt.passed, &s, None);
     let a9 = front
         .points
         .iter()

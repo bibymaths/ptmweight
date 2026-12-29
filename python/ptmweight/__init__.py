@@ -74,7 +74,7 @@ class _Tool:
                 not depend on it.
             kernel: auto, scalar, avx2, neon or simd128 (all give the same bits).
             progress: Called with each progress event, a dict: ``{"event": "stage", "stage", "message"}``,
-                ``{"event": "start", "done", "total"}``. An exception in it stops the run and is raised.
+                ``{"event": "start", "done", "total"}``, ``{"event": "front_point", "done", "total"}`` (smooth mode). An exception in it stops the run and is raised.
             plots: Draw the figures (overrides the settings' plots).
             bundle: Write the run bundle (overrides the settings' bundle).
             png: Also draw the figures as PNG.

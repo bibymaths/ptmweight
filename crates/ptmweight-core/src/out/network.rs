@@ -404,6 +404,32 @@ pub fn sbgn(n: &Network) -> String {
 
 impl Network {
     /// The static network of a fit: θ in ptmweight's layout, `signs` the network sign per edge (edge order).
+    /// Smooth mode: α(t) of every edge and, with `weight_time_vary = "alpha_beta"`, β(t) of every fitted component,
+    /// at the chosen point (the annotations of spec §5; the parameters stay the static solution's).
+    pub fn with_smooth(mut self, l: &Layer, sf: &crate::smooth::fit::SmoothFit) -> Network {
+        let so = &sf.so;
+        let x = sf.theta();
+        let series = |p: usize| (0..so.n_times()).map(|m| x[so.index_at(p, m)]).collect();
+        let mut e = 0;
+        for t in &mut self.targets {
+            for edge in &mut t.edges {
+                edge.alpha_t = Some(series(e));
+                e += 1;
+            }
+        }
+        if so.vary() == crate::smooth::objective::Vary::AlphaBeta {
+            for (j, r) in self.regulators.iter_mut().enumerate() {
+                let (c0, c1, b0) = (l.comp_ptr[j], l.comp_ptr[j + 1], l.beta_ptr[j]);
+                if c1 - c0 > 1 {
+                    for (q, c) in r.comps.iter_mut().enumerate() {
+                        c.beta_t = Some(series(b0 + q));
+                    }
+                }
+            }
+        }
+        self
+    }
+
     pub fn from_layer(
         name: &str,
         l: &Layer,

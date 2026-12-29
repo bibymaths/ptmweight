@@ -18,6 +18,8 @@ pub enum Stage {
     Inputs,
     Fit,
     Polish,
+    /// The smooth mode's front and its chosen point (spec §6).
+    Front,
     Results,
     Plots,
     Exports,
@@ -30,6 +32,7 @@ impl Stage {
             Stage::Inputs => "reading the inputs",
             Stage::Fit => "fitting the starts",
             Stage::Polish => "polishing the best start",
+            Stage::Front => "building the time-resolved front",
             Stage::Results => "writing the results",
             Stage::Plots => "drawing the plots",
             Stage::Exports => "writing the network exports",

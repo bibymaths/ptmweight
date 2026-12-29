@@ -120,6 +120,7 @@ fn event_dict<'py>(py: Python<'py>, e: ProgressEvent) -> PyResult<Bound<'py, PyD
                 Stage::Inputs => "inputs",
                 Stage::Fit => "fit",
                 Stage::Polish => "polish",
+                Stage::Front => "front",
                 Stage::Results => "results",
                 Stage::Plots => "plots",
                 Stage::Exports => "exports",
@@ -289,7 +290,9 @@ impl Planned {
             let mut all = fitted.sheets(&dir, &created);
             let shown: Vec<(String, Table)> = SHEETS
                 .iter()
-                .filter_map(|(_, name)| {
+                .map(|(_, name)| *name)
+                .chain(["Pareto Front"])
+                .filter_map(|name| {
                     let i = all.iter().position(|(n, _)| n == name)?;
                     Some(all.swap_remove(i))
                 })
@@ -454,10 +457,15 @@ impl RunResult {
         self.sheet(py, SHEETS[4].1)
     }
 
-    /// The smooth mode's front; None for a static run.
+    /// The smooth mode's front (the Pareto Front sheet: column name to NumPy array, one row per point); None for a
+    /// static run.
     #[getter]
-    fn front(&self, py: Python<'_>) -> Py<PyAny> {
-        py.None()
+    fn front(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        if self.sheets.iter().any(|(n, _)| n == "Pareto Front") {
+            Ok(self.sheet(py, "Pareto Front")?.into_any().unbind())
+        } else {
+            Ok(py.None())
+        }
     }
 
     /// The objective of the selected start.

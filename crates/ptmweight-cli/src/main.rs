@@ -43,7 +43,7 @@ enum Command {
         #[command(subcommand)]
         command: ToolCommand,
     },
-    /// Check a run bundle (zip or folder) against its contract (1.2) and its manifest's hashes.
+    /// Check a run bundle (zip or folder) against its contract (1.2, or 1.3 for a smooth run) and its manifest's hashes.
     CheckBundle {
         /// The bundle: `<run>.kinopt.zip`, `<run>.tfopt.zip`, or an unpacked bundle folder.
         path: PathBuf,

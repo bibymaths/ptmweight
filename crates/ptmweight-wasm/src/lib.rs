@@ -50,6 +50,7 @@ fn stage_key(s: Stage) -> &'static str {
         Stage::Inputs => "inputs",
         Stage::Fit => "fit",
         Stage::Polish => "polish",
+        Stage::Front => "front",
         Stage::Results => "results",
         Stage::Plots => "plots",
         Stage::Exports => "exports",

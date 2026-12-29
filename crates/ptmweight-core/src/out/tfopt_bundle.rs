@@ -202,8 +202,10 @@ pub fn tfopt_bundle(
     created_utc: &str,
     logs: &[(String, Vec<u8>)],
     extra_warnings: &[Warning],
+    smooth: Option<&crate::smooth::fit::SmoothFit>,
 ) -> Result<Vec<u8>, String> {
-    let c = contract("tfopt", "1.2");
+    let schema = if smooth.is_some() { "1.3" } else { "1.2" };
+    let c = contract("tfopt", schema);
     let rc = &report.run_config;
     let sheet = |n: &str| &report.sheets.iter().find(|(s, _)| s == n).unwrap().1;
     let l = fit.objective.layer();
@@ -297,6 +299,23 @@ pub fn tfopt_bundle(
     }
     let obs_sheet = sheet("Observed");
     let est = sheet("Estimated");
+    // contract 1.3: the smooth-mode tables (spec §6)
+    if let Some(sf) = smooth {
+        let get = |n: &str| &tables.iter().find(|(m, _)| *m == n).unwrap().1;
+        let st = crate::out::smooth::smooth_tables(
+            sf,
+            fit,
+            &crate::out::smooth::Source {
+                ew: get("edge_weights"),
+                ew_ids: &["mrna", "tf"],
+                conditional: "conditional",
+                rw: get("regulator_weights"),
+                rw_ids: &["tf", "component"],
+                beta_status: "beta_status",
+            },
+        );
+        tables.extend(st.tables);
+    }
     tables.push(("observed", tidy(obs_sheet, times)));
     tables.push(("estimated", tidy(est, times)));
     tables.push(("residuals", tidy(sheet("Residuals"), times)));
@@ -855,7 +874,13 @@ before sharing"}));
         }
     }
     // ptmweight: every change to the input and every export id change (CLAUDE.md rule 10)
-    for w in inputs.warnings.iter().chain(extra_warnings) {
+    let smooth_warnings = smooth.map(|sf| sf.warnings()).unwrap_or_default();
+    for w in inputs
+        .warnings
+        .iter()
+        .chain(extra_warnings)
+        .chain(&smooth_warnings)
+    {
         warnings.push(json!({"code": w.code, "message": w.message}));
     }
     prov.sort_by(|x, y| x.0.cmp(&y.0));
@@ -978,7 +1003,7 @@ before sharing"}));
     let version = rc["tfopt_version"].clone();
     let mut manifest = serde_json::Map::new();
     for (k, v) in [
-        ("bundle_schema", json!("1.2")),
+        ("bundle_schema", json!(schema)),
         (
             "bundle_id",
             json!(format!(
@@ -1037,6 +1062,9 @@ phosphosites), fitted by scipy-slsqp"}),
         ("warnings", json!(warnings)),
     ] {
         manifest.insert(k.into(), v);
+    }
+    if let Some(sf) = smooth {
+        manifest.insert("smooth".into(), crate::out::smooth::smooth_manifest(sf));
     }
     let root = format!("{run}.tfopt");
     let mut entries: Vec<(String, Vec<u8>)> = vec![(

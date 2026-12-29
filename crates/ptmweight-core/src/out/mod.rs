@@ -3,6 +3,7 @@ pub mod check;
 pub mod kinopt;
 pub mod kinopt_bundle;
 pub mod network;
+pub mod smooth;
 pub mod table;
 pub mod tfopt;
 pub mod tfopt_bundle;

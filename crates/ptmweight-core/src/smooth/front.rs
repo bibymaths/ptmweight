@@ -34,6 +34,7 @@
 //! The point cap `weight_time_max_points` counts every point, λ = ∞ included; an insertion that does not fit is
 //! not made and `reached_max_points` is set.
 use crate::config::{KinoptConfig, TfoptConfig, WeightTimeConfig};
+use crate::progress::{emit, Progress, ProgressEvent};
 use crate::rng::SplitMix;
 use crate::smooth::objective::{SmoothObjective, SmoothValue, SmoothWorkspace, Vary};
 use crate::smooth::scale::{scales, Scales};
@@ -702,6 +703,7 @@ fn refine_list(
     s: &FrontSettings,
     budget: &mut usize,
     reached: &mut bool,
+    grown: &dyn Fn(usize),
 ) -> usize {
     let mut stuck = vec![false; list.len()];
     loop {
@@ -804,6 +806,7 @@ fn refine_list(
             list.splice(k + 1..k + 1, pts);
             stuck.splice(k + 1..k + 1, std::iter::repeat_n(false, m));
         }
+        grown(*budget);
         if *reached {
             break;
         }
@@ -845,12 +848,37 @@ fn static_point(so: &SmoothObjective, x_inf: Vec<f64>, static_kkt: bool) -> Fron
 
 /// Spec §6 S1–S6 from the static solution θ (our static layout); `static_kkt` is its KKT verdict, which the λ = ∞
 /// point carries. Sets the problem's scales on `so` (S4 applies from here on).
+/// `progress` gets `FrontPoint { done, total }` as the front grows: `total` is the point cap (the front is adaptive,
+/// so its size is known only at the end, where `done == total` is sent once).
 pub fn front(
     so: &mut SmoothObjective,
     theta_static: &[f64],
     static_kkt: bool,
     s: &FrontSettings,
+    progress: Option<Progress>,
 ) -> Front {
+    let out = front_points(so, theta_static, static_kkt, s, progress);
+    let n = out.points.len();
+    emit(progress, ProgressEvent::FrontPoint { done: n, total: n });
+    out
+}
+
+fn front_points(
+    so: &mut SmoothObjective,
+    theta_static: &[f64],
+    static_kkt: bool,
+    s: &FrontSettings,
+    progress: Option<Progress>,
+) -> Front {
+    let grown = |budget: usize| {
+        emit(
+            progress,
+            ProgressEvent::FrontPoint {
+                done: s.max_points - budget,
+                total: s.max_points,
+            },
+        )
+    };
     let sc = scales(so, theta_static);
     so.set_scales(sc);
     let so = &*so;
@@ -889,6 +917,7 @@ pub fn front(
                 budget -= 1;
                 let p = solve_path(so, (hat, 0.0), &list[q].theta.clone(), s);
                 list.push(p);
+                grown(budget);
             }
             let free = list.last().unwrap();
             let norm = Norm {
@@ -907,6 +936,7 @@ pub fn front(
                 s,
                 &mut budget,
                 &mut out.reached_max_points,
+                &grown,
             );
             out.points = list;
             let chain: Vec<usize> = (0..out.points.len()).collect();
@@ -917,7 +947,7 @@ pub fn front(
             finish_front(so, s, &mut out, &nb, free);
         }
         Vary::AlphaBeta => {
-            let chains = front_2d(so, s, &mut out, budget, lo, hi);
+            let chains = front_2d(so, s, &mut out, budget, lo, hi, &grown);
             if let Some(free) = (1..out.points.len()).find(|&i| {
                 out.points[i].lambda_hat_alpha == lo && out.points[i].lambda_hat_beta == lo
             }) {
@@ -962,6 +992,7 @@ fn front_2d(
     mut budget: usize,
     lo: f64,
     hi: f64,
+    grown: &dyn Fn(usize),
 ) -> Vec<Vec<usize>> {
     let mut corners: BTreeMap<Key, FrontPoint> = BTreeMap::new();
     // one corner, warm-started from `warm` (a corner key; None: λ = ∞)
@@ -1129,6 +1160,7 @@ fn front_2d(
         for (&(a, b), p) in pending.iter().zip(new) {
             corners.insert(key(a, b), p);
         }
+        grown(budget);
         if out.reached_max_points {
             break;
         }
@@ -1148,6 +1180,7 @@ fn front_2d(
             s,
             &mut budget,
             &mut out.reached_max_points,
+            grown,
         );
         let m = chain.len() - 1;
         let start = base + fills.len();

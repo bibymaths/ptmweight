@@ -785,6 +785,31 @@ pub fn kinopt_report(
     }
 }
 
+/// Smooth mode: append the Alpha(t), Beta(t), Pareto Front and Edge Variation sheets after the Python tool's
+/// (spec §6), their identifier columns from the Alpha Values and Beta Values sheets.
+pub fn add_smooth_sheets(
+    report: &mut KinoptReport,
+    fit: &StaticFit,
+    sf: &crate::smooth::fit::SmoothFit,
+) {
+    // the smooth-mode sheets after the Python tool's (spec §6)
+    let sheets = report.sheets.clone();
+    let sheet = |n: &str| &sheets.iter().find(|(s, _)| s == n).unwrap().1;
+    let st = crate::out::smooth::smooth_tables(
+        sf,
+        fit,
+        &crate::out::smooth::Source {
+            ew: sheet("Alpha Values"),
+            ew_ids: &["Gene", "Psite", "Kinase"],
+            conditional: "Conditional",
+            rw: sheet("Beta Values"),
+            rw_ids: &["Kinase", "Psite"],
+            beta_status: "Status",
+        },
+    );
+    report.sheets.extend(st.sheets);
+}
+
 /// A whole run's results into `dir`, as `kinopt.api.run` leaves them: the files of `KinoptReport::write`, with
 /// `plots` (feature `plots`) KinOpt's figures, the network exports (spec §5) and, with `bundle` (default),
 /// `<dir name>.kinopt.zip`. Returns the export warnings.
@@ -794,6 +819,7 @@ pub fn write_results(
     inputs: &KinoptInputs,
     fit: &StaticFit,
     sol: &Solution,
+    smooth: Option<&crate::smooth::fit::SmoothFit>,
     opts: &crate::out::WriteOptions,
 ) -> Result<Vec<crate::warning::Warning>, String> {
     use crate::progress::{emit, ProgressEvent, Stage};
@@ -803,7 +829,10 @@ pub fn write_results(
         created_utc: created_utc.into(),
         results_dir: Some(dir.display().to_string()),
     };
-    let report = kinopt_report(cfg, inputs, fit, sol, &meta);
+    let mut report = kinopt_report(cfg, inputs, fit, sol, &meta);
+    if let Some(sf) = smooth {
+        add_smooth_sheets(&mut report, fit, sf);
+    }
     report.write(dir, &cfg.out_file)?;
     #[cfg(feature = "plots")]
     if cfg.plots {
@@ -822,13 +851,16 @@ pub fn write_results(
         .map_or("kinopt".into(), |n| n.to_string_lossy().to_string());
     let l = fit.objective.layer();
     let signs = vec![1i64; l.edge_reg.len()];
-    let net = crate::out::network::Network::from_layer(
+    let mut net = crate::out::network::Network::from_layer(
         &run,
         l,
         &sol.selected().x,
         cfg.prediction_transform,
         Some(&signs),
     );
+    if let Some(sf) = smooth {
+        net = net.with_smooth(l, sf);
+    }
     let warnings = crate::out::network::write_exports(dir, &run, &net)?;
     if cfg.bundle {
         emit(opts.progress, ProgressEvent::Stage(Stage::Bundle));
@@ -841,6 +873,7 @@ pub fn write_results(
             created_utc,
             &[],
             &warnings,
+            smooth,
         )?;
         crate::vfs::write(dir.join(format!("{run}.kinopt.zip")), zip).map_err(|e| e.to_string())?;
     }

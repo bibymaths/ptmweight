@@ -42,6 +42,7 @@ fn tfopt_run(extra: &str) -> Run {
         &best.x,
         best.kkt.passed,
         &FrontSettings::tfopt(&cfg),
+        None,
     );
     Run {
         so,

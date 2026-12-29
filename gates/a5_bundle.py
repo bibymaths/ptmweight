@@ -27,6 +27,12 @@ CASES = [
     ("tfopt", "tfopt fixture files", ROOT / "crates/ptmweight-core/tests/fixtures/tfopt/example_files/data",
      'input1 = "input1.csv"\ninput3 = "input3.csv"\nnetwork = "network"\ntime_unit = "min"\n'
      'value_type = "linear_fc"\nn_starts = 16\n'),
+    # smooth mode, contract 1.3: the front, its CV choice and bands go through rayon too
+    ("kinopt", "kinopt smooth fixture (1.3)", ROOT / "crates/ptmweight-core/tests/fixtures/kinopt/smooth_files",
+     'time_unit = "min"\nvalue_type = "linear_fc"\nn_starts = 8\nweight_time_mode = "smooth"\n'),
+    ("tfopt", "tfopt smooth fixture (1.3)", ROOT / "crates/ptmweight-core/tests/fixtures/tfopt/smooth_files",
+     'input1 = "input1.csv"\ninput3 = "input3.csv"\nnetwork = "network"\ntime_unit = "min"\n'
+     'value_type = "linear_fc"\nn_starts = 8\nweight_time_mode = "smooth"\n'),
 ]
 MEASURED = {"runtime_s"}
 

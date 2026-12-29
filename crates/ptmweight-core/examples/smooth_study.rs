@@ -45,7 +45,7 @@ fn main() {
     let static_s = clock.elapsed().as_secs_f64();
     let mut so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, &wt).unwrap();
     let clock = Instant::now();
-    let f = front(&mut so, &best.x, best.kkt.passed, &settings);
+    let f = front(&mut so, &best.x, best.kkt.passed, &settings, None);
     let front_s = clock.elapsed().as_secs_f64();
     // A7
     let p0 = &f.points[0];

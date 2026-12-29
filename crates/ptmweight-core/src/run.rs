@@ -427,6 +427,8 @@ pub struct KinoptRun {
     pub inputs: KinoptInputs,
     pub fit: StaticFit,
     pub sol: crate::solve::Solution,
+    /// `weight_time_mode = "smooth"`: the front and its chosen point (spec §6).
+    pub smooth: Option<crate::smooth::fit::SmoothFit>,
 }
 
 /// A fitted TFOpt plan, not yet written.
@@ -435,6 +437,8 @@ pub struct TfoptRun {
     pub inputs: TfoptInputs,
     pub fit: StaticFit,
     pub sol: crate::solve::Solution,
+    /// `weight_time_mode = "smooth"`: the front and its chosen point (spec §6).
+    pub smooth: Option<crate::smooth::fit::SmoothFit>,
 }
 
 /// A KinOpt plan whose inputs are read and whose fit (objective, geometry, starts, rule) is set up, not yet solved.
@@ -473,6 +477,7 @@ pub fn setup_kinopt(
     let mut fit = kinopt_fit(&cfg, inputs.layer.clone(), inputs.alpha_prior.as_deref())
         .map_err(RunError::Input)?;
     fit.objective = fit.objective.with_kernel(kernel);
+    check_smooth(&fit, &cfg.weight_time)?;
     Ok(KinoptSetup { cfg, inputs, fit })
 }
 
@@ -495,6 +500,7 @@ pub fn setup_tfopt(
     inputs.warnings.splice(0..0, first);
     let mut fit = tfopt_fit(&cfg, inputs.layer.clone()).map_err(RunError::Input)?;
     fit.objective = fit.objective.with_kernel(kernel);
+    check_smooth(&fit, &cfg.weight_time)?;
     Ok(TfoptSetup { cfg, inputs, fit })
 }
 
@@ -519,11 +525,35 @@ fn select(
     crate::solve::select_static(&fit.objective, &fit.geometry, outcomes, &fit.rule, progress)
 }
 
+/// The smooth mode of a fitted run (`weight_time_mode = "smooth"`), else None. Its refusals (fewer than 4 times, …)
+/// were raised by `setup_*`.
+fn smooth_fit(
+    fit: &StaticFit,
+    wt: &crate::config::WeightTimeConfig,
+    settings: &crate::smooth::front::FrontSettings,
+    sol: &crate::solve::Solution,
+    progress: Option<crate::progress::Progress>,
+) -> Option<crate::smooth::fit::SmoothFit> {
+    (wt.mode == crate::config::FitMode::Smooth).then(|| {
+        emit(progress, ProgressEvent::Stage(Stage::Front));
+        crate::smooth::fit::fit_smooth(fit, wt, settings, sol, progress).expect("checked by setup")
+    })
+}
+
+/// Refuse a smooth run whose objective cannot be built (spec §6), before any solve.
+fn check_smooth(fit: &StaticFit, wt: &crate::config::WeightTimeConfig) -> Result<(), RunError> {
+    if wt.mode == crate::config::FitMode::Smooth {
+        crate::smooth::objective::SmoothObjective::new(fit.objective.clone(), &fit.geometry, wt)
+            .map_err(RunError::Input)?;
+    }
+    Ok(())
+}
+
 impl KinoptSetup {
     /// Fit every start and select: the fitted run.
     pub fn solve(self, progress: Option<crate::progress::Progress>) -> KinoptRun {
         let sol = solve(&self.fit, progress);
-        self.with(sol)
+        self.with(sol, progress)
     }
 
     /// Select over every start's outcome, run elsewhere (the wasm worker pool): the fitted run, as `solve`'s.
@@ -533,16 +563,28 @@ impl KinoptSetup {
         progress: Option<crate::progress::Progress>,
     ) -> KinoptRun {
         let sol = select(&self.fit, outcomes, progress);
-        self.with(sol)
+        self.with(sol, progress)
     }
 
-    fn with(self, sol: crate::solve::Solution) -> KinoptRun {
+    fn with(
+        self,
+        sol: crate::solve::Solution,
+        progress: Option<crate::progress::Progress>,
+    ) -> KinoptRun {
         let KinoptSetup { cfg, inputs, fit } = self;
+        let smooth = smooth_fit(
+            &fit,
+            &cfg.weight_time,
+            &crate::smooth::front::FrontSettings::kinopt(&cfg),
+            &sol,
+            progress,
+        );
         KinoptRun {
             cfg,
             inputs,
             fit,
             sol,
+            smooth,
         }
     }
 }
@@ -551,7 +593,7 @@ impl TfoptSetup {
     /// Fit every start and select: the fitted run.
     pub fn solve(self, progress: Option<crate::progress::Progress>) -> TfoptRun {
         let sol = solve(&self.fit, progress);
-        self.with(sol)
+        self.with(sol, progress)
     }
 
     /// Select over every start's outcome, run elsewhere; as `KinoptSetup::select`.
@@ -561,16 +603,28 @@ impl TfoptSetup {
         progress: Option<crate::progress::Progress>,
     ) -> TfoptRun {
         let sol = select(&self.fit, outcomes, progress);
-        self.with(sol)
+        self.with(sol, progress)
     }
 
-    fn with(self, sol: crate::solve::Solution) -> TfoptRun {
+    fn with(
+        self,
+        sol: crate::solve::Solution,
+        progress: Option<crate::progress::Progress>,
+    ) -> TfoptRun {
         let TfoptSetup { cfg, inputs, fit } = self;
+        let smooth = smooth_fit(
+            &fit,
+            &cfg.weight_time,
+            &crate::smooth::front::FrontSettings::tfopt(&cfg),
+            &sol,
+            progress,
+        );
         TfoptRun {
             cfg,
             inputs,
             fit,
             sol,
+            smooth,
         }
     }
 }
@@ -622,20 +676,29 @@ impl KinoptRun {
             created_utc: created_utc.into(),
             results_dir: Some(dir.display().to_string()),
         };
-        crate::out::kinopt::kinopt_report(&self.cfg, &self.inputs, &self.fit, &self.sol, &meta)
+        let mut r =
+            crate::out::kinopt::kinopt_report(&self.cfg, &self.inputs, &self.fit, &self.sol, &meta);
+        if let Some(sf) = &self.smooth {
+            crate::out::kinopt::add_smooth_sheets(&mut r, &self.fit, sf);
+        }
+        r
     }
 
     /// The network of the exports of run `run` (as `out::kinopt::write_results` builds it).
     pub fn network(&self, run: &str) -> crate::out::network::Network {
         let l = self.fit.objective.layer();
         let signs = vec![1i64; l.edge_reg.len()];
-        crate::out::network::Network::from_layer(
+        let net = crate::out::network::Network::from_layer(
             run,
             l,
             &self.sol.selected().x,
             self.cfg.prediction_transform,
             Some(&signs),
-        )
+        );
+        match &self.smooth {
+            Some(sf) => net.with_smooth(l, sf),
+            None => net,
+        }
     }
 
     /// The manifest of the bundle `write` writes into `dir` at `created_utc` (also with `bundle = false`).
@@ -652,6 +715,7 @@ impl KinoptRun {
             created_utc,
             &[],
             &export,
+            self.smooth.as_ref(),
         )
         .map_err(RunError::Failed)?;
         bundle_manifest(zip, &run, "kinopt")
@@ -659,8 +723,16 @@ impl KinoptRun {
 
     /// Write the results into `dir` (`out::kinopt::write_results`); returns the export warnings.
     pub fn write(&self, dir: &Path, opts: &WriteOptions) -> Result<Vec<Warning>, RunError> {
-        crate::out::kinopt::write_results(dir, &self.cfg, &self.inputs, &self.fit, &self.sol, opts)
-            .map_err(RunError::Failed)
+        crate::out::kinopt::write_results(
+            dir,
+            &self.cfg,
+            &self.inputs,
+            &self.fit,
+            &self.sol,
+            self.smooth.as_ref(),
+            opts,
+        )
+        .map_err(RunError::Failed)
     }
 }
 
@@ -671,20 +743,29 @@ impl TfoptRun {
             created_utc: created_utc.into(),
             results_dir: Some(dir.display().to_string()),
         };
-        crate::out::tfopt::tfopt_report(&self.cfg, &self.inputs, &self.fit, &self.sol, &meta)
+        let mut r =
+            crate::out::tfopt::tfopt_report(&self.cfg, &self.inputs, &self.fit, &self.sol, &meta);
+        if let Some(sf) = &self.smooth {
+            crate::out::tfopt::add_smooth_sheets(&mut r, &self.fit, sf);
+        }
+        r
     }
 
     /// The network of the exports of run `run` (as `out::tfopt::write_results` builds it).
     pub fn network(&self, run: &str) -> crate::out::network::Network {
         let l = self.fit.objective.layer();
         let signs: Vec<i64> = self.inputs.edges.iter().map(|e| e.network_sign).collect();
-        crate::out::network::Network::from_layer(
+        let net = crate::out::network::Network::from_layer(
             run,
             l,
             &self.sol.selected().x,
             self.cfg.prediction_transform,
             Some(&signs),
-        )
+        );
+        match &self.smooth {
+            Some(sf) => net.with_smooth(l, sf),
+            None => net,
+        }
     }
 
     /// The manifest of the bundle `write` writes into `dir` at `created_utc` (also with `bundle = false`).
@@ -701,6 +782,7 @@ impl TfoptRun {
             created_utc,
             &[],
             &export,
+            self.smooth.as_ref(),
         )
         .map_err(RunError::Failed)?;
         bundle_manifest(zip, &run, "tfopt")
@@ -708,8 +790,16 @@ impl TfoptRun {
 
     /// Write the results into `dir` (`out::tfopt::write_results`); returns the export warnings.
     pub fn write(&self, dir: &Path, opts: &WriteOptions) -> Result<Vec<Warning>, RunError> {
-        crate::out::tfopt::write_results(dir, &self.cfg, &self.inputs, &self.fit, &self.sol, opts)
-            .map_err(RunError::Failed)
+        crate::out::tfopt::write_results(
+            dir,
+            &self.cfg,
+            &self.inputs,
+            &self.fit,
+            &self.sol,
+            self.smooth.as_ref(),
+            opts,
+        )
+        .map_err(RunError::Failed)
     }
 }
 

@@ -29,6 +29,28 @@
    "files_compared": 33,
    "pass": true,
    "differences": []
+  },
+  {
+   "case": "kinopt smooth fixture (1.3)",
+   "threads": [
+    1,
+    2,
+    48
+   ],
+   "files_compared": 37,
+   "pass": true,
+   "differences": []
+  },
+  {
+   "case": "tfopt smooth fixture (1.3)",
+   "threads": [
+    1,
+    2,
+    48
+   ],
+   "files_compared": 37,
+   "pass": true,
+   "differences": []
   }
  ]
 }

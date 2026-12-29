@@ -23,7 +23,8 @@ inherited mistakes corrected (R32). PNG output waits for the CLI's `--png` (task
 Task 9 (smooth): 9a, 9b, 9c done (R30, R34, R35): time-resolved kernels (A4 avx2, simd128, neon under QEMU
 pass), smooth objective (A2-style checks pass), proximal SPG with the common-shift step, continuation front, gap
 fill, polish; A7 pass; A9 pass on the fixtures, fail on Pinto2023 tfopt (3 of 23 points, double-precision floors,
-open). Now: the 2-D front for alpha_beta (R36); then 9d (CV / knee, bands), 9e (1.3 tables), 9f (A8).
+open). 2-D front merged (R82-R92). 9d selection (CV, knee, bands: R93-R96), 9f A8 (fail, R97) and 9e contract
+1.3 in the run path (R98-R101; A6 pass with 2 smooth cases) done.
 Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and A5 wasm open.
 
 ## Rulings (decisions the spec does not make)
@@ -152,6 +153,17 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   (spec leaves them open), fixed before A8 ran: all 6 regulators per target (72 edges, so the 12 switching edges can
   fit in the top quartile at all), one series per regulator, X_j = 1 + 0.6 sin(ω_j τ + φ_j), the switching edge 0.05
   → 0.55 over three steps, the rest scaled to stay on the simplex, seed 1.
+- R98-R101 (task 9e, contract 1.3 in the run path): R98 a smooth run (`weight_time_mode = "smooth"`) builds the
+  front and selects its point in `KinoptRun` / `TfoptRun` right after the static solve (stage `front`), so the CLI,
+  the wheel and the wasm job all get it; `setup_*` refuses a smooth run whose objective cannot be built (T < 4)
+  before any solve. Cost if wrong: the front's time lands in the solve call, not a separate one. R99 the 1.2 tables
+  keep the static solution; the 1.3 tables use the reported layout (the Python tool's rows, `reported(fit, θ(t))`
+  per time), and the bands and edge variation are computed on reported values, so a band is the min/max over
+  R96's accepted starts of what the tables show. R100 the workbook's smooth sheets (Alpha(t), Beta(t), Pareto Front,
+  Edge Variation) follow the Python tool's sheets, with the Python sheets' column names (Gene/Psite/Kinase,
+  mRNA/TF, Status); the network keeps the static α in the model and α(t) (β(t) with alpha_beta) in the ptm
+  annotation. R101 no smooth plots (the spec lists none; rule 12). The wheel's `.front` is the Pareto Front sheet
+  as a dict of NumPy columns. Not done: wasm jobs per front point or CV fold (the front runs inside `finish`).
 - R89-R92 (owner decisions, 2026-12-29, on the report at f566224, where R87 removed every KKT failure and A9 failed
   only on R86's residual bound): R89 the orthant step is the exact projection onto box ∩ sum ∩ orthant, with a
   re-solve when a kink entry's step leaves its orthant (the literal "zero then project" stalled at pg 8.8e-7). R90

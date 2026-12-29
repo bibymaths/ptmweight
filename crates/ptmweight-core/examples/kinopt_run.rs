@@ -28,12 +28,24 @@ fn main() {
     let fit = kinopt_fit(&cfg, inputs.layer.clone(), inputs.alpha_prior.as_deref())
         .unwrap_or_else(|e| fail(e));
     let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    // smooth mode (contract 1.3, A6)
+    let smooth = (cfg.weight_time.mode == ptmweight_core::config::FitMode::Smooth).then(|| {
+        ptmweight_core::smooth::fit::fit_smooth(
+            &fit,
+            &cfg.weight_time,
+            &ptmweight_core::smooth::front::FrontSettings::kinopt(&cfg),
+            &sol,
+            None,
+        )
+        .unwrap_or_else(|e| fail(e))
+    });
     write_results(
         Path::new(&a[2]),
         &cfg,
         &inputs,
         &fit,
         &sol,
+        smooth.as_ref(),
         &ptmweight_core::out::WriteOptions::at("1970-01-01T00:00:00Z"),
     )
     .unwrap_or_else(|e| fail(e));

@@ -15,11 +15,11 @@ of kinopt 0.14.0 and tfopt 0.4.0 in `.ref-env` (SciPy and JAX as their pins reso
 | A6 | Bundle | every Rust bundle passes the Python tool's `check_bundle` (1.2; and 1.3 for smooth with the 1.3 contract copied in) |
 | A7 | Smooth λ = ∞ | equals the static solution tiled over t, bit for bit; F_α = F_β = 0 |
 | A8 | Synthetic recovery | invented layer (12 targets, 6 regulators, 10 times, known piecewise-linear α(t) with one switching edge per target, noise σ = 0.01 of the range): the CV-selected α(t) has RMSE ≤ 0.05 against the truth, the switching edges rank in the top quartile of `edge_variation`, and static RMSE > smooth RMSE |
-| A9 | Smooth KKT | every front point: ‖P(θ − ∇Φ) − θ‖∞ ≤ max(SPG_PG_TOL, PG_FLOOR), SPG_PG_TOL = 1e-9·max(S, \|∇Φ\|∞) with S = ‖∇F_fit(θ_static)‖∞ (F_static if 0; 1 if both 0; amendment 6), PG_FLOOR = ε_mach·‖θ‖∞·(λ_α‖∇²F_α‖∞ + λ_β‖∇²F_β‖∞) (amendment 5); polished points: \|μ_SLSQP − λ\| ≤ 1e-4·λ (each multiplier on a 2-D front) |
+| A9 | Smooth KKT | every front point: ‖P(θ − ∇Φ) − θ‖∞ ≤ max(SPG_PG_TOL, PG_FLOOR), SPG_PG_TOL = 1e-9·max(S, \|∇Φ\|∞) with S = ‖∇F_fit(θ_static)‖∞ (F_static if 0; 1 if both 0; amendment 6), PG_FLOOR = ε_mach·‖θ‖∞·(λ_α‖∇²F_α‖∞ + λ_β‖∇²F_β‖∞) (amendment 5); polished points: \|μ − λ\| ≤ 1e-4·λ (each multiplier on a 2-D front), μ the least-squares multipliers at the point with residual ≤ max(SPG_PG_TOL, PG_FLOOR), and the SLSQP polish neither lowering F_fit beyond its accuracy nor moving θ by more than 1e-6·max(1, ‖θ‖∞) (amendment 8) |
 | A10 | Projections | proptest: feasible to 1e-15 (sum) and exactly within bounds; idempotent; equals the QP solution by basin SLSQP within 1e-12 |
 | A12 | Network exports | every export of the Pinto2023 kinopt and tfopt static runs and of the invented smooth fixture: libSBML `checkConsistency` 0 errors; the SBGN file valid against libsbgn 0.3 SBGN.xsd; TabularQual `to-sbml` on the CSVs succeeds with 0 libSBML errors; ŷ evaluated from the SBML rules at every time point equals Estimated within 1e-12 |
 | A13 | Examples | `ptmweight kinopt example` and `tfopt example` (study folder and `--separate-files`) write what the Python commands write: the same file set; text files byte for byte (TFOpt's clock-time `created` in the network manifest checked against its pattern only); Parquet column names, order, row count and every value bit for bit (nulls in the same places); data.xlsx sheet names in order and every cell's value and type |
-| A14 | Scale-free smooth mode | on the smooth fixtures of both presets, defaults and `vary = "alpha_beta"`: (i) the time unit changed (minutes → hours), (ii) the time design scaled by 3, (iii) the observed data scaled by 10 (TFOpt loss 0 and KinOpt base, `prediction_transform = "none"`, where F scales exactly by 100) each give the same front: the same number of points, every point's λ̂ within 1e-6 absolute, u and v within 1e-6 absolute at every point passing A9 in both runs, and the selected point's α(t) and β(t) within 1e-6 absolute (amendment 7); and a layer with no time-varying direction gives the static point alone with its Warning |
+| A14 | Scale-free smooth mode | on the smooth fixtures of both presets, defaults and `vary = "alpha_beta"`: (i) the time unit changed (minutes → hours), (ii) the time design scaled by 3, (iii) the observed data scaled by 10 (TFOpt loss 0 and KinOpt base, `prediction_transform = "none"`, where F scales exactly by 100) each give the same front: the same number of points, every point's λ̂ within 1e-6 absolute, u and v within the point's solver-determined tolerance (amendment 8; never below 1e-6 absolute) at every point passing A9 in both runs, and the selected point's α(t) and β(t) within 1e-6 absolute (amendment 7); and a layer with no time-varying direction gives the static point alone with its Warning |
 | A11 | Speed | no pass rule: wall time and peak memory, Rust vs Python, per study and mode, hardware stated (`docs/BENCHMARKS.md`) |
 
 Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the sources; `BAND_REL = 1e-6`.
@@ -69,3 +69,15 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    max Δθ 4.5e-3, 2 without a KKT pass), tfopt 1-D design ×3 (6, 9.7e-5, 0), tfopt 1-D data ×10 (60, Δθ 0.2,
    Δv 2e-3, 1), tfopt 2-D design ×3 (156, 4.8, 49), tfopt 2-D data ×10 (244, 1.0, 63). Minutes → hours was
    bit-identical in all four presets and λ̂ identical in every variant. Tolerances unchanged (1e-6 absolute).
+
+8. 2026-12-29, A9 multipliers from the point and A14 tolerance tied to the solver (owner decisions R86, R88). A9:
+   μ is taken from the converged point by least squares (spec §6 S2), not from SLSQP; the 1e-4·λ rule is unchanged,
+   and SLSQP must confirm the point (no lower F_fit beyond its accuracy, Δθ ≤ 1e-6·max(1, ‖θ‖∞)). A14: u and v are
+   compared against a per-point tolerance derived from that point's stopping accuracy, by the rule written into this
+   amendment before it is measured (pending: the derivation is to be committed here, from first principles and not
+   fitted to observed differences, before A14 is rerun; until then A14's u, v part is `not run`). The λ̂ part
+   (1e-6), the point-count part and the α(t), β(t) part are unchanged. Measured before the amendment (branch
+   smooth-2d-front at 54c60bb): A9 fixtures fail on tfopt 2-D only, 279 of 2498 points (14 KKT, 265 β multiplier,
+   rel_err 1e-4 to 0.086); Pinto2023 tfopt alpha_beta 220 of 2500 (8 KKT, 212 β multiplier, rel_err 5e-4 to 0.15);
+   A14 8 of 12 variants pass, failing tfopt 1-D time ×3 (2 points, Δv 3.0e-6), tfopt 1-D data ×10 (79 points,
+   Δu 1.5e-6), tfopt 2-D time ×3 (2498 against 2499 points), tfopt 2-D data ×10 (2497 against 2500 points).

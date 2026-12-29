@@ -72,7 +72,9 @@ fn main() {
             "pg": sel.pg, "pg_tol": sel.pg_tol, "kkt_passed": p.kkt_passed, "spg_status": sel.status.as_str(),
             "iterations": sel.iterations, "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(),
             "starts": p.starts.len(), "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
-            "polish_mu_rel_err": pl.as_ref().map(|q| q.mu_rel_err), "polish_passed": pl.as_ref().map(|q| q.passed),
+            "lambda_beta_rel": p.lambda_beta / f.f_static, "grid": p.grid, "eps_alpha": p.eps_alpha, "eps_beta": p.eps_beta,
+            "polish_rel_err": pl.as_ref().map(|q| q.multipliers.iter().map(|m| m.rel_err).collect::<Vec<_>>()),
+            "polish_passed": pl.as_ref().map(|q| q.passed),
             "pass": pass,
         }));
     }

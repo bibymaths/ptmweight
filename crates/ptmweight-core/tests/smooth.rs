@@ -171,7 +171,10 @@ fn gates_a7_a9() {
                 "spg_status": sel.status.as_str(), "spg_iterations": sel.iterations,
                 "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
                 "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
-                "polish_mu": pl.as_ref().map(|q| q.mu), "polish_mu_rel_err": pl.as_ref().map(|q| q.mu_rel_err),
+                "grid": p.grid,
+                "polish_multipliers": pl.as_ref().map(|q| q.multipliers.iter().map(|m| serde_json::json!({
+                    "component": m.component, "lambda": m.lambda, "eps": m.eps, "mu": m.mu, "rel_err": m.rel_err,
+                    "passed": m.passed})).collect::<Vec<_>>()),
                 "polish_converged": pl.as_ref().map(|q| q.converged), "polish_passed": pl.as_ref().map(|q| q.passed),
                 "pass": pass,
             }));
@@ -204,4 +207,54 @@ fn gates_a7_a9() {
     );
     assert!(a7_fail.is_empty(), "A7 fails: {a7_fail:?}");
     assert!(a9_fail.is_empty(), "A9 fails: {a9_fail:?}");
+}
+
+/// FNV-1a over 64-bit words.
+fn fnv(h: &mut u64, w: u64) {
+    for b in w.to_le_bytes() {
+        *h ^= b as u64;
+        *h = h.wrapping_mul(0x100000001b3);
+    }
+}
+
+/// Every bit of the `vary = "alpha"` fronts (points, starts, gap fills) and their polishes, as one hash.
+fn alpha_fingerprint() -> u64 {
+    let mut h = 0xcbf29ce484222325u64;
+    for c in gate_cases().into_iter().filter(|c| c.so.vary() == ptmweight_core::smooth::objective::Vary::Alpha) {
+        let f = front(&c.so, &c.theta, c.kkt, &c.settings);
+        fnv(&mut h, f.f_static.to_bits());
+        for p in &f.points {
+            for v in [p.lambda_alpha, p.lambda_beta, p.eps_alpha, p.eps_beta, p.fit, p.f_alpha, p.f_beta] {
+                fnv(&mut h, v.to_bits());
+            }
+            fnv(&mut h, p.kkt_passed as u64);
+            fnv(&mut h, p.source.as_str().len() as u64);
+            p.theta.iter().for_each(|v| fnv(&mut h, v.to_bits()));
+            for s in &p.starts {
+                s.theta.iter().for_each(|v| fnv(&mut h, v.to_bits()));
+                for v in [s.value.phi, s.value.fit, s.value.f_alpha, s.value.f_beta, s.pg, s.pg_tol] {
+                    fnv(&mut h, v.to_bits());
+                }
+                fnv(&mut h, s.iterations as u64);
+                fnv(&mut h, s.kkt_passed as u64);
+            }
+            if let Some(q) = polish(&c.so, p, &c.settings) {
+                q.theta.iter().for_each(|v| fnv(&mut h, v.to_bits()));
+                fnv(&mut h, polish_mu(&q).to_bits());
+                fnv(&mut h, q.passed as u64);
+            }
+        }
+    }
+    h
+}
+
+fn polish_mu(q: &ptmweight_core::smooth::front::Polish) -> f64 {
+    q.multipliers[0].mu
+}
+
+/// R36: `weight_time_vary = "alpha"` keeps the 1-D front, bit for bit: the hash of develop fa49c84 (before the 2-D
+/// front), the same with 1, 3 and all threads.
+#[test]
+fn alpha_front_is_unchanged_by_the_2d_front() {
+    assert_eq!(alpha_fingerprint(), 0x28243a66b94bbd66);
 }

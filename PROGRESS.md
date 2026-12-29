@@ -125,6 +125,33 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R68-R81 (smooth agent, branch smooth-2d-front, merged 24f1514; provisional rulings it made): R68 an ε-active entry
+  steps onto its bound or kink, and in a block whose entries are all active the one with the largest move stays free
+  (else d = 0 and pg stays stuck); R69 the Newton preconditioner's diagonal is floored at 1e-10; R70 the front
+  distance is the max-norm of (Δu, Δv_α, Δv_β); R71 1-D points are ordered along λ̂; R72 the 2-D front is built from
+  chains plus a grid; R73 the rule for which pairs stay open for fills; R74 the softplus difference switch (S3); R75
+  the power-iteration parameters of C_fit; R76 the λ̂ range must satisfy 0 < lo < 1 < hi; R77 fills run the warm
+  start plus `weight_time_starts` perturbed starts, chosen by converged and KKT, then F_fit, then start id (cost:
+  about +55% fill time; replaces "fills keep a single start"); R78 the Taylor reference of the ΔΦ test; R79 the
+  Gauss-Newton diagonal uses the square-loss weight for every ρ (a weaker preconditioner if wrong, never a wrong
+  answer); R80 R66's neighbours are along chains plus grid neighbours, only the free end checked against every point;
+  R81 Newton runs only on Φ solves that end at SPG's iteration limit. R84 perturbed starts are keyed by the point's
+  place on the front (λ̂), not insertion order; R85 starts within 1e-8 relative of the lowest Φ (fills: F_fit) are one
+  minimum, the lowest id chosen. Recorded, no rule changed: A9 margins are thin (residual up to 1.000 of its bound,
+  β rel_err up to 8.9e-5 against 1e-4); about 700 of 2498 tfopt 2-D fixture points have curvature the Newton solve
+  cannot certify (not diagnosed).
+- R93-R97 (task 9d, 9f): R93 cross-validation folds: the static objective rebuilt on the layer without the left-out
+  interior time (normaliser and penalties from the kept data), τ the full design's without τₘ (S5's t₁ fixed), the
+  fold's own scales from the full static θ, each point refitted at its λ̂ by one Φ solve warm-started from the fold's
+  own static solution (one SLSQP start), so no refit starts from a Θ fitted to the left-out time (the first version
+  warm-started from the point's Θ; A8 chose the same point either way). Cost if wrong: one start per refit can land
+  in another basin on non-convex fronts. R94 the CV score at tₘ is the full problem's data term there,
+  inv_c·wₘ·Σ ρ(y − ŷ); ties go to the first point in front order (λ = ∞ first). R95 knee: argmax (1 − F_var/F_var,free
+  − u) over the KKT-passed points (Kneedle's difference curve on S2's coordinates; also defines the 2-D knee). R96 the
+  band at λ = ∞ is over the static solve's accepted starts within BAND_REL in F. R97 the A8 layer's free choices
+  (spec leaves them open), fixed before A8 ran: all 6 regulators per target (72 edges, so the 12 switching edges can
+  fit in the top quartile at all), one series per regulator, X_j = 1 + 0.6 sin(ω_j τ + φ_j), the switching edge 0.05
+  → 0.55 over three steps, the rest scaled to stay on the simplex, seed 1.
 - R89-R92 (owner decisions, 2026-12-29, on the report at f566224, where R87 removed every KKT failure and A9 failed
   only on R86's residual bound): R89 the orthant step is the exact projection onto box ∩ sum ∩ orthant, with a
   re-solve when a kink entry's step leaves its orthant (the literal "zero then project" stalled at pg 8.8e-7). R90

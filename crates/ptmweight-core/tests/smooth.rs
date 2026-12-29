@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use ptmweight_core::config::{KinoptConfig, TfoptConfig};
 use ptmweight_core::inputs::{kinopt, tfopt};
 use ptmweight_core::presets::{kinopt_fit, tfopt_fit, StaticFit};
-use ptmweight_core::smooth::front::{front, polish, FrontSettings};
+use ptmweight_core::smooth::front::{front, polish, select, FrontSettings, SmoothStart};
 use ptmweight_core::smooth::objective::SmoothObjective;
 use ptmweight_core::solve::solve_static;
 
@@ -314,4 +314,51 @@ fn newton_finishes_the_point_spg_cannot() {
         "SPG reached the stop alone"
     );
     assert!(p.kkt_passed && pl.is_none_or(|q| q.passed));
+}
+
+fn start(id: usize, phi: f64, kkt: bool) -> SmoothStart {
+    SmoothStart {
+        start_id: id,
+        theta: vec![],
+        value: ptmweight_core::smooth::objective::SmoothValue {
+            phi,
+            fit: phi,
+            f_alpha: 0.0,
+            f_beta: 0.0,
+        },
+        pg: 0.0,
+        pg_tol: 0.0,
+        pg_floor: 0.0,
+        iterations: 0,
+        evaluations: 0,
+        newton_iterations: 0,
+        status: ptmweight_core::smooth::spg::SpgStatus::Converged,
+        kkt_passed: kkt,
+    }
+}
+
+/// Ruling R85: starts whose Φ lie within `SELECT_REL`·|Φ| of the lowest are the same minimum reached to the solver's
+/// accuracy; the lowest start id among them is selected, the same at any scale of Φ (A14).
+#[test]
+fn starts_at_the_same_minimum_select_the_lowest_id_at_any_scale() {
+    for scale in [1.0, 100.0, 1e-3, 3.0] {
+        let s = |phis: &[(f64, bool)]| {
+            let v: Vec<SmoothStart> = phis
+                .iter()
+                .enumerate()
+                .map(|(i, &(p, k))| start(i, p * scale, k))
+                .collect();
+            select(&v)
+        };
+        // 1e-11 apart: one minimum, the first start
+        assert_eq!(
+            s(&[(1.0 + 1e-11, true), (1.0, true), (1.0 + 5e-9, true)]),
+            0
+        );
+        // 1e-6 apart: two minima, the lower
+        assert_eq!(s(&[(1.0 + 1e-6, true), (1.0, true)]), 1);
+        // a start that failed the KKT test is not selected while one passed
+        assert_eq!(s(&[(0.5, false), (1.0, true)]), 1);
+        assert_eq!(s(&[(1.0 + 1e-12, false), (1.0, false)]), 0);
+    }
 }

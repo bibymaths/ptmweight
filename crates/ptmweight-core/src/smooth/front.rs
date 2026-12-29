@@ -48,7 +48,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 
-/// RNG stream of the perturbed starts: (seed, [STREAM_SMOOTH, path point number, start, 0]).
+/// RNG stream of the perturbed starts of path points (`perturbed_key`).
 const STREAM_SMOOTH: u64 = 2;
 /// RNG stream of the perturbed starts of fills.
 const STREAM_FILL: u64 = 3;
@@ -405,19 +405,16 @@ impl SmoothObjective {
     }
 }
 
-fn perturbed(
-    so: &SmoothObjective,
-    x: &[f64],
-    s: &FrontSettings,
-    point: usize,
-    start: usize,
-) -> Vec<f64> {
-    perturbed_key(so, x, s, [STREAM_SMOOTH, point as u64, start as u64, 0])
+/// A point's λ̂ as one RNG key word (λ̂ of path points is data-free: the grid of S1/S2 and its geometric means).
+fn hat_word(p: &FrontPoint) -> u64 {
+    p.lambda_hat_alpha.to_bits() ^ p.lambda_hat_beta.to_bits().rotate_left(32)
 }
 
-/// `perturbed` with its RNG key: path points [STREAM_SMOOTH, point, start, 0]; fills [STREAM_FILL, the path point
-/// number when the fill job was made, the job's place in its pass, (fill number in the chain) << 20 | start]: fixed by
-/// the front's decisions, not by values (A5, A14).
+/// A start perturbed around x, keyed (ruling R84) by where the point sits on the front, not by the order the front
+/// was built in: path points [STREAM_SMOOTH, bits of λ̂_α, bits of λ̂_β, start]; fills [STREAM_FILL, λ̂ word of the
+/// path point before, of the path point after, offset << 40 | fill << 20 | start]. A decision taken differently
+/// elsewhere (a pair just over the tolerance in one run, under it in another) then changes no other point's starts
+/// (A5, A14).
 fn perturbed_key(so: &SmoothObjective, x: &[f64], s: &FrontSettings, key: [u64; 4]) -> Vec<f64> {
     let mut r = SplitMix::new(s.seed, key);
     let (lo, hi) = (so.lower(), so.upper());
@@ -465,20 +462,29 @@ fn run_starts(
     }
 }
 
-/// The selected start: the lowest Φ among those that passed the projected-gradient test, else the lowest Φ (ties:
-/// the lower start id).
-fn select(starts: &[SmoothStart]) -> usize {
+/// Starts whose Φ (fills: F_fit) lie within this share of the lowest are one minimum reached to the solver's accuracy
+/// (ruling R85): measured 1e-11 relative between starts of one minimum, 1e-3 to 1e-1 between minima.
+pub const SELECT_REL: f64 = 1e-8;
+
+/// The lowest start id among `ids` whose value is within `SELECT_REL` of the lowest (R85); None for no ids.
+fn lowest_within(ids: impl Iterator<Item = (usize, f64)> + Clone) -> Option<usize> {
+    let m = ids.clone().map(|(_, v)| v).fold(f64::INFINITY, f64::min);
+    ids.filter(|&(_, v)| v <= m + SELECT_REL * m.abs())
+        .map(|(i, _)| i)
+        .min()
+}
+
+/// The selected start: among those that passed the projected-gradient test (else among all), the lowest start id
+/// whose Φ is within `SELECT_REL` of the lowest Φ (R85), so the choice between starts that reached one minimum does
+/// not follow their last bits (A14).
+pub fn select(starts: &[SmoothStart]) -> usize {
     let best = |pass: bool| {
-        starts
-            .iter()
-            .filter(|s| !pass || s.kkt_passed)
-            .min_by(|a, b| {
-                a.value
-                    .phi
-                    .total_cmp(&b.value.phi)
-                    .then(a.start_id.cmp(&b.start_id))
-            })
-            .map(|s| s.start_id)
+        lowest_within(
+            starts
+                .iter()
+                .filter(move |s| !pass || s.kkt_passed)
+                .map(|s| (s.start_id, s.value.phi)),
+        )
     };
     best(true).or_else(|| best(false)).unwrap()
 }
@@ -543,18 +549,24 @@ fn hat_of(sc: &Scales, lam: (f64, f64)) -> (f64, f64) {
     )
 }
 
-/// A path point at λ̂: the warm start and the perturbed starts (keyed by the path point number `seq`).
+/// A path point at λ̂: the warm start and the perturbed starts (keyed by λ̂).
 fn solve_path(
     so: &SmoothObjective,
     hat: (f64, f64),
     warm: &[f64],
-    seq: usize,
     s: &FrontSettings,
 ) -> FrontPoint {
     let sc = so.scales().expect("the front sets the scales");
     let lam = sc.lambda(hat);
     let x0s: Vec<Vec<f64>> = std::iter::once(warm.to_vec())
-        .chain((1..=s.starts).map(|r| perturbed(so, warm, s, seq, r)))
+        .chain((1..=s.starts).map(|r| {
+            perturbed_key(
+                so,
+                warm,
+                s,
+                [STREAM_SMOOTH, hat.0.to_bits(), hat.1.to_bits(), r as u64],
+            )
+        }))
         .collect();
     let starts = run_starts(so, &x0s, lam, s);
     let sel = select(&starts);
@@ -567,7 +579,7 @@ fn solve_path(
 /// (the first component's), μ₀ interpolated in ln λ (linearly where a λ is 0); listed from a towards b. Each fill
 /// runs from the warm start and `starts` perturbed starts (spec S2), in parallel; selected (ruling R77: the starts end
 /// at different multipliers, so Φ does not compare them): converged with the KKT test passed, then the lowest F_fit
-/// (ties: the lower start), whose multipliers are the point's λ and whose Θ warms
+/// (within `SELECT_REL`: the lower start, R85), whose multipliers are the point's λ and whose Θ warms
 /// the next fill.
 fn solve_fills(
     so: &SmoothObjective,
@@ -575,7 +587,7 @@ fn solve_fills(
     b: &FrontPoint,
     n: usize,
     s: &FrontSettings,
-    key: (usize, usize),
+    key: [u64; 3],
 ) -> Vec<FrontPoint> {
     let sc = so.scales().expect("the front sets the scales");
     let flip = b.eps_comp(so)[0] < a.eps_comp(so)[0];
@@ -606,9 +618,9 @@ fn solve_fills(
                     s,
                     [
                         STREAM_FILL,
-                        key.0 as u64,
-                        key.1 as u64,
-                        ((k as u64) << 20) | r as u64,
+                        key[0],
+                        key[1],
+                        (key[2] << 40) | ((k as u64) << 20) | r as u64,
                     ],
                 )
             }))
@@ -617,15 +629,15 @@ fn solve_fills(
             let mut sw = so.workspace();
             augmented_lagrangian(so, x0, &eps, &mu0, s, &mut sw)
         });
-        let sel = (0..runs.len())
-            .min_by(|&i, &j| {
-                let key = |q: usize| !(runs[q].1.converged && runs[q].0.kkt_passed);
-                key(i)
-                    .cmp(&key(j))
-                    .then(runs[i].0.value.fit.total_cmp(&runs[j].0.value.fit))
-                    .then(i.cmp(&j))
-            })
-            .unwrap();
+        let ok = |q: usize| runs[q].1.converged && runs[q].0.kkt_passed;
+        let among = |pass: bool| {
+            lowest_within(
+                (0..runs.len())
+                    .filter(move |&q| !pass || ok(q))
+                    .map(|q| (q, runs[q].0.value.fit)),
+            )
+        };
+        let sel = among(true).or_else(|| among(false)).unwrap();
         let (gf, mu) = (runs[sel].1.clone(), runs[sel].2.clone());
         let starts: Vec<SmoothStart> = runs
             .into_iter()
@@ -676,7 +688,6 @@ fn refine_list(
     norm: &Norm,
     s: &FrontSettings,
     budget: &mut usize,
-    seq: &mut usize,
     reached: &mut bool,
 ) -> usize {
     let mut stuck = vec![false; list.len()];
@@ -750,22 +761,27 @@ fn refine_list(
             break;
         }
         *budget -= take;
-        let seqs: Vec<usize> = jobs
-            .iter()
-            .map(|(_, j)| {
-                *seq += matches!(j, Insert::Path { .. }) as usize;
-                *seq
-            })
-            .collect();
+        // a fill's key: the path points around it and its offset from the one before
+        let fill_key = |k: usize| {
+            let a = (0..=k)
+                .rev()
+                .find(|&i| list[i].source == Source::Path)
+                .unwrap_or(0);
+            let b = (k + 1..list.len())
+                .find(|&i| list[i].source == Source::Path)
+                .unwrap_or(list.len() - 1);
+            [hat_word(&list[a]), hat_word(&list[b]), (k - a) as u64]
+        };
+        let keys: Vec<[u64; 3]> = jobs.iter().map(|&(k, _)| fill_key(k)).collect();
         let idx: Vec<usize> = (0..jobs.len()).collect();
         let lst = &*list;
         let new: Vec<Vec<FrontPoint>> = par_map(&idx, |&q| {
             let (k, ref job) = jobs[q];
             let mut pts = match *job {
                 Insert::Path { hat, warm } => {
-                    vec![solve_path(so, (hat, 0.0), &lst[warm].theta, seqs[q], s)]
+                    vec![solve_path(so, (hat, 0.0), &lst[warm].theta, s)]
                 }
-                Insert::Fill { n } => solve_fills(so, &lst[k], &lst[k + 1], n, s, (seqs[q], q)),
+                Insert::Fill { n } => solve_fills(so, &lst[k], &lst[k + 1], n, s, keys[q]),
             };
             pts.iter_mut().for_each(|p| norm.set(p));
             pts
@@ -858,7 +874,7 @@ pub fn front(
                     break;
                 }
                 budget -= 1;
-                let p = solve_path(so, (hat, 0.0), &list[q].theta.clone(), q + 1, s);
+                let p = solve_path(so, (hat, 0.0), &list[q].theta.clone(), s);
                 list.push(p);
             }
             let free = list.last().unwrap();
@@ -870,7 +886,6 @@ pub fn front(
             };
             out.free = (free.fit, free.f_alpha, free.f_beta);
             list.iter_mut().skip(1).for_each(|p| norm.set(p));
-            let mut seq = 2;
             out.unresolved = refine_list(
                 so,
                 &mut list,
@@ -878,7 +893,6 @@ pub fn front(
                 &norm,
                 s,
                 &mut budget,
-                &mut seq,
                 &mut out.reached_max_points,
             );
             out.points = list;
@@ -937,22 +951,20 @@ fn front_2d(
     hi: f64,
 ) -> Vec<Vec<usize>> {
     let mut corners: BTreeMap<Key, FrontPoint> = BTreeMap::new();
-    let mut seq = 0;
     // one corner, warm-started from `warm` (a corner key; None: λ = ∞)
-    let mut solve = |corners: &mut BTreeMap<Key, FrontPoint>,
-                     at: (f64, f64),
-                     warm: Option<Key>,
-                     budget: &mut usize| {
+    let solve = |corners: &mut BTreeMap<Key, FrontPoint>,
+                 at: (f64, f64),
+                 warm: Option<Key>,
+                 budget: &mut usize| {
         if *budget == 0 {
             return false;
         }
         *budget -= 1;
-        seq += 1;
         let x0 = warm.map_or_else(
             || out.points[0].theta.clone(),
             |k| corners[&k].theta.clone(),
         );
-        let p = solve_path(so, at, &x0, seq, s);
+        let p = solve_path(so, at, &x0, s);
         corners.insert(key(at.0, at.1), p);
         true
     };
@@ -1081,13 +1093,6 @@ fn front_2d(
         if !split_any {
             break;
         }
-        let seqs: Vec<usize> = pending
-            .iter()
-            .map(|_| {
-                seq += 1;
-                seq
-            })
-            .collect();
         let idx: Vec<usize> = (0..pending.len()).collect();
         let cs = &corners;
         let new: Vec<FrontPoint> = par_map(&idx, |&q| {
@@ -1104,7 +1109,7 @@ fn front_2d(
                 })
                 .unwrap()
                 .1;
-            let mut p = solve_path(so, (a, b), &near.theta, seqs[q], s);
+            let mut p = solve_path(so, (a, b), &near.theta, s);
             norm.set(&mut p);
             p
         });
@@ -1129,7 +1134,6 @@ fn front_2d(
             &norm,
             s,
             &mut budget,
-            &mut seq,
             &mut out.reached_max_points,
         );
         let m = chain.len() - 1;

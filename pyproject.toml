@@ -5,9 +5,15 @@ build-backend = "maturin"
 [project]
 name = "ptmweight"
 version = "0.1.0"
+description = "KinOpt and TFOpt in Rust: kinase and TF weights"
 requires-python = ">=3.11"
 license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 dependencies = ["numpy>=2"]
+
+[dependency-groups]
+# the tests read the bundles (Parquet) and workbooks the runs write
+test = ["pytest", "pyarrow", "openpyxl"]
 
 [tool.maturin]
 manifest-path = "crates/ptmweight-py/Cargo.toml"

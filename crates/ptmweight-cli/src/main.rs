@@ -6,7 +6,7 @@
 //! an invalid bundle; 2 for a command line clap cannot read.
 //!
 //! The run's time (`created_utc` of run_config.json and the manifest) is the clock's, or `PTMWEIGHT_CREATED_UTC`
-//! (`YYYY-MM-DDTHH:MM:SSZ`) when set, so tests and gates can fix it.
+//! (`YYYY-MM-DDTHH:MM:SSZ`) when set, so tests and gates can fix it (`run::created_utc`).
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -19,9 +19,6 @@ use ptmweight_core::progress::ProgressEvent;
 use ptmweight_core::run::{self, Plan, RunError, RunOutcome};
 use ptmweight_core::warning::{py_gp, Warning};
 use toml::Value;
-
-/// The environment variable that fixes the run's time.
-const CREATED_ENV: &str = "PTMWEIGHT_CREATED_UTC";
 
 #[derive(Parser)]
 #[command(
@@ -125,32 +122,11 @@ fn error(msg: impl std::fmt::Display, code: u8) -> ExitCode {
 
 /// `YYYY-MM-DDTHH:MM:SSZ`: `PTMWEIGHT_CREATED_UTC`, or now.
 fn created_utc() -> Result<String, String> {
-    if let Ok(v) = std::env::var(CREATED_ENV) {
-        let ok = v.len() == 20
-            && v.bytes().enumerate().all(|(i, b)| match i {
-                4 | 7 => b == b'-',
-                10 => b == b'T',
-                13 | 16 => b == b':',
-                19 => b == b'Z',
-                _ => b.is_ascii_digit(),
-            });
-        if !ok {
-            return Err(format!(
-                "{CREATED_ENV} must be YYYY-MM-DDTHH:MM:SSZ, got {v:?}"
-            ));
-        }
-        return Ok(v);
-    }
-    let t = time::OffsetDateTime::now_utc();
-    Ok(format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-        t.year(),
-        u8::from(t.month()),
-        t.day(),
-        t.hour(),
-        t.minute(),
-        t.second()
-    ))
+    let fixed = std::env::var(run::CREATED_ENV).ok();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    run::created_utc(fixed.as_deref(), now)
 }
 
 fn tool(t: Tool, command: ToolCommand) -> ExitCode {
@@ -215,47 +191,38 @@ fn example(t: Tool, folder: &Path, n_starts: i64, separate_files: bool) -> ExitC
     }
 }
 
-/// The value of a setting as given, for the override records.
-fn shown(v: Option<&Value>) -> String {
-    v.map_or("(not set)".into(), |v| v.to_string())
-}
-
 /// Apply the run flags to the plan's settings; each change becomes a `cli_override` Warning (manifest).
 fn overrides(plan: &mut Plan, args: &RunArgs) -> Vec<Warning> {
     let mut w = Vec::new();
-    let mut set = |plan: &mut Plan, key: &str, v: Value, flag: String| {
-        let before = shown(plan.settings.get(key));
-        w.push(Warning::new(
-            "cli_override",
-            format!("{key} = {v} from {flag} (the settings gave {before})"),
-        ));
-        plan.settings.insert(key.into(), v);
-    };
     if let Some(n) = args.threads {
-        set(
+        let by = format!("--threads {n}");
+        w.push(run::set_override(
             plan,
+            "cli_override",
             "n_jobs",
             Value::Integer(n as i64),
-            format!("--threads {n}"),
-        );
+            &by,
+        ));
     }
     if args.no_plots {
-        set(plan, "plots", Value::Boolean(false), "--no-plots".into());
+        w.push(run::set_override(
+            plan,
+            "cli_override",
+            "plots",
+            Value::Boolean(false),
+            "--no-plots",
+        ));
     }
     if args.no_bundle {
-        set(plan, "bundle", Value::Boolean(false), "--no-bundle".into());
+        w.push(run::set_override(
+            plan,
+            "cli_override",
+            "bundle",
+            Value::Boolean(false),
+            "--no-bundle",
+        ));
     }
     w
-}
-
-/// The thread count of `n_jobs` (joblib's meaning: -1 every core, -2 all but one, ...).
-fn threads_of(n_jobs: i64) -> Result<usize, String> {
-    let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as i64;
-    match n_jobs {
-        0 => Err("n_jobs = 0 is not a number of workers; use a count, or -1 for every core".into()),
-        n if n > 0 => Ok(n as usize),
-        n => Ok((cores + 1 + n).max(1) as usize),
-    }
 }
 
 fn run_command(t: Tool, args: &RunArgs) -> ExitCode {
@@ -277,16 +244,10 @@ fn run_command(t: Tool, args: &RunArgs) -> ExitCode {
         Err(e) => return error(e, code),
     };
     let extra = overrides(&mut plan, args);
-    let plots_on = !matches!(plan.settings.get("plots"), Some(Value::Boolean(false)));
-    if args.png && !plots_on {
+    if args.png && !run::plots_on(&plan) {
         return error("--png draws the figures as PNG too, but the plots are off (plots = false or --no-plots)", code);
     }
-    let n_jobs = match plan.settings.get("n_jobs") {
-        None => -1,
-        Some(Value::Integer(i)) => *i,
-        Some(v) => return error(format!("n_jobs must be an integer, got {v}"), code),
-    };
-    let threads = match threads_of(n_jobs) {
+    let threads = match run::threads(&plan) {
         Ok(n) => n,
         Err(e) => return error(e, code),
     };

@@ -1,7 +1,7 @@
 {
   "gate": "A7",
   "status": "pass",
-  "cpu": "Intel(R) Xeon(R) CPU E5-2687W v4 @ 3.00GHz",
+  "cpu": "AMD EPYC 7451 24-Core Processor",
   "rule": "the lambda = inf point equals the static solution tiled over t bit for bit; F_alpha = F_beta = 0",
   "cases": [
     {

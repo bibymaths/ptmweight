@@ -61,7 +61,7 @@ pub struct SpgResult {
     pub status: SpgStatus,
 }
 
-/// ‖P(x − g) − x‖∞ and SPG_PG_TOL·max(1, ‖g + c·sign(x)‖∞), with `buf` and `out` as scratch. P(x − g) is taken
+/// ‖P(x − g) − x‖∞ and SPG_PG_TOL·max(S, ‖g + c·sign(x)‖∞) (S4; S = 1 until set), with `buf` and `out` as scratch. P(x − g) is taken
 /// with g centred per block (`Domain::center`), which leaves it unchanged in exact arithmetic.
 pub fn pg_test(
     so: &Domain,
@@ -83,7 +83,7 @@ pub fn pg_test(
         let s = if x[i] >= 0.0 { 1.0 } else { -1.0 };
         gn = gn.max((g[i] + c[i] * s).abs());
     }
-    (pg, SPG_PG_TOL * gn.max(1.0))
+    (pg, SPG_PG_TOL * gn.max(so.scale()))
 }
 
 /// Minimise Φ = f + h over the blocks of `so` from `x0` (projected first). `value(x, grad)` returns Φ(x) and, with

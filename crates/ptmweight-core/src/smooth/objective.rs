@@ -69,11 +69,14 @@ pub struct SmoothObjective {
     n_alpha: usize,
     n_beta: usize,
     domain: Domain,
+    scales: Option<crate::smooth::scale::Scales>,
 }
 
 /// A feasible set of sum-to-1 blocks with bounds and an L1 weight per entry (Θ's: `SmoothObjective::domain`).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Domain {
+    /// S of spec §6 S4 in SPG_PG_TOL = 1e-9·max(S, ‖∇Φ‖∞) (1 until the scales are set).
+    pub(crate) scale: f64,
     blocks: Vec<Block>,
     lower: Vec<f64>,
     upper: Vec<f64>,
@@ -97,18 +100,20 @@ pub struct SmoothWorkspace {
     pub(crate) scratch: Scratch,
 }
 
-/// The time coordinate τ of `weight_time_metric` (times in minutes): ln(1 + t/min) or t.
+/// The time coordinate τ of `weight_time_metric`: `log1p` τ = ln(1 + t/t₁), t₁ the smallest positive difference
+/// from the first time (spec §6 S5: a change of time unit or a scaling of the design leaves τ unchanged); `linear`
+/// τ = t. Times increase (checked by the caller); with no positive difference t₁ = 1.
 pub fn time_coordinate(times: &[f64], metric: &str) -> Vec<f64> {
-    times
+    if metric == "linear" {
+        return times.to_vec();
+    }
+    let t1 = times
         .iter()
-        .map(|&t| {
-            if metric == "linear" {
-                t
-            } else {
-                libm::log1p(t)
-            }
-        })
-        .collect()
+        .map(|&t| t - times[0])
+        .filter(|&d| d > 0.0)
+        .fold(f64::INFINITY, f64::min);
+    let t1 = if t1.is_finite() { t1 } else { 1.0 };
+    times.iter().map(|&t| libm::log1p(t / t1)).collect()
 }
 
 impl SmoothObjective {
@@ -143,6 +148,7 @@ impl SmoothObjective {
             n_alpha,
             n_beta,
             domain: Domain::default(),
+            scales: None,
             obj,
         };
         let n = s.n_vars();
@@ -185,12 +191,33 @@ impl SmoothObjective {
             }
         }
         s.domain = Domain {
+            scale: 1.0,
             blocks,
             lower,
             upper,
             l1,
         };
         Ok(s)
+    }
+
+    /// Set the problem's scales (S1, S4): S enters SPG_PG_TOL from here on.
+    pub fn set_scales(&mut self, sc: crate::smooth::scale::Scales) {
+        self.domain.scale = sc.s;
+        self.scales = Some(sc);
+    }
+
+    pub fn scales(&self) -> Option<&crate::smooth::scale::Scales> {
+        self.scales.as_ref()
+    }
+
+    /// Δτₘ = τₘ₊₁ − τₘ.
+    pub fn dtau(&self) -> &[f64] {
+        &self.dtau
+    }
+
+    /// Whether entry i of Θ is a β shared over t (vary = alpha).
+    pub fn is_shared(&self, i: usize) -> bool {
+        self.vary == Vary::Alpha && i >= self.n_alpha * self.n_times()
     }
 
     pub fn objective(&self) -> &Objective {
@@ -515,11 +542,17 @@ impl Domain {
             }
         }
         Domain {
+            scale: 1.0,
             blocks,
             lower,
             upper,
             l1,
         }
+    }
+
+    /// S of SPG_PG_TOL (S4).
+    pub fn scale(&self) -> f64 {
+        self.scale
     }
 
     pub fn blocks(&self) -> &[Block] {

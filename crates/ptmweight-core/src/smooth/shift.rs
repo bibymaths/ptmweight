@@ -60,7 +60,9 @@ fn shift_domain(so: &SmoothObjective, x: &[f64]) -> (Domain, Vec<(bool, usize)>)
             });
         }
     }
-    (Domain::from_blocks(map.len(), blocks), map)
+    let mut d = Domain::from_blocks(map.len(), blocks);
+    d.scale = so.domain().scale();
+    (d, map)
 }
 
 /// One shift SPG run from x on the objective `value` (Φ, or the gap fill's augmented Lagrangian; both depend on Θ

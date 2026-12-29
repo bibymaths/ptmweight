@@ -221,7 +221,7 @@ fn gates_a7_a9() {
             "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= max(SPG_PG_TOL, PG_FLOOR), \
                      SPG_PG_TOL = 1e-9 max(S, ||grad Phi||_inf), PG_FLOOR = eps_mach ||theta||_inf (lambda_alpha \
                      ||H_alpha||_inf + lambda_beta ||H_beta||_inf) (amendments 5, 6); polished points: each \
-                     |mu - lambda| <= 1e-4 lambda, mu the least-squares multipliers at the point with residual <= \
+                     |mu - lambda| <= 1e-4 lambda, mu the inf-norm (Chebyshev) multipliers (R90) at the point with residual <= \
                      max(SPG_PG_TOL, PG_FLOOR), and the SLSQP polish neither lowering F_fit beyond its accuracy nor \
                      moving theta by more than 1e-6 max(1, ||theta||_inf) (amendment 8; mu_slsqp reported beside)",
             "cases": a9, "failures": a9_fail,
@@ -422,4 +422,100 @@ fn newton_with_the_orthant_projection_converges_at_the_kink() {
             floor
         );
     }
+}
+
+/// R90: A9's multipliers minimise the ∞-norm of the residual (a Chebyshev fit). A constant fit to (0, 0, 0, 4): least
+/// squares (μ = −1) leaves 3, the Chebyshev fit (μ = −2) leaves 2, under a bound of 2.5.
+#[test]
+fn chebyshev_multipliers_meet_an_inf_bound_least_squares_misses() {
+    use ptmweight_core::smooth::front::chebyshev;
+    let a = [0.0, 0.0, 0.0, 4.0];
+    let b = vec![vec![1.0; 4]];
+    let ls_mu = -a.iter().sum::<f64>() / 4.0;
+    let ls_res = a.iter().fold(0.0f64, |m, v| m.max((v + ls_mu).abs()));
+    let (mu, res) = chebyshev(&a, &b);
+    assert!(
+        ls_res > 2.5 && res <= 2.5,
+        "ls {ls_res}, chebyshev {res} at {mu:?}"
+    );
+    assert!((mu[0] + 2.0).abs() < 1e-12 && (res - 2.0).abs() < 1e-12);
+    // two unknowns: the minimax line through (0, 0), (1, 1), (2, 0) is y = 1/2 (error 1/2; least squares: 2/3)
+    let a = [0.0, 1.0, 0.0];
+    let b = vec![vec![-1.0; 3], vec![0.0, -1.0, -2.0]];
+    let (mu, res) = chebyshev(&a, &b);
+    assert!((res - 0.5).abs() < 1e-12, "{res} at {mu:?}");
+    assert!((mu[0] - 0.5).abs() < 1e-12 && mu[1].abs() < 1e-12, "{mu:?}");
+    // a column of zeros: its multiplier is not determined; the residual is still the least possible
+    let (mu, res) = chebyshev(&[1.0, -3.0], &[vec![0.0, 0.0], vec![1.0, 1.0]]);
+    assert!(
+        (res - 2.0).abs() < 1e-12 && (mu[1] - 1.0).abs() < 1e-12,
+        "{res} at {mu:?}"
+    );
+}
+
+/// R90, R91: at points of the TFOpt fixture's 2-D front where A9's least-squares multipliers failed the residual
+/// bound (branch smooth-2d-front 9614503: just over it, or 118–618 times it with L1 entries at the kink to rounding
+/// counted free), the Chebyshev multipliers on the free set of R91's kink test meet max(SPG_PG_TOL, PG_FLOOR) and
+/// |μ − λ| ≤ 1e-4·λ.
+#[test]
+fn point_multipliers_meet_the_bound_at_the_kink_and_in_the_inf_norm() {
+    use ptmweight_core::smooth::front::{point_multipliers, POLISH_MU_REL};
+    use ptmweight_core::smooth::newton::at_kink;
+    // R91's test: 0 to rounding, relative to max(1, ‖θ‖∞)
+    assert!(at_kink(1.1e-16, 0.5) && at_kink(-2.2e-16, 1.0) && !at_kink(2.3e-16, 1.0));
+    assert!(at_kink(2e-15, 10.0) && !at_kink(3e-15, 10.0));
+    let mut c = tfopt_case("weight_time_vary = \"alpha_beta\"");
+    let text = std::fs::read_to_string(fixtures().join("tfopt/smooth_multipliers.json")).unwrap();
+    let d: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let v: Vec<f64> = d["scales"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect();
+    c.so.set_scales(ptmweight_core::smooth::scale::Scales {
+        c_fit: v[0],
+        c_alpha: v[1],
+        c_beta: v[2],
+        s: v[3],
+        hess_inf_alpha: v[4],
+        hess_inf_beta: v[5],
+        directions: v[6] as usize,
+        power_steps: v[7] as usize,
+    });
+    let mut bad = Vec::new();
+    for p in d["points"].as_array().unwrap() {
+        let x: Vec<f64> = p["theta"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect();
+        let lam = (p["la"].as_f64().unwrap(), p["lb"].as_f64().unwrap());
+        let live = c.so.live(&x);
+        let comps: Vec<usize> = (0..live.len()).filter(|&k| live[k]).collect();
+        let (mu, res) = point_multipliers(&c.so, &x, lam, &comps);
+        let mut sw = c.so.workspace();
+        let tol = c.so.kkt(&x, lam, &mut sw).1.max(c.so.pg_floor(&x, lam));
+        let lc = [lam.0, lam.1];
+        let rel: Vec<f64> = comps
+            .iter()
+            .zip(&mu)
+            .map(|(&k, m)| (m - lc[k]).abs() / lc[k])
+            .collect();
+        eprintln!(
+            "{} ({}, {}): residual {:e} / bound {:e} = {:.3}, rel_err {:?}",
+            p["kind"],
+            p["lha"],
+            p["lhb"],
+            res,
+            tol,
+            res / tol,
+            rel
+        );
+        if res > tol || rel.iter().any(|&r| r > POLISH_MU_REL) {
+            bad.push(format!("{} ({}, {})", p["kind"], p["lha"], p["lhb"]));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
 }

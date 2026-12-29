@@ -179,7 +179,7 @@ pub struct Multiplier {
     pub eps: f64,
     /// The point's λ of this component.
     pub lambda: f64,
-    /// The multiplier from the point (R86, spec §6 S2): least squares on the free set.
+    /// The multiplier from the point (R86, spec §6 S2): the Chebyshev fit on the free set (R90).
     pub mu: f64,
     /// SLSQP's multiplier (basin: L = f + μ c, c ≤ 0), reported beside μ (R86).
     pub mu_slsqp: f64,
@@ -1545,10 +1545,165 @@ impl ConstraintJacobian for EpsProblem<'_> {
     }
 }
 
-/// The multipliers of the components `comps` at x from the point itself (R86, spec §6 S2): least squares of
+/// The Chebyshev fit of R90: μ minimising ‖a + Σ_k μ_k b_k‖∞, and that ∞-norm (computed from μ). The linear
+/// programme min t s.t. −t ≤ aᵢ + Σ_k μ_k b_kᵢ ≤ t is solved exactly through its dual, max −Σᵢ aᵢ(uᵢ − vᵢ) s.t.
+/// Σᵢ b_kᵢ(uᵢ − vᵢ) = 0 (each k), Σᵢ(uᵢ + vᵢ) = 1, u, v ≥ 0: a simplex on its m + 1 rows (two phases, Dantzig's rule
+/// with Bland's after many pivots), (μ, t) its simplex multipliers. a and each b_k are scaled by their ∞-norms first.
+/// A column of zeros gets μ_k = 0 (not determined).
+pub fn chebyshev(a: &[f64], cols: &[Vec<f64>]) -> (Vec<f64>, f64) {
+    let n = a.len();
+    let inf = |v: &[f64]| v.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    let resid = |mu: &[f64]| {
+        (0..n)
+            .map(|i| (a[i] + cols.iter().zip(mu).map(|(b, m)| m * b[i]).sum::<f64>()).abs())
+            .fold(0.0f64, f64::max)
+    };
+    let mut mu = vec![0.0; cols.len()];
+    let sa = inf(a);
+    let keep: Vec<usize> = (0..cols.len()).filter(|&k| inf(&cols[k]) > 0.0).collect();
+    if sa == 0.0 || keep.is_empty() || n == 0 {
+        return (mu.clone(), resid(&mu));
+    }
+    let sb: Vec<f64> = keep.iter().map(|&k| inf(&cols[k])).collect();
+    let m = keep.len();
+    let r = m + 1;
+    let nc = 2 * n;
+    // column j: i = j / 2, s = +1 (u) or −1 (v)
+    let column = |j: usize| -> Vec<f64> {
+        let (i, s) = (j / 2, if j % 2 == 0 { 1.0 } else { -1.0 });
+        let mut c: Vec<f64> = keep
+            .iter()
+            .zip(&sb)
+            .map(|(&k, &bk)| s * cols[k][i] / bk)
+            .collect();
+        c.push(1.0);
+        c
+    };
+    let cost = |j: usize| -> f64 { -(if j % 2 == 0 { 1.0 } else { -1.0 }) * a[j / 2] / sa };
+    let tol = 1e-13;
+    // basis: indices < nc real, nc + p artificial of row p
+    let mut basis: Vec<usize> = (0..r).map(|p| nc + p).collect();
+    let mut binv = vec![vec![0.0; r]; r];
+    for (p, row) in binv.iter_mut().enumerate() {
+        row[p] = 1.0;
+    }
+    let mut xb = vec![0.0; r];
+    xb[m] = 1.0;
+    let mut in_basis = vec![false; nc];
+    let pivot = |binv: &mut Vec<Vec<f64>>, xb: &mut Vec<f64>, w: &[f64], p: usize| {
+        let wp = w[p];
+        for q in 0..r {
+            binv[p][q] /= wp;
+        }
+        xb[p] /= wp;
+        for row in 0..r {
+            if row != p && w[row] != 0.0 {
+                let f = w[row];
+                for q in 0..r {
+                    binv[row][q] -= f * binv[p][q];
+                }
+                xb[row] -= f * xb[p];
+            }
+        }
+    };
+    let apply = |binv: &[Vec<f64>], c: &[f64]| -> Vec<f64> {
+        (0..r)
+            .map(|p| (0..r).map(|q| binv[p][q] * c[q]).sum())
+            .collect()
+    };
+    for phase in 0..2 {
+        let cb = |j: usize| -> f64 {
+            if j >= nc {
+                if phase == 0 {
+                    -1.0
+                } else {
+                    0.0
+                }
+            } else if phase == 0 {
+                0.0
+            } else {
+                cost(j)
+            }
+        };
+        let mut it = 0usize;
+        loop {
+            it += 1;
+            let y: Vec<f64> = (0..r)
+                .map(|q| (0..r).map(|p| cb(basis[p]) * binv[p][q]).sum())
+                .collect();
+            let bland = it > 20 * (nc + r);
+            let mut enter = None;
+            let mut best = tol;
+            for j in 0..nc {
+                if in_basis[j] {
+                    continue;
+                }
+                let c = column(j);
+                let d = cb(j) - (0..r).map(|q| y[q] * c[q]).sum::<f64>();
+                if d > best {
+                    enter = Some(j);
+                    if bland {
+                        break;
+                    }
+                    best = d;
+                }
+            }
+            let Some(j) = enter else { break };
+            let w = apply(&binv, &column(j));
+            let mut leave: Option<(usize, f64)> = None;
+            for p in 0..r {
+                // a basic artificial at 0 in phase 2 leaves first (ratio 0, either sign)
+                let art0 = phase == 1 && basis[p] >= nc && w[p].abs() > tol;
+                if w[p] > tol || art0 {
+                    let ratio = if art0 { 0.0 } else { xb[p] / w[p] };
+                    let better = match leave {
+                        None => true,
+                        Some((q, rq)) => ratio < rq || (ratio == rq && basis[p] < basis[q]),
+                    };
+                    if better {
+                        leave = Some((p, ratio));
+                    }
+                }
+            }
+            let Some((p, _)) = leave else { break };
+            if basis[p] < nc {
+                in_basis[basis[p]] = false;
+            }
+            pivot(&mut binv, &mut xb, &w, p);
+            basis[p] = j;
+            in_basis[j] = true;
+        }
+        if phase == 0 {
+            // drive the artificials still basic (at 0) out where a real column allows it
+            for p in 0..r {
+                if basis[p] < nc {
+                    continue;
+                }
+                if let Some(j) =
+                    (0..nc).find(|&j| !in_basis[j] && apply(&binv, &column(j))[p].abs() > tol)
+                {
+                    let w = apply(&binv, &column(j));
+                    pivot(&mut binv, &mut xb, &w, p);
+                    basis[p] = j;
+                    in_basis[j] = true;
+                }
+            }
+        } else {
+            let y: Vec<f64> = (0..r)
+                .map(|q| (0..r).map(|p| cb(basis[p]) * binv[p][q]).sum())
+                .collect();
+            for (t, &k) in keep.iter().enumerate() {
+                mu[k] = y[t] * sa / sb[t];
+            }
+        }
+    }
+    let res = resid(&mu);
+    (mu, res)
+}
+
+/// The multipliers of the components `comps` at x from the point itself (R86, R90, spec §6 S2): the Chebyshev fit of
 /// P_N(∇F_fit + c·ξ + Σ_c μ_c∇F_c) = 0 on the refinement's free set (`newton::free_set`; N the null space of the
-/// block sums there; components not in `comps` at their λ), by QR (modified Gram–Schmidt, twice). The μ and the
-/// residual ‖·‖∞.
+/// block sums there; components not in `comps` at their λ), `chebyshev`. The μ and the residual ‖·‖∞.
 pub fn point_multipliers(
     so: &SmoothObjective,
     x: &[f64],
@@ -1595,40 +1750,14 @@ pub fn point_multipliers(
     };
     proj(&mut pf);
     cols.iter_mut().for_each(|g| proj(g));
-    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
-    // QR of the columns: q orthonormal, r upper triangular; μ = −R⁻¹Qᵀpf
-    let m = cols.len();
-    let mut q: Vec<Vec<f64>> = Vec::with_capacity(m);
-    let mut r = vec![vec![0.0; m]; m];
-    for (k, col) in cols.iter().enumerate() {
-        let mut v = col.clone();
-        for _ in 0..2 {
-            for (j, qj) in q.iter().enumerate() {
-                let d = dot(qj, &v);
-                r[j][k] += d;
-                v.iter_mut().zip(qj).for_each(|(a, b)| *a -= d * b);
-            }
-        }
-        let nv = dot(&v, &v).sqrt();
-        r[k][k] = nv;
-        if nv > 0.0 {
-            v.iter_mut().for_each(|a| *a /= nv);
-        }
-        q.push(v);
-    }
-    let mut mu = vec![0.0; m];
-    for k in (0..m).rev() {
-        let mut y = -dot(&q[k], &pf);
-        for j in k + 1..m {
-            y -= r[k][j] * mu[j];
-        }
-        mu[k] = if r[k][k] > 0.0 { y / r[k][k] } else { f64::NAN };
-    }
-    let mut res = pf;
-    for (k, col) in cols.iter().enumerate() {
-        res.iter_mut().zip(col).for_each(|(a, b)| *a += mu[k] * b);
-    }
-    (mu, res.iter().fold(0.0f64, |a, v| a.max(v.abs())))
+    // the residual on the free set only (the projection is 0 off it)
+    let idx: Vec<usize> = (0..n).filter(|&i| free[i]).collect();
+    let a: Vec<f64> = idx.iter().map(|&i| pf[i]).collect();
+    let b: Vec<Vec<f64>> = cols
+        .iter()
+        .map(|g| idx.iter().map(|&i| g[i]).collect())
+        .collect();
+    chebyshev(&a, &b)
 }
 
 /// Spec §6 S2: A9's check of a front point. The multipliers of the live components (`SmoothObjective::live`) come

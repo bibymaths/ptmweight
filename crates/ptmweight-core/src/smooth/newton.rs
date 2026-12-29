@@ -3,7 +3,8 @@
 //!
 //! Per iteration, at x with ∇Φ = ∇f + c·sign(x) (the L1 part as in `pg_test`):
 //! - **ε-active set**, ε = min(PN_EPS, ‖P(x − ∇Φ) − x‖∞): a coordinate within ε of a bound (or, with an L1 weight, of
-//!   its kink at 0) that the unit projected-gradient step P(x − ∇Φ) puts on that bound (kink). It is held out of the
+//!   its kink at 0) that the unit projected-gradient step P(x − ∇Φ) puts on that bound (kink; at the kink to rounding,
+//!   `at_kink`, R91). It is held out of the
 //!   Newton system; its step is the move onto the bound (kink), d_i = bound − x_i (ruling R68: without the move a
 //!   coordinate held at distance δ ≤ ε keeps pg ≥ δ and the stop is never reached).
 //! - **Free set**: the other coordinates. A block whose entries are all ε-active keeps the one of the largest move
@@ -18,11 +19,11 @@
 //!   couple the rows of one target (or regulator) at each t, so y = M⁻¹(r − Aᵀμ) with (A M⁻¹ Aᵀ) μ = A M⁻¹ r, a
 //!   T × T (or 1 × 1) system per group. CG meeting negative curvature (pᵀHp ≤ 0) falls back to z = −∇Φ projected on
 //!   the null space.
-//! - **Orthant at the L1 kink** (owner decision R87, OWL-QN): an L1 entry takes the orthant ξ = sign(x), at x = 0
-//!   the side P(x − ∇Φ) moves it to, and 0 where P keeps it on 0 (ε-active); ∇Φ above uses c·ξ. An entry within ε of
-//!   the kink whose Newton step leaves its orthant is held at 0 (ε-active) and the system solved again. The arc is
-//!   P_ξ(x + s·d): on L1 blocks the box/sum projection with the orthant as one more bound per entry
-//!   (`orthant_project`), so an entry that would leave its orthant stays at 0.
+//! - **Orthant at the L1 kink** (owner decisions R87, R89, R91; OWL-QN): an L1 entry takes the orthant ξ = sign(x),
+//!   at x = 0 the side P(x − ∇Φ) moves it to, and 0 where P keeps it at the kink (`at_kink`; ε-active); ∇Φ above
+//!   uses c·ξ. An entry within ε of the kink whose Newton step leaves its orthant is held at 0 (ε-active) and the
+//!   system re-solved. The arc is P_ξ(x + s·d), the exact projection onto box ∩ sum ∩ orthant, the orthant one more
+//!   bound per entry ([0, hi] for ξ = +1, [lo, 0] for ξ = −1; `orthant_project`).
 //! - **Projected Armijo arc** x(s) = P(x + s·d), s = 1, ½, …, accepted when ΔΦ ≤ PN_ARMIJO·∇Φᵀ(x(s) − x), ΔΦ from
 //!   S3's exact differences (`SmoothObjective::delta`). No acceptable s after PN_MAX_HALVING halvings: one shift
 //!   SPG run (the common-shift step, as for SPG), then Newton again; a second failure in a row ends the refinement.
@@ -441,16 +442,23 @@ fn hess_vec(
     2
 }
 
+/// R91: an L1 entry is at the kink when its value after the projection is 0 to rounding, |β| ≤ ε_mach·max(1,
+/// ‖θ‖∞) (`theta_inf` = ‖θ‖∞). The one test of the ε-active set, A9's free set (R86) and A14's (R88).
+pub fn at_kink(beta: f64, theta_inf: f64) -> bool {
+    beta.abs() <= crate::smooth::scale::EPS_MACH * theta_inf.max(1.0)
+}
+
 /// The orthant ξ of each L1 entry (R87) and ∇Φ with c·ξ for the L1 part, from px = P(x − g) (`pg_test`'s output):
 /// sign(x), at x = 0 the side P(x − ∇Φ) moves it to (sign of −(the minimum-norm subgradient)), 0 where P keeps it
-/// on 0 (ε-active).
+/// on 0 (ε-active; `at_kink`, R91).
 fn orthant(c: &[f64], x: &[f64], g: &[f64], px: &[f64], xi: &mut [f64], ge: &mut [f64]) {
+    let xn = x.iter().fold(0.0f64, |m, v| m.max(v.abs()));
     for i in 0..x.len() {
         xi[i] = if c[i] == 0.0 {
             0.0
         } else if x[i] != 0.0 {
             x[i].signum()
-        } else if px[i] != 0.0 {
+        } else if !at_kink(px[i], xn) {
             px[i].signum()
         } else {
             0.0
@@ -474,6 +482,7 @@ fn active_set(
     let dom = so.domain();
     let (lo, hi, c) = (dom.lower(), dom.upper(), dom.l1_weights());
     let eps = PN_EPS;
+    let xn = x.iter().fold(0.0f64, |m, v| m.max(v.abs()));
     let mut d = vec![0.0; n];
     let mut active = vec![false; n];
     for i in 0..n {
@@ -483,7 +492,7 @@ fn active_set(
         } else if hi[i] - x[i] <= eps && px[i] == hi[i] {
             active[i] = true;
             d[i] = hi[i] - x[i];
-        } else if c[i] > 0.0 && x[i].abs() <= eps && (px[i] == 0.0 || held[i]) {
+        } else if c[i] > 0.0 && x[i].abs() <= eps && (at_kink(px[i], xn) || held[i]) {
             active[i] = true;
             d[i] = -x[i];
         }

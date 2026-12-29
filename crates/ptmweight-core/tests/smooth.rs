@@ -1,4 +1,4 @@
-//! Tasks 9b, 9c: SPG, the continuation front, gap fill and polish on the invented fixtures of both presets.
+//! Tasks 9b, 9c: SPG, the adaptive front (spec §6 S1–S6), fills and polish on the invented fixtures of both presets.
 //! Gates A7 (λ = ∞ equals static tiled) and A9 (front KKT, polish multipliers) write gates/results/.
 #![cfg(not(target_arch = "wasm32"))]
 mod common;
@@ -116,9 +116,9 @@ fn write(name: &str, v: &serde_json::Value) {
 fn gates_a7_a9() {
     let (mut a7, mut a9) = (Vec::new(), Vec::new());
     let (mut a7_fail, mut a9_fail) = (Vec::new(), Vec::new());
-    for c in gate_cases() {
+    for mut c in gate_cases() {
         let clock = std::time::Instant::now();
-        let f = front(&c.so, &c.theta, c.kkt, &c.settings);
+        let f = front(&mut c.so, &c.theta, c.kkt, &c.settings);
         let front_s = clock.elapsed().as_secs_f64();
         // A7: the λ = ∞ point is the static solution tiled, bit for bit, with F_α = F_β = 0 and F_fit = F_static
         let p0 = &f.points[0];
@@ -166,12 +166,14 @@ fn gates_a7_a9() {
             let pass = p.kkt_passed && pl.as_ref().is_none_or(|q| q.passed);
             ok9 &= pass;
             rows.push(serde_json::json!({
-                "source": p.source.as_str(), "lambda_alpha": p.lambda_alpha, "lambda_beta": p.lambda_beta,
-                "eps": p.eps(), "F_fit": p.fit, "pg": sel.pg, "pg_tol": sel.pg_tol, "kkt_passed": p.kkt_passed,
+                "source": p.source.as_str(), "lambda_hat_alpha": p.lambda_hat_alpha,
+                "lambda_hat_beta": p.lambda_hat_beta, "lambda_alpha": p.lambda_alpha, "lambda_beta": p.lambda_beta,
+                "eps_alpha": p.eps_alpha, "eps_beta": p.eps_beta, "F_fit": p.fit, "u": p.u, "v_alpha": p.v_alpha,
+                "v_beta": p.v_beta, "pg": sel.pg, "pg_tol": sel.pg_tol, "pg_floor": sel.pg_floor,
+                "pg_eff": sel.pg_eff(), "kkt_passed": p.kkt_passed,
                 "spg_status": sel.status.as_str(), "spg_iterations": sel.iterations,
                 "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
                 "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
-                "grid": p.grid,
                 "polish_multipliers": pl.as_ref().map(|q| q.multipliers.iter().map(|m| serde_json::json!({
                     "component": m.component, "lambda": m.lambda, "eps": m.eps, "mu": m.mu, "rel_err": m.rel_err,
                     "passed": m.passed})).collect::<Vec<_>>()),
@@ -184,6 +186,10 @@ fn gates_a7_a9() {
         }
         a9.push(serde_json::json!({
             "case": c.name, "n_vars": c.so.n_vars(), "F_static": f.f_static, "front_wall_s_info": front_s,
+            "C_fit": f.scales.c_fit, "C_alpha": f.scales.c_alpha, "C_beta": f.scales.c_beta, "S": f.scales.s,
+            "power_steps": f.scales.power_steps, "n_points": f.points.len(),
+            "reached_max_points": f.reached_max_points, "unresolved_pairs": f.unresolved,
+            "warnings": f.warnings.iter().map(|w| w.message.clone()).collect::<Vec<_>>(),
             "points": rows, "pass": ok9,
         }));
     }
@@ -200,61 +206,13 @@ fn gates_a7_a9() {
         "a9_smooth_kkt.json",
         &serde_json::json!({
             "gate": "A9", "status": if a9_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
-            "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= 1e-9 max(1, ||grad Phi||_inf); \
-                     polished points: |mu_SLSQP - lambda| <= 1e-4 lambda",
+            "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= max(SPG_PG_TOL, PG_FLOOR), \
+                     SPG_PG_TOL = 1e-9 max(S, ||grad Phi||_inf), PG_FLOOR = eps_mach ||theta||_inf (lambda_alpha \
+                     ||H_alpha||_inf + lambda_beta ||H_beta||_inf) (amendments 5, 6); polished points: each \
+                     |mu_SLSQP - lambda| <= 1e-4 lambda",
             "cases": a9, "failures": a9_fail,
         }),
     );
     assert!(a7_fail.is_empty(), "A7 fails: {a7_fail:?}");
     assert!(a9_fail.is_empty(), "A9 fails: {a9_fail:?}");
-}
-
-/// FNV-1a over 64-bit words.
-fn fnv(h: &mut u64, w: u64) {
-    for b in w.to_le_bytes() {
-        *h ^= b as u64;
-        *h = h.wrapping_mul(0x100000001b3);
-    }
-}
-
-/// Every bit of the `vary = "alpha"` fronts (points, starts, gap fills) and their polishes, as one hash.
-fn alpha_fingerprint() -> u64 {
-    let mut h = 0xcbf29ce484222325u64;
-    for c in gate_cases().into_iter().filter(|c| c.so.vary() == ptmweight_core::smooth::objective::Vary::Alpha) {
-        let f = front(&c.so, &c.theta, c.kkt, &c.settings);
-        fnv(&mut h, f.f_static.to_bits());
-        for p in &f.points {
-            for v in [p.lambda_alpha, p.lambda_beta, p.eps_alpha, p.eps_beta, p.fit, p.f_alpha, p.f_beta] {
-                fnv(&mut h, v.to_bits());
-            }
-            fnv(&mut h, p.kkt_passed as u64);
-            fnv(&mut h, p.source.as_str().len() as u64);
-            p.theta.iter().for_each(|v| fnv(&mut h, v.to_bits()));
-            for s in &p.starts {
-                s.theta.iter().for_each(|v| fnv(&mut h, v.to_bits()));
-                for v in [s.value.phi, s.value.fit, s.value.f_alpha, s.value.f_beta, s.pg, s.pg_tol] {
-                    fnv(&mut h, v.to_bits());
-                }
-                fnv(&mut h, s.iterations as u64);
-                fnv(&mut h, s.kkt_passed as u64);
-            }
-            if let Some(q) = polish(&c.so, p, &c.settings) {
-                q.theta.iter().for_each(|v| fnv(&mut h, v.to_bits()));
-                fnv(&mut h, polish_mu(&q).to_bits());
-                fnv(&mut h, q.passed as u64);
-            }
-        }
-    }
-    h
-}
-
-fn polish_mu(q: &ptmweight_core::smooth::front::Polish) -> f64 {
-    q.multipliers[0].mu
-}
-
-/// R36: `weight_time_vary = "alpha"` keeps the 1-D front, bit for bit: the hash of develop fa49c84 (before the 2-D
-/// front), the same with 1, 3 and all threads.
-#[test]
-fn alpha_front_is_unchanged_by_the_2d_front() {
-    assert_eq!(alpha_fingerprint(), 0x28243a66b94bbd66);
 }

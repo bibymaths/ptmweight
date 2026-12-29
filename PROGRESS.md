@@ -158,6 +158,17 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   (ptmweight only). The Criterion benches run on the invented synthetic layer, not on a reference study (no data
   in benches). CI runs the full workspace tests, so it shows the failing A8 and A14 tests instead of skipping
   them (rule 5). The smooth-mode fixes the owner approved are filed as issue #1, to be done after task 11.
+- R104 (A8 layer, owner's decision 2026-12-29, option 1; written before any new design was tried): the R97 layer
+  cannot give α back (no point of its front is within 0.05; static RMSE 0.15), so A8 is rerun on a layer that meets
+  a recoverability rule fixed here. ACCEPTANCE's terms stay: 12 targets, 6 regulators, 10 times, one switching edge
+  per target with a piecewise-linear α(t), σ = 0.01 of the range, RMSE ≤ 0.05, top quartile, static > smooth. The
+  rule, checked on every candidate before the noisy run: (a) per target, the T × (n−1) simplex-reduced design
+  (columns X_j − X_n of its n regulators' series) has 2-norm condition number ≤ 10; (b) on the noiseless layer
+  (σ = 0) with each preset's defaults, the best point of the front has α RMSE ≤ 0.01 (a fifth of the tolerance).
+  Designs are compared on (a) and (b) only; the noisy run (seed 1) is made once, on the first design meeting both,
+  and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
+  fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
+  test the estimator and not the layer.
 - R103 (smooth figures; owner's decision 2026-12-29): R29 left out KinOpt's t-SNE and TFOpt's PCA as static
   figures; in smooth mode a weight is a curve, so the owner chose four embedding figures, each by PCA, t-SNE and
   UMAP, with the raso crates (spec §6 "Figures"). The crates are built without their rayon feature and seeded

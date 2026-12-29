@@ -23,7 +23,7 @@ inherited mistakes corrected (R32). PNG output waits for the CLI's `--png` (task
 Task 9 (smooth): 9a, 9b, 9c done (R30, R34, R35): time-resolved kernels (A4 avx2, simd128, neon under QEMU
 pass), smooth objective (A2-style checks pass), proximal SPG with the common-shift step, continuation front, gap
 fill, polish; A7 pass; A9 pass on the fixtures, fail on Pinto2023 tfopt (3 of 23 points, double-precision floors,
-open). 2-D front merged (R82-R92). 9d selection (CV, knee, bands: R93-R96), 9f A8 (fail, R97) and 9e contract
+open). 2-D front merged (R82-R92). 9d selection (CV, knee, bands: R93-R96), 9f A8 (fail on the R97 layer; pass on the R104 layer, R104-R105) and 9e contract
 1.3 in the run path (R98-R101; A6 pass with 2 smooth cases) done.
 Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and A5 wasm open.
 

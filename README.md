@@ -80,8 +80,12 @@ The model is algebraic, with no delays or decay. Part of any α(t) variation may
 Cross-validation reduces this but doesn't remove it.
 
 Each point of the front trades fit against variation over time. The chosen point's α(t) comes with a band (the
-spread over the starts that reach the same objective) and, per edge, its total variation and largest step. On
-the synthetic recovery test (gate A8) the switching edges are not recovered to the gate's tolerance (`GATES.md`).
+spread over the starts that reach the same objective) and, per edge, its total variation and largest step.
+
+With one observation per target and time, the data alone don't fix α(t): the estimate is the smoothest α(t) that
+explains them. It equals the true α(t) only when the truth is that smoothest explanation. The synthetic recovery
+test (gate A8) passes on a layer built to meet that condition (α RMSE 0.023), and fails on one that doesn't (0.124;
+`GATES.md`). Read α(t) on real data as the least-varying weights consistent with the fit.
 
 ## Credits
 

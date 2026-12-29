@@ -1,5 +1,5 @@
 # fmt, clippy, tests, NEON check, wasm build and kernel tests, licences, wheel (docs/plan.md task 11).
-# The workspace tests include the gate tests; A8 and A14 fail (GATES.md), so the `test` job reports them.
+# The workspace tests include the gate tests; A14 fails (GATES.md), so the `test` job reports it.
 name: ci
 on:
   push:

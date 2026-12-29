@@ -20,7 +20,11 @@ owner's decision, as one target is 2.2e-16 in TFOpt's glibc softplus vs 0 in our
 Task 8 (plots): done for both presets behind the `plots` feature (R29, R31, R33): KinOpt 188 and TFOpt 92
 figure names on Pinto2023, identical to the references' PNG lists minus t-SNE / PCA; goldens per kind;
 inherited mistakes corrected (R32). PNG output waits for the CLI's `--png` (task 10).
-Next: task 9 (smooth mode; 9b-9c in progress).
+Task 9 (smooth): 9a, 9b, 9c done (R30, R34, R35): time-resolved kernels (A4 avx2, simd128, neon under QEMU
+pass), smooth objective (A2-style checks pass), proximal SPG with the common-shift step, continuation front, gap
+fill, polish; A7 pass; A9 pass on the fixtures, fail on Pinto2023 tfopt (3 of 23 points, double-precision floors,
+open). Now: the 2-D front for alpha_beta (R36); then 9d (CV / knee, bands), 9e (1.3 tables), 9f (A8).
+Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and A5 wasm open.
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -121,6 +125,41 @@ Next: task 9 (smooth mode; 9b-9c in progress).
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R35 (tasks 9b-9c, smooth solve; what - why - cost if wrong): (a) Θ is parameter-major (entry p·T + m); a
+  shared β (vary = alpha) is stored once. (b) TFOpt's L1 weight on β is s·λ₁/T per t when β varies, s·λ₁ when
+  shared (R30's average). (c) SPG_MAXITER = 100000, the line search gives up after 100 backtracks;
+  non-convergence is reported per start, never accepted silently. (d) SPG works on the gradient centred per block
+  (the same projection and gᵀd in exact arithmetic; it stops the cancellation of O(1) multipliers against the
+  round-off of Σd). (e) Perturbed starts: SplitMix keyed (seed, [2, point, start, 0]), independent of threads.
+  (f) A front point is the lowest Φ among the KKT-passed starts, else the lowest Φ; `kkt_passed` is the A9 test.
+  (g) Augmented Lagrangian (gap fill): at most 50 outer steps, violation tolerance 1e-6·ε, ρ₀ = 0.1·μ₀/ε with μ₀
+  log-interpolated from the neighbours, ρ ×10 when the violation shrinks less than 4×, stop when the inner SPG
+  fails; pairs with ε = 0 are skipped. (h) The polish minimises F_fit/f₀ s.t. (F_var − ε)/ε ≤ 0, its multiplier
+  mapped back as μ = μ′·f₀/ε. (i) The λ = ∞ point takes its KKT flag from the static verdict. (j) R34's shift
+  step: full SPG in chunks of 2000 iterations, a shift run after a chunk that does not stop, the result is the
+  last full run's; `SPG_PG_TOL` in the λ-relative stop is the A9 tolerance 1e-9·max(1, ‖∇Φ‖∞); in gap fills its
+  λ is the AL multiplier estimate (no tightening at 0). (k) `prox_shift` is tested at target sum 0, the only sum
+  the shift uses (a general sum s is a rounded double: 1 ulp at |s| ≥ 8). Cost if wrong: speed or reported
+  non-convergence, not the gate tolerances.
+- R36 (owner, 2026-12-29): with `weight_time_vary = "alpha_beta"` the front is 2-D over (λ_α, λ_β), not one
+  curve with λ_β = λ_α (the agent's first ruling, withdrawn): α- and β-variation are separate objectives, and
+  equally good fits can split the variation differently. `vary = "alpha"` keeps the 1-D front. Multistarts per
+  point give the best optimum and the bands (9d), not extra front points.
+- R37-R44 (task 10a, CLI): R37 `run PATH`: a directory is Python's STUDY, a file its `--config`; Python's
+  per-setting overrides of `run` are not offered; `load_config` defaults ported (KinOpt's old n_starts 10 and
+  jitter 0.20 when absent; TFOpt's LEGACY_DEFAULTS, so a files config without `method` gets `lbfgsb`, which is
+  refused). R38 (R32 correction) Python's `run` ignores the config's `plots = false` / `bundle = false`;
+  ptmweight keeps the config's value unless the flag is given, and each overriding flag adds a `cli_override`
+  Warning; `--kernel` is recorded as `producer.kernel`; `--png` with plots off is refused. R39 `n_jobs` sets the
+  rayon pool with joblib's meaning (-1 all cores, 0 refused); `--threads` overrides it (A5: same bits). R40 the
+  run time is the clock's or `PTMWEIGHT_CREATED_UTC`'s, validated. R41 examples: NumPy's SeedSequence + PCG64
+  reproduced bit for bit; the TFOpt data.xlsx floats with 16 significant digits as openpyxl writes; Parquet
+  `string` where pandas writes `large_string`/`null`. R42 `check-bundle` serves both tools (producer from the
+  manifest); 1.0/1.1 bundles refused with the Python version that checks them. R43 exit codes as the tools': KinOpt
+  1; TFOpt 2 for config/input errors, 1 for an unsuccessful fit or a write failure; check-bundle 0/1; clap errors 2.
+  R44 keys `load_config` ignores (`copy_to_ode_data_dir`, `results_dir`) dropped with an `unused_setting` Warning;
+  the workbook copy is not ported. Not ported: validate, bundle (building), readout, similarity, entities,
+  convert-input2/4, ids-input, figures, network, diagram, app.
 - R34 (owner amendment to spec §6, 2026-12-29): the smooth solve adds the common-shift step (including the L1
   prox for varying β) and the λ-relative stop at polished points. Why: A9 failed at large λ (plain SPG pinned
   near 1/λ, ~1e8 iterations to close) and at small λ (multiplier resolution SPG_PG_TOL/‖∇F_var‖ > 1e-4·λ).
@@ -183,6 +222,12 @@ Next: task 9 (smooth mode; 9b-9c in progress).
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
+- (open, task 10a) Gate A13 (the `example` commands equal the Python tools' output, bit for bit where the
+  format allows) was added with the CLI and passes; ACCEPTANCE changes only by owner amendment: add A13 there?
+- (open, task 9c) A9 on Pinto2023 tfopt: 3 of 23 points cannot meet pg ≤ 1e-9·max(1, ‖∇Φ‖∞) in double
+  precision (see GATES). Options: a line search on accumulated differences of Φ (~150 lines, touches the
+  objective), a grid top scaled so the θ floor stays below the tolerance, or an amended A9 with a
+  floating-point floor.
 - (resolved 2026-12-28: correct it, R32) TFOpt's Goodness_of_Fit labels outliers wrongly.
 - (resolved 2026-12-28: owner chose the floor; `reconstruction_max_error` also passes within 1e-12 absolute)
   `gates/analysis_tfopt.py`, softplus case: `reconstruction_max_error` of one target is 2.2e-16

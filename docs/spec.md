@@ -241,6 +241,16 @@ minimising Φ_λ = F_fit + λ_α F_α + λ_β F_β:
 5. On problems with at most `weight_time_polish_max_vars` variables (default 2000), polish the selected point with
    basin SLSQP on the ε-constraint form, and compare its multiplier with λ as a self-check (A9).
 
+**2-D front for `weight_time_vary = "alpha_beta"`** (owner decision R36, 2026-12-29): α- and β-variation are
+separate objectives, so the front is over (λ_α, λ_β), each on `weight_time_lambda_grid`, plus the λ = ∞ point. Each
+grid point is a KKT point of `min F_fit s.t. F_α ≤ ε_α, F_β ≤ ε_β` with multipliers (μ_α, μ_β) = (λ_α, λ_β). Points
+are warm-started from a grid neighbour (an order fixed by the grid, not by thread timing), plus the perturbed starts.
+A gap (a jump by more than `weight_time_gap` in ε_α or ε_β between grid neighbours) is filled by ε-constraint solves
+with both constraints (augmented Lagrangian, two multipliers). The polish solves the two-constraint ε form and
+checks both multipliers (A9: |μ_α − λ_α| ≤ 1e-4·λ_α and |μ_β − λ_β| ≤ 1e-4·λ_β); the λ-relative stop uses the
+tighter of 1e-5·λ_α·‖∇F_α‖∞ and 1e-5·λ_β·‖∇F_β‖∞. Selection (`cv`, `knee`) ranges over the grid. With
+`vary = "alpha"`, β is shared, F_β = 0, and the front stays 1-D.
+
 **Selection:**
 
 - `cv`: leave out one **interior** time at a time; refit at each λ of the grid; predict the left-out values with the

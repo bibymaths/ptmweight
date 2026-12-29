@@ -274,10 +274,10 @@ pub fn condition(d: &Design) -> f64 {
                         let tn = if th == 0.0 { 1.0 } else { tn };
                         let c = 1.0 / (tn * tn + 1.0).sqrt();
                         let s = tn * c;
-                        for r in 0..p {
-                            let (ga, gb) = (g[r][a], g[r][b]);
-                            g[r][a] = c * ga - s * gb;
-                            g[r][b] = s * ga + c * gb;
+                        for row in g.iter_mut() {
+                            let (ga, gb) = (row[a], row[b]);
+                            row[a] = c * ga - s * gb;
+                            row[b] = s * ga + c * gb;
                         }
                         for r in 0..p {
                             let (ga, gb) = (g[a][r], g[b][r]);

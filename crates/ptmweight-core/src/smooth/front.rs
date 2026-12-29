@@ -8,9 +8,9 @@
 //!
 //! The front's coordinates (S2): u = (F_fit − F_free)/(F_static − F_free), v_α = F_α/F_α,free, v_β = F_β/F_β,free,
 //! "free" the point at λ̂_min ((λ̂_min, λ̂_min) in 2-D); a term whose denominator is 0 is 0. The distance of two
-//! points is the largest of |Δu|, |Δv_α|, |Δv_β| ("exceeds the tolerance in (u, v_α, v_β)", ruling R48).
+//! points is the largest of |Δu|, |Δv_α|, |Δv_β| ("exceeds the tolerance in (u, v_α, v_β)", ruling R70).
 //!
-//! 1-D (ruling R49): the list λ = ∞, λ̂ = 1, λ̂_min, solved in that order, each warm-started from the one before. Then
+//! 1-D (ruling R71): the list λ = ∞, λ̂ = 1, λ̂_min, solved in that order, each warm-started from the one before. Then
 //! passes: every neighbour pair above `weight_time_front_tol`, in list order, gets one insertion, computed from the
 //! list as it was at the start of the pass (so the passes, not thread timing, fix the result, A5): next to λ = ∞
 //! the point at min(10·λ̂, λ̂_max) warm-started from its finite neighbour (none once λ̂_max is reached); between two
@@ -20,7 +20,7 @@
 //! split further and is counted as unresolved. When a pass's insertions do not all fit under the point cap, the
 //! pairs of largest distance go first (ties: list order).
 //!
-//! 2-D (ruling R50): corners (1, 1) from λ = ∞, (1, λ̂_min) and (λ̂_min, 1) from (1, 1), (λ̂_min, λ̂_min) from
+//! 2-D (ruling R72): corners (1, 1) from λ = ∞, (1, λ̂_min) and (λ̂_min, 1) from (1, 1), (λ̂_min, λ̂_min) from
 //! (λ̂_min, 1). Towards λ = ∞, as the 1-D ×10 steps: while the corner (top, top) is farther than the tolerance from
 //! λ = ∞ and top < λ̂_max, a new top row and column at top′ = min(10·top, λ̂_max): (top′, top′) from (top, top), the
 //! row (top′, b) down the axis each from the one before, the column (a, top′) each from (a, top). The rectangles
@@ -267,6 +267,13 @@ pub struct Front {
     pub reached_max_points: bool,
     /// Neighbour pairs still above the tolerance that cannot be split (ε within 1e-3, or λ̂_max reached).
     pub unresolved: usize,
+    /// R66: points whose solution the re-solve of dominated points changed, points still dominated after it, and
+    /// neighbour pairs above the tolerance after it (S2's distances re-checked).
+    pub resolved: usize,
+    /// Points dominated before the first re-solve round.
+    pub dominated_before: usize,
+    pub dominated: usize,
+    pub over_tol: usize,
     /// S6: why the front is the static point alone; goes to the manifest.
     pub warnings: Vec<Warning>,
 }
@@ -359,7 +366,7 @@ impl SmoothObjective {
         out
     }
 
-    /// The components whose variation is above what rounding θ once can produce (ruling R51): F_c > ½·n·‖∇²F_c‖∞·
+    /// The components whose variation is above what rounding θ once can produce (ruling R73): F_c > ½·n·‖∇²F_c‖∞·
     /// (ε_mach‖x‖∞)², the bound on F_c of a perturbation |δθᵢ| ≤ ε_mach‖x‖∞ (the reasoning of amendment 5). Below
     /// it the constraint F_c ≤ ε_c is the degenerate F_c = 0 (θ_c constant over t, typically at a bound): the polish
     /// does not constrain it and the λ-relative stop does not use it. Before the scales are set: F_c > 0.
@@ -547,7 +554,7 @@ fn solve_path(
     p
 }
 
-/// `n` ε-constraint fills between a and b at evenly spaced ε, warm-started along the chain from the end of lower ε
+/// `n` ε-constraint fills between a and b at evenly spaced ε, one start each (ruling R77), warm-started along the chain from the end of lower ε
 /// (the first component's), μ₀ interpolated in ln λ (linearly where a λ is 0); listed from a towards b.
 fn solve_fills(
     so: &SmoothObjective,
@@ -610,7 +617,7 @@ fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync + Send) -> 
     }
 }
 
-/// The 1-D refinement of a list (ruling R49). With `path` false (a 2-D jump chain) every pair is filled. Returns
+/// The 1-D refinement of a list (ruling R71). With `path` false (a 2-D jump chain) every pair is filled. Returns
 /// the number of unresolved pairs.
 #[allow(clippy::too_many_arguments)]
 fn refine_list(
@@ -778,6 +785,10 @@ pub fn front(
         points: vec![inf],
         reached_max_points: false,
         unresolved: 0,
+        resolved: 0,
+        dominated_before: 0,
+        dominated: 0,
+        over_tol: 0,
         warnings: Vec::new(),
     };
     if let Some(why) = sc.degenerate() {
@@ -822,10 +833,39 @@ pub fn front(
                 &mut out.reached_max_points,
             );
             out.points = list;
+            let chain: Vec<usize> = (0..out.points.len()).collect();
+            let free = (1..out.points.len())
+                .find(|&i| out.points[i].lambda_hat_alpha == lo)
+                .unwrap_or(out.points.len() - 1);
+            let nb = neighbours(&out.points, &[chain], false);
+            finish_front(so, s, &mut out, &nb, free);
         }
-        Vary::AlphaBeta => front_2d(so, s, &mut out, budget, lo, hi),
+        Vary::AlphaBeta => {
+            let chains = front_2d(so, s, &mut out, budget, lo, hi);
+            if let Some(free) = (1..out.points.len()).find(|&i| {
+                out.points[i].lambda_hat_alpha == lo && out.points[i].lambda_hat_beta == lo
+            }) {
+                let nb = neighbours(&out.points, &chains, true);
+                finish_front(so, s, &mut out, &nb, free);
+            }
+        }
     }
     out
+}
+
+/// R66 and the re-check of S2's distances over the neighbour pairs.
+fn finish_front(
+    so: &SmoothObjective,
+    s: &FrontSettings,
+    out: &mut Front,
+    nb: &[Vec<usize>],
+    free: usize,
+) {
+    out.resolved = resolve_dominated(so, s, out, nb, free);
+    out.over_tol = (0..nb.len())
+        .flat_map(|i| nb[i].iter().filter(move |&&j| j > i).map(move |&j| (i, j)))
+        .filter(|&(i, j)| dist(&out.points[i], &out.points[j]) > s.front_tol)
+        .count();
 }
 
 type Key = (u64, u64);
@@ -838,7 +878,7 @@ fn gmean(a: f64, b: f64) -> f64 {
     ((a.ln() + b.ln()) * 0.5).exp()
 }
 
-/// The 2-D front (ruling R50).
+/// The 2-D front (ruling R72). Returns each jump chain as indices into `out.points` (its corners at the ends).
 fn front_2d(
     so: &SmoothObjective,
     s: &FrontSettings,
@@ -846,7 +886,7 @@ fn front_2d(
     mut budget: usize,
     lo: f64,
     hi: f64,
-) {
+) -> Vec<Vec<usize>> {
     let mut corners: BTreeMap<Key, FrontPoint> = BTreeMap::new();
     let mut seq = 0;
     // one corner, warm-started from `warm` (a corner key; None: λ = ∞)
@@ -877,7 +917,7 @@ fn front_2d(
         if !solve(&mut corners, at, warm, &mut budget) {
             out.reached_max_points = true;
             out.points.extend(corners.into_values().rev());
-            return;
+            return Vec::new();
         }
     }
     let free = &corners[&key(lo, lo)];
@@ -1026,6 +1066,10 @@ fn front_2d(
             break;
         }
     }
+    let keys: Vec<Key> = corners.keys().rev().copied().collect();
+    let index_of = |k: &Key| 1 + keys.iter().position(|x| x == k).unwrap();
+    let base = 1 + keys.len();
+    let mut chains = Vec::new();
     let mut fills: Vec<FrontPoint> = Vec::new();
     for (p, q) in jumps {
         let mut chain = vec![corners[&p].clone(), corners[&q].clone()];
@@ -1040,10 +1084,187 @@ fn front_2d(
             &mut out.reached_max_points,
         );
         let m = chain.len() - 1;
+        let start = base + fills.len();
+        let mut c = vec![index_of(&p)];
+        c.extend(start..start + m - 1);
+        c.push(index_of(&q));
+        chains.push(c);
         fills.extend(chain.drain(1..m));
     }
     out.points.extend(corners.into_values().rev());
     out.points.extend(fills);
+    chains
+}
+
+/// The computed neighbours of each point (R66, ruling R80): along each chain (the 1-D list; a 2-D jump chain), and in 2-D for
+/// a path point the nearest path points above and below in λ̂_α at its λ̂_β and in λ̂_β at its λ̂_α.
+fn neighbours(points: &[FrontPoint], chains: &[Vec<usize>], two_d: bool) -> Vec<Vec<usize>> {
+    let mut nb: Vec<Vec<usize>> = vec![Vec::new(); points.len()];
+    let link = |a: usize, b: usize, nb: &mut Vec<Vec<usize>>| {
+        if !nb[a].contains(&b) {
+            nb[a].push(b);
+        }
+        if !nb[b].contains(&a) {
+            nb[b].push(a);
+        }
+    };
+    for c in chains {
+        for w in c.windows(2) {
+            link(w[0], w[1], &mut nb);
+        }
+    }
+    if two_d {
+        let path: Vec<usize> = (1..points.len())
+            .filter(|&i| points[i].source == Source::Path)
+            .collect();
+        for &i in &path {
+            let (a, b) = (points[i].lambda_hat_alpha, points[i].lambda_hat_beta);
+            for axis in 0..2 {
+                let (mut up, mut down): (Option<usize>, Option<usize>) = (None, None);
+                for &j in &path {
+                    let (pa, pb) = (points[j].lambda_hat_alpha, points[j].lambda_hat_beta);
+                    let (same, v, me) = if axis == 0 {
+                        (pb == b, pa, a)
+                    } else {
+                        (pa == a, pb, b)
+                    };
+                    if !same || j == i {
+                        continue;
+                    }
+                    let val = |k: usize| {
+                        if axis == 0 {
+                            points[k].lambda_hat_alpha
+                        } else {
+                            points[k].lambda_hat_beta
+                        }
+                    };
+                    if v > me && up.is_none_or(|u| v < val(u)) {
+                        up = Some(j);
+                    }
+                    if v < me && down.is_none_or(|d| v > val(d)) {
+                        down = Some(j);
+                    }
+                }
+                for j in [up, down].into_iter().flatten() {
+                    link(i, j, &mut nb);
+                }
+            }
+        }
+    }
+    nb.iter_mut().for_each(|v| v.sort_unstable());
+    nb
+}
+
+/// Spec §6 R66: re-solve every point dominated by a computed neighbour (lower F_fit, F_α and F_β no higher) and the
+/// free end when any point fits better, each warm-started from the dominating point of lowest F_fit (ties: lower
+/// index); the better solution by Φ at the point's λ is kept; u and v are recomputed (the free end is S2's
+/// normaliser). Rounds over the current front, the re-solves of a round in parallel, until no point is dominated or
+/// each dominated one has been re-solved twice; one Warning lists the points still dominated. Returns the number
+/// of points whose solution changed.
+fn resolve_dominated(
+    so: &SmoothObjective,
+    s: &FrontSettings,
+    out: &mut Front,
+    nb: &[Vec<usize>],
+    free: usize,
+) -> usize {
+    let mut tries = vec![0usize; out.points.len()];
+    let mut changed = vec![false; out.points.len()];
+    let dominated = |pts: &[FrontPoint], i: usize| -> Option<usize> {
+        let p = &pts[i];
+        let cand: Vec<usize> = if i == free {
+            (1..pts.len()).filter(|&j| pts[j].fit < p.fit).collect()
+        } else {
+            nb[i]
+                .iter()
+                .copied()
+                .filter(|&j| {
+                    j != 0
+                        && pts[j].fit < p.fit
+                        && pts[j].f_alpha <= p.f_alpha
+                        && pts[j].f_beta <= p.f_beta
+                })
+                .collect()
+        };
+        cand.into_iter()
+            .min_by(|&a, &b| pts[a].fit.total_cmp(&pts[b].fit).then(a.cmp(&b)))
+    };
+    let mut round = 0;
+    loop {
+        let jobs: Vec<(usize, usize)> = (1..out.points.len())
+            .filter(|&i| tries[i] < 2)
+            .filter_map(|i| dominated(&out.points, i).map(|j| (i, j)))
+            .collect();
+        if round == 0 {
+            out.dominated_before = jobs.len();
+        }
+        round += 1;
+        if jobs.is_empty() {
+            break;
+        }
+        let pts = &out.points;
+        let new: Vec<SmoothStart> = par_map(&jobs, |&(i, j)| {
+            let p = &pts[i];
+            let lam = (p.lambda_alpha, p.lambda_beta);
+            let mu = so.mu_of(lam);
+            let stop_at = |x: &[f64]| so.polish_stop(&mu, x);
+            let mut sw = so.workspace();
+            let r = solve_phi(
+                so,
+                &pts[j].theta,
+                lam,
+                s.max_iter,
+                polished(so, &mu, s).then_some(&stop_at as &dyn Fn(&[f64]) -> f64),
+                &mut sw,
+            );
+            so.start_from(p.starts.len(), r, lam, &mut sw)
+        });
+        for (&(i, _), st) in jobs.iter().zip(new) {
+            tries[i] += 1;
+            let p = &mut out.points[i];
+            let better = p.selected().is_none_or(|old| st.value.phi < old.value.phi);
+            p.starts.push(st);
+            if better {
+                let k = p.starts.len() - 1;
+                let st = &p.starts[k];
+                p.selected_start = Some(k);
+                (p.eps_alpha, p.eps_beta) = (st.value.f_alpha, st.value.f_beta);
+                (p.fit, p.f_alpha, p.f_beta) = (st.value.fit, st.value.f_alpha, st.value.f_beta);
+                p.kkt_passed = st.kkt_passed;
+                p.theta = st.theta.clone();
+                changed[i] = true;
+            }
+        }
+        let fr = &out.points[free];
+        let norm = Norm {
+            f_free: fr.fit,
+            f_static: out.f_static,
+            fa_free: fr.f_alpha,
+            fb_free: fr.f_beta,
+        };
+        out.free = (fr.fit, fr.f_alpha, fr.f_beta);
+        out.points.iter_mut().skip(1).for_each(|p| norm.set(p));
+    }
+    let still: Vec<String> = (1..out.points.len())
+        .filter(|&i| dominated(&out.points, i).is_some())
+        .map(|i| {
+            let p = &out.points[i];
+            format!("({:e}, {:e})", p.lambda_hat_alpha, p.lambda_hat_beta)
+        })
+        .collect();
+    if !still.is_empty() {
+        out.warnings.push(Warning::new(
+            "smooth_dominated_points",
+            format!(
+                "weight_time_mode = 'smooth': {} front point(s) still dominated by a neighbour after two re-solves \
+                 (λ̂_α, λ̂_β): {}",
+                still.len(),
+                still.join(", ")
+            ),
+        ));
+    }
+    out.dominated = still.len();
+    changed.iter().filter(|&&c| c).count()
 }
 
 /// min F_fit s.t. F_c ≤ ε_c: L(x) = F_fit + Σ_c (max(0, μ_c + ρ_c c_c)² − μ_c²)/(2ρ_c), c_c = F_c − ε_c, solved by the

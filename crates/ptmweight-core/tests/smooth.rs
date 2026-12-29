@@ -190,6 +190,10 @@ fn gates_a7_a9() {
             "C_fit": f.scales.c_fit, "C_alpha": f.scales.c_alpha, "C_beta": f.scales.c_beta, "S": f.scales.s,
             "power_steps": f.scales.power_steps, "n_points": f.points.len(),
             "reached_max_points": f.reached_max_points, "unresolved_pairs": f.unresolved,
+            "dominated_before_resolve": f.dominated_before, "resolved_points": f.resolved, "still_dominated": f.dominated,
+            "points_u_negative": f.points.iter().filter(|p| p.u < 0.0).count(),
+            "fills": f.points.iter().filter(|p| p.gap_fill.is_some()).count(), "pairs_over_tol_after_resolve": f.over_tol,
+            "points_with_newton": f.points.iter().filter(|p| p.selected().is_some_and(|s| s.newton_iterations > 0)).count(),
             "warnings": f.warnings.iter().map(|w| w.message.clone()).collect::<Vec<_>>(),
             "points": rows, "pass": ok9,
         }));

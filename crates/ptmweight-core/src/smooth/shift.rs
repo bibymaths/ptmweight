@@ -189,7 +189,9 @@ pub fn shift_run(
 }
 
 /// The smooth solve of Φ_λ (`smooth_solve`), then the projected Newton refinement where it reached the iteration
-/// limit (spec §6, R65). `iterations` counts SPG and shift iterations, `newton_iterations` Newton's.
+/// limit (spec §6, R65). `iterations` counts SPG and shift iterations, `newton_iterations` Newton's. Only Φ solves
+/// are refined, not the augmented Lagrangian's inner solves of fills, and only at the iteration limit, not after a
+/// failed line search (ruling R81).
 pub fn solve_phi(
     so: &SmoothObjective,
     x0: &[f64],

@@ -84,7 +84,7 @@ pub fn transform(_k: Kernel, z: &[f64], tr: Transform, yhat: &mut [f64], gp: Opt
 
 /// Δŷ = g(z + Δz) − g(z) without forming g (spec §6 S3): none Δz; clip Δz where z and z + Δz are both > 0, 0
 /// where both are ≤ 0, else max(z + Δz, 0) − max(z, 0); softplus log1p(σ(z)·expm1(Δz)) for |Δz| ≤ 1 (from
-/// ln((1 + e^{z+Δz})/(1 + e^z))), else the plain difference, whose size is then of order 1 or more (ruling R52).
+/// ln((1 + e^{z+Δz})/(1 + e^z))), else the plain difference, whose size is then of order 1 or more (ruling R74).
 pub fn transform_delta(z: &[f64], dz: &[f64], tr: Transform, out: &mut [f64]) {
     let sp = |v: f64| (if v > 0.0 { v } else { 0.0 }) + libm::log1p(libm::exp(-v.abs()));
     for ((o, &v), &e) in out.iter_mut().zip(z).zip(dz) {

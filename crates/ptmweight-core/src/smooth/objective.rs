@@ -554,7 +554,7 @@ impl SmoothObjective {
     /// The diagonal of the Gauss–Newton matrix of the data term at x (spec §6, the projected Newton preconditioner):
     /// 2·inv_c·Σ wₜ (∂ŷ/∂Θᵢ)², with ∂ŷ/∂Θᵢ through the bilinear z and the transform's derivative; for β the sum over
     /// the regulator's edges (exact when a regulator has one edge per target). The derivative penalty and the
-    /// penalties on θ are left out. Uses `eval`'s activities and transform derivative at x.
+    /// penalties on θ are left out, and every ρ takes the square's weight 2 (ruling R79: a preconditioner only). Uses `eval`'s activities and transform derivative at x.
     pub(crate) fn gn_diag(&self, x: &[f64], out: &mut [f64], sw: &mut SmoothWorkspace) {
         let mut g = vec![0.0; x.len()];
         self.eval(x, (0.0, 0.0), Some(&mut g), sw);

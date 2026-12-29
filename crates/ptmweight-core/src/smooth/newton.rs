@@ -6,8 +6,8 @@
 //!   its kink at 0) that the unit projected-gradient step P(x − ∇Φ) puts on that bound (kink). It is held out of the
 //!   Newton system; its step is the move onto the bound (kink), d_i = bound − x_i (ruling R68: without the move a
 //!   coordinate held at distance δ ≤ ε keeps pg ≥ δ and the stop is never reached).
-//! - **Free set**: the other coordinates. A block with no free coordinate takes no step; a block with one takes the
-//!   step that keeps its sum (minus the active moves); on the others d_F = d₀ + z, d₀ spreading minus the active moves
+//! - **Free set**: the other coordinates. A block whose entries are all ε-active keeps the one of the largest move
+//!   free (ruling R68); a block with one free coordinate takes the step that keeps its sum (minus the active moves); on the others d_F = d₀ + z, d₀ spreading minus the active moves
 //!   evenly over the block's free coordinates and z in the null space of each block's sum.
 //! - **Newton system** (∇²F_fit + λ_α∇²F_α + λ_β∇²F_β) z = −(∇Φ + H(d_A + d₀)) on the null space, by preconditioned
 //!   conjugate gradients (at most the number of free coordinates; relative residual PN_CG_TOL in the preconditioned
@@ -477,10 +477,22 @@ pub fn refine(
         // the free set and d₀
         let mut inset = vec![false; n];
         for b in so.blocks() {
+            // a block with every entry ε-active keeps one free: the entry of the largest move (ties: the first),
+            // whose step then keeps the sum (ruling R68)
+            if b.idx.iter().all(|&i| active[i]) {
+                let k = b.idx.iter().copied().fold(b.idx[0], |k, i| {
+                    if d[i].abs() > d[k].abs() {
+                        i
+                    } else {
+                        k
+                    }
+                });
+                active[k] = false;
+            }
             let free: Vec<usize> = b.idx.iter().copied().filter(|&i| !active[i]).collect();
             let moved: f64 = b.idx.iter().filter(|&&i| active[i]).map(|&i| d[i]).sum();
             match free.len() {
-                0 => b.idx.iter().for_each(|&i| d[i] = 0.0),
+                0 => unreachable!("every block keeps a free entry"),
                 1 => d[free[0]] = -moved,
                 k => {
                     for &i in &free {

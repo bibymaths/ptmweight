@@ -73,6 +73,7 @@ fn main() {
             "eps_alpha": p.eps_alpha, "eps_beta": p.eps_beta, "F_fit": p.fit, "u": p.u, "v_alpha": p.v_alpha,
             "v_beta": p.v_beta, "pg": sel.pg, "pg_tol": sel.pg_tol, "pg_floor": sel.pg_floor, "pg_eff": sel.pg_eff(),
             "kkt_passed": p.kkt_passed, "spg_status": sel.status.as_str(), "iterations": sel.iterations,
+            "newton_iterations": sel.newton_iterations, "selected_start": sel.start_id,
             "starts_passed": p.starts.iter().filter(|s| s.kkt_passed).count(), "starts": p.starts.len(),
             "gap_fill_converged": p.gap_fill.as_ref().map(|g| g.converged),
             "polish_rel_err": pl.as_ref().map(|q| q.multipliers.iter().map(|m| m.rel_err).collect::<Vec<_>>()),
@@ -88,6 +89,12 @@ fn main() {
         "polish_wall_s": polish_s, "C_fit": f.scales.c_fit, "C_alpha": f.scales.c_alpha,
         "C_beta": f.scales.c_beta, "S": f.scales.s, "n_points": f.points.len(),
         "reached_max_points": f.reached_max_points, "unresolved_pairs": f.unresolved,
+        "dominated_before_resolve": f.dominated_before, "resolved_points": f.resolved,
+        "still_dominated": f.dominated, "pairs_over_tol_after_resolve": f.over_tol,
+        "points_u_negative": f.points.iter().filter(|p| p.u < 0.0).count(),
+        "points_with_newton": f.points.iter().filter(|p| p.selected().is_some_and(|s| s.newton_iterations > 0)).count(),
+        "fills": f.points.iter().filter(|p| p.gap_fill.is_some()).count(),
+        "a9_failing_points": rows.iter().filter(|r| !r["pass"].as_bool().unwrap()).count(),
         "warnings": f.warnings.iter().map(|w| w.message.clone()).collect::<Vec<_>>(), "points": rows,
     });
     println!("{}", serde_json::to_string_pretty(&out).unwrap());

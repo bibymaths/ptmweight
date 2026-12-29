@@ -394,6 +394,7 @@ impl WeightTimeConfig {
                         weight_time_front_tol (default 0.02) instead",
             );
         }
+        // ruling R76: the front starts at λ̂ = 1, so the range must contain it
         let lambda_range = match k.times("weight_time_lambda_range")? {
             None => d.lambda_range,
             Some(r) if r.len() == 2 && r.iter().all(|l| l.is_finite()) && 0.0 < r[0] && r[0] < 1.0 && 1.0 < r[1] => {

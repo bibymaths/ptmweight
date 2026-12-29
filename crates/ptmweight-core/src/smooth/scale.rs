@@ -10,12 +10,12 @@
 //! C_fit: the largest eigenvalue of ∇²F_fit at the static point tiled, on the same tangent space, by power
 //! iteration (at most `POWER_STEPS`, stop at relative change ≤ `POWER_TOL`) on central differences of the analytic
 //! gradient with step `HV_STEP` along unit vectors, from the fixed start vᵢ = 1 + (i mod 7)/7, projected (ruling
-//! R48). Θ is dimensionless (weights), so the step is too.
+//! R75). Θ is dimensionless (weights), so the step is too.
 use crate::smooth::objective::{SmoothObjective, Vary};
 
 pub const POWER_STEPS: usize = 50;
 pub const POWER_TOL: f64 = 1e-6;
-/// Central-difference step of the Hessian-vector products (ruling R48).
+/// Central-difference step of the Hessian-vector products (ruling R75).
 pub const HV_STEP: f64 = 1e-5;
 /// ε_mach of ACCEPTANCE amendment 5.
 pub const EPS_MACH: f64 = f64::EPSILON;

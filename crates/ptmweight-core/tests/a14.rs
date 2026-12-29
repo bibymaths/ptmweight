@@ -1,11 +1,13 @@
-//! Gate A14 (ACCEPTANCE, amendment 6): the smooth front is scale-free. On the smooth fixtures of both presets,
-//! defaults and `vary = "alpha_beta"`: (i) minutes → hours, (ii) the time design ×3, (iii) the observed data ×10
-//! (TFOpt loss 0 and KinOpt base, `prediction_transform = "none"`) give the same front: the same number of points,
-//! every point's λ̂, u and v within 1e-6 absolute, and α(t), β(t) within 1e-6 absolute; (iv) a layer with no
-//! time-varying direction gives the static point alone with its Warning. Writes gates/results/a14_scale_free.json.
+//! Gate A14 (ACCEPTANCE, amendments 6 and 7): the smooth front is scale-free. On the smooth fixtures of both
+//! presets, defaults and `vary = "alpha_beta"`: (i) minutes → hours, (ii) the time design ×3, (iii) the observed data
+//! ×10 (TFOpt loss 0 and KinOpt base, `prediction_transform = "none"`) give the same front: the same number of
+//! points, every point's λ̂ within 1e-6 absolute, u and v within 1e-6 absolute at every point that passes A9 (the
+//! KKT test and, where polished, the multiplier check) in both runs, and the selected point's α(t) and β(t) within
+//! 1e-6 absolute; (iv) a layer with no time-varying direction gives the static point alone with its Warning. Writes
+//! gates/results/a14_scale_free.json.
 //!
-//! The selection rule (cv / knee, task 9d) is not built yet, so (i)–(iii) compare Θ = (α(t), β(t)) at every point
-//! of the front, which includes whichever point is selected.
+//! The selection rule (cv / knee, task 9d) is not built yet: the α(t), β(t) part is `not run` (amendment 7). Points
+//! failing A9 in either run are reported with their differences, not compared.
 #![cfg(not(target_arch = "wasm32"))]
 
 use std::path::{Path, PathBuf};
@@ -13,7 +15,7 @@ use std::path::{Path, PathBuf};
 use ptmweight_core::config::{KinoptConfig, TfoptConfig};
 use ptmweight_core::inputs::{kinopt, tfopt};
 use ptmweight_core::presets::{kinopt_fit, tfopt_fit, StaticFit};
-use ptmweight_core::smooth::front::{front, Front, FrontSettings};
+use ptmweight_core::smooth::front::{front, polish, Front, FrontSettings};
 use ptmweight_core::smooth::objective::SmoothObjective;
 use ptmweight_core::solve::solve_static;
 
@@ -103,18 +105,28 @@ fn temp(name: &str) -> PathBuf {
     d
 }
 
-fn smooth(
-    fit: StaticFit,
-    wt: &ptmweight_core::config::WeightTimeConfig,
-    s: FrontSettings,
-) -> Front {
+/// A front and each point's A9 verdict (the KKT test and, where polished, the multiplier check; λ = ∞: the static
+/// KKT verdict).
+struct Run {
+    front: Front,
+    a9: Vec<bool>,
+}
+
+fn smooth(fit: StaticFit, wt: &ptmweight_core::config::WeightTimeConfig, s: FrontSettings) -> Run {
     let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
     let best = sol.selected();
     let mut so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, wt).unwrap();
-    front(&mut so, &best.x, best.kkt.passed, &s)
+    let front = front(&mut so, &best.x, best.kkt.passed, &s);
+    let a9 = front
+        .points
+        .iter()
+        .enumerate()
+        .map(|(i, p)| p.kkt_passed && (i == 0 || polish(&so, p, &s).is_none_or(|q| q.passed)))
+        .collect();
+    Run { front, a9 }
 }
 
-fn kinopt_front(extra: &str, v: Variant, tag: &str) -> Front {
+fn kinopt_front(extra: &str, v: Variant, tag: &str) -> Run {
     let dir = temp(&format!("kin-{tag}"));
     copy_dir(&fixtures().join("kinopt/smooth_files"), &dir);
     rewrite_csv(&dir.join("input1.csv"), 1, v);
@@ -132,7 +144,7 @@ fn kinopt_front(extra: &str, v: Variant, tag: &str) -> Front {
     f
 }
 
-fn tfopt_front(extra: &str, v: Variant, tag: &str) -> Front {
+fn tfopt_front(extra: &str, v: Variant, tag: &str) -> Run {
     let dir = temp(&format!("tf-{tag}"));
     copy_dir(&fixtures().join("tfopt/smooth_files"), &dir);
     rewrite_csv(&dir.join("input1.csv"), 3, v);
@@ -161,14 +173,16 @@ fn diff(a: f64, b: f64) -> f64 {
     }
 }
 
-/// The comparison of two fronts: (same count, max |Δλ̂|, max |Δu|, max |Δv|, max |ΔΘ|).
-fn compare(a: &Front, b: &Front) -> serde_json::Value {
-    let same = a.points.len() == b.points.len();
-    let (mut dl, mut du, mut dv, mut dt) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
-    // the points over the tolerance, with their λ̂ and whether both runs passed the KKT test there
-    let mut over = Vec::new();
+/// The comparison of two fronts (amendment 7): the same count; max |Δλ̂| over every point; max |Δu|, |Δv| over the
+/// points passing A9 in both runs; the points failing A9 in either run, with their differences (reported, not
+/// compared); α(t), β(t) at the selected point: not run (no selection yet).
+fn compare(a: &Run, b: &Run) -> serde_json::Value {
+    let (fa, fb) = (&a.front, &b.front);
+    let same = fa.points.len() == fb.points.len();
+    let (mut dl, mut du, mut dv) = (0.0f64, 0.0f64, 0.0f64);
+    let (mut compared, mut over, mut not_a9) = (0usize, Vec::new(), Vec::new());
     if same {
-        for (p, q) in a.points.iter().zip(&b.points) {
+        for (k, (p, q)) in fa.points.iter().zip(&fb.points).enumerate() {
             let pl = diff(p.lambda_hat_alpha, q.lambda_hat_alpha)
                 .max(diff(p.lambda_hat_beta, q.lambda_hat_beta));
             let pu = diff(p.u, q.u);
@@ -178,30 +192,29 @@ fn compare(a: &Front, b: &Front) -> serde_json::Value {
                 .iter()
                 .zip(&q.theta)
                 .fold(0.0f64, |m, (x, y)| m.max(diff(*x, *y)));
-            (dl, du, dv, dt) = (dl.max(pl), du.max(pu), dv.max(pv), dt.max(pt));
-            if pl.max(pu).max(pv).max(pt) > TOL {
-                over.push(serde_json::json!({
-                    "lambda_hat": [p.lambda_hat_alpha, p.lambda_hat_beta], "source": p.source.as_str(),
-                    "d_u": pu, "d_v": pv, "d_theta": pt, "kkt_passed": [p.kkt_passed, q.kkt_passed],
-                }));
+            dl = dl.max(pl);
+            let row = serde_json::json!({
+                "lambda_hat": [p.lambda_hat_alpha, p.lambda_hat_beta], "source": p.source.as_str(),
+                "d_lambda_hat": pl, "d_u": pu, "d_v": pv, "d_theta_info": pt, "a9_passed": [a.a9[k], b.a9[k]],
+            });
+            if a.a9[k] && b.a9[k] {
+                compared += 1;
+                (du, dv) = (du.max(pu), dv.max(pv));
+                if pl.max(pu).max(pv) > TOL {
+                    over.push(row);
+                }
+            } else {
+                not_a9.push(row);
             }
         }
     }
-    let pass = same && dl <= TOL && du <= TOL && dv <= TOL && dt <= TOL;
-    let not_kkt = over
-        .iter()
-        .filter(|o| {
-            o["kkt_passed"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|v| !v.as_bool().unwrap())
-        })
-        .count();
+    let pass = same && dl <= TOL && du <= TOL && dv <= TOL;
     serde_json::json!({
-        "points": [a.points.len(), b.points.len()], "same_number_of_points": same,
-        "max_abs_lambda_hat": dl, "max_abs_u": du, "max_abs_v": dv, "max_abs_theta": dt,
-        "points_over_tol": over.len(), "over_tol_without_kkt_pass": not_kkt, "over_tol": over, "pass": pass,
+        "points": [fa.points.len(), fb.points.len()], "same_number_of_points": same,
+        "max_abs_lambda_hat": dl, "points_compared_u_v": compared, "max_abs_u": du, "max_abs_v": dv,
+        "points_over_tol": over.len(), "over_tol": over,
+        "points_failing_a9_reported": not_a9.len(), "failing_a9": not_a9,
+        "selected_point_theta": "not run (selection, task 9d)", "pass": pass,
     })
 }
 
@@ -209,8 +222,8 @@ fn compare(a: &Front, b: &Front) -> serde_json::Value {
 fn gate_a14() {
     let mut rows = Vec::new();
     let mut fails = Vec::new();
-    let mut bases: std::collections::HashMap<String, Front> = Default::default();
-    type Build = fn(&str, Variant, &str) -> Front;
+    let mut bases: std::collections::HashMap<String, Run> = Default::default();
+    type Build = fn(&str, Variant, &str) -> Run;
     let cases: [(&str, &str, Build, &str); 4] = [
         ("kinopt", "", kinopt_front, "loss_type = \"base\""),
         (
@@ -254,13 +267,17 @@ fn gate_a14() {
                 fails.push(format!("{preset} [{settings}] {}", v.name));
             }
             eprintln!(
-                "{} {} [{}]: over tol {} (no KKT pass {}), max |Δθ| {:e}",
+                "{} {} [{}]: points {}, compared {}, over tol {}, failing A9 {}, max |Δλ̂| {:e}, |Δu| {:e}, |Δv| {:e}",
                 r["preset"],
                 r["variant"],
                 settings.replace('\n', " "),
+                r["points"],
+                r["points_compared_u_v"],
                 r["points_over_tol"],
-                r["over_tol_without_kkt_pass"],
-                r["max_abs_theta"].as_f64().unwrap()
+                r["points_failing_a9_reported"],
+                r["max_abs_lambda_hat"].as_f64().unwrap(),
+                r["max_abs_u"].as_f64().unwrap(),
+                r["max_abs_v"].as_f64().unwrap()
             );
             rows.push(r);
         }
@@ -286,7 +303,7 @@ fn gate_a14() {
         .0;
     let inputs = kinopt::read_files(&cfg, &dir).unwrap();
     let fit = kinopt_fit(&cfg, inputs.layer, inputs.alpha_prior.as_deref()).unwrap();
-    let f = smooth(fit, &cfg.weight_time, FrontSettings::kinopt(&cfg));
+    let f = smooth(fit, &cfg.weight_time, FrontSettings::kinopt(&cfg)).front;
     std::fs::remove_dir_all(&dir).unwrap();
     let ok4 = f.points.len() == 1 && f.warnings.iter().any(|w| w.code == "smooth_static_only");
     if !ok4 {
@@ -303,9 +320,11 @@ fn gate_a14() {
         "gate": "A14", "status": if fails.is_empty() { "pass" } else { "fail" },
         "cpu": std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| s.lines()
             .find(|l| l.starts_with("model name")).map(|l| l[l.find(':').unwrap() + 2..].to_string())),
-        "rule": "same number of points; every point's lambda_hat, u, v within 1e-6 absolute; theta (alpha(t), \
-                 beta(t)) within 1e-6 absolute at every point (selection not built yet); a layer with no \
+        "rule": "amendment 7: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within \
+                 1e-6 absolute at every point passing A9 in both runs (others reported); the selected point's \
+                 alpha(t), beta(t) within 1e-6 absolute: not run until selection (task 9d); a layer with no \
                  time-varying direction gives the static point alone with its Warning",
+        "selected_point_theta": "not run",
         "cases": rows, "failures": fails,
     });
     let path = format!(

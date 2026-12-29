@@ -27,5 +27,6 @@ pub mod rng;
 pub mod run;
 pub mod smooth;
 pub mod solve;
+pub mod synthetic;
 pub mod vfs;
 pub mod warning;

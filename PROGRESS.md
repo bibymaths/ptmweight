@@ -158,6 +158,15 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   (ptmweight only). The Criterion benches run on the invented synthetic layer, not on a reference study (no data
   in benches). CI runs the full workspace tests, so it shows the failing A8 and A14 tests instead of skipping
   them (rule 5). The smooth-mode fixes the owner approved are filed as issue #1, to be done after task 11.
+- R103 (smooth figures; owner's decision 2026-12-29): R29 left out KinOpt's t-SNE and TFOpt's PCA as static
+  figures; in smooth mode a weight is a curve, so the owner chose four embedding figures, each by PCA, t-SNE and
+  UMAP, with the raso crates (spec §6 "Figures"). The crates are built without their rayon feature and seeded
+  with 0, so a figure depends on neither the thread count nor the run (test `embeddings_depend_only_on_data_and_
+  seed`; `a_smooth_run_draws_its_embeddings_the_same_twice` compares the bytes of two runs). The per-target α path
+  is PCA only: with T ≈ 10 points t-SNE and UMAP have no neighbourhoods to preserve. Data that do not vary give a
+  "no variation" figure rather than an embedding of rounding noise (threshold 1e-9 relative): on the TFOpt
+  fixture, fitted α is constant in time, so the edge trajectories and α paths say so. Labels avoid Θ, ★ and ■,
+  which the embedded Inter subset lacks.
 - R98-R101 (task 9e, contract 1.3 in the run path): R98 a smooth run (`weight_time_mode = "smooth"`) builds the
   front and selects its point in `KinoptRun` / `TfoptRun` right after the static solve (stage `front`), so the CLI,
   the wheel and the wasm job all get it; `setup_*` refuses a smooth run whose objective cannot be built (T < 4)

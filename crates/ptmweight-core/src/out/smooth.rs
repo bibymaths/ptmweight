@@ -246,3 +246,71 @@ pub fn smooth_manifest(sf: &SmoothFit) -> Value {
         "cv_refits_not_kkt": s.cv.iter().map(|c| c.refits_not_kkt).sum::<usize>(),
     })
 }
+
+/// The data of the smooth figures (`plots::smooth`), in the reported layout: `target_label` per target (layer
+/// order, the Observed rows), `edge_regulator` per Alpha Values row. Embeddings are seeded with 0.
+#[cfg(feature = "plots")]
+pub fn plot_data(
+    sf: &SmoothFit,
+    fit: &StaticFit,
+    target_label: Vec<String>,
+    edge_regulator: Vec<String>,
+) -> crate::plots::smooth::SmoothPlotData {
+    let l = fit.objective.layer();
+    let (t, tp, nt) = (sf.so.n_times(), l.tp, l.n_targets());
+    let pts = &sf.front.points;
+    let stat = pts
+        .iter()
+        .position(|p| !p.lambda_alpha.is_finite())
+        .unwrap_or(0);
+    let point = reported_t(sf, fit, sf.theta());
+    let st = reported_t(sf, fit, &pts[stat].theta);
+    let ne = point[0].0.len();
+    let edge_target: Vec<usize> = (0..nt)
+        .flat_map(|k| std::iter::repeat_n(k, l.edge_ptr[k + 1] - l.edge_ptr[k]))
+        .collect();
+    // the predictions at each time of a Θ
+    let obj = &fit.objective;
+    let mut ws = obj.workspace();
+    let mut th = vec![0.0; l.n_params()];
+    let mut series = |x: &[f64]| -> Vec<Vec<f64>> {
+        let mut out = vec![vec![0.0; t]; nt];
+        for m in 0..t {
+            sf.so.theta_at(x, m, &mut th);
+            let y = obj.prediction(&th, &mut ws);
+            for (k, row) in out.iter_mut().enumerate() {
+                row[m] = y[k * tp + m];
+            }
+        }
+        out
+    };
+    let static_est = series(&pts[stat].theta);
+    let smooth_est = series(sf.theta());
+    crate::plots::smooth::SmoothPlotData {
+        times: l.times.clone(),
+        edge_target,
+        edge_regulator,
+        alpha_t: (0..ne)
+            .map(|i| (0..t).map(|m| point[m].0[i]).collect())
+            .collect(),
+        alpha_static: st[0].0.clone(),
+        target_label,
+        observed: (0..nt).map(|k| l.y[k * tp..k * tp + t].to_vec()).collect(),
+        static_est,
+        smooth_est,
+        front_theta: pts.iter().map(|p| p.theta.clone()).collect(),
+        front_log_lambda: pts
+            .iter()
+            .map(|p| {
+                if p.lambda_alpha.is_finite() {
+                    p.lambda_hat_alpha.log10()
+                } else {
+                    f64::NAN
+                }
+            })
+            .collect(),
+        front_selected: sf.selection.index,
+        two_d: sf.so.vary() == crate::smooth::objective::Vary::AlphaBeta,
+        seed: 0,
+    }
+}

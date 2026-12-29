@@ -855,6 +855,24 @@ pub fn write_results(
             }
             crate::vfs::write(path, bytes).map_err(e)?;
         }
+        if let Some(sf) = smooth {
+            // TFOpt's figures are flat; targets are labelled by their mRNA, edges by their TF
+            let l = fit.objective.layer();
+            let col = |sheet: &str, name: &str| -> Vec<String> {
+                let t = &report.sheets.iter().find(|(n, _)| n == sheet).unwrap().1;
+                match t.get(name) {
+                    Some(crate::out::table::Col::Str(v)) => {
+                        v.iter().map(|s| s.clone().unwrap_or_default()).collect()
+                    }
+                    _ => vec![String::new(); t.rows()],
+                }
+            };
+            let labels = l.targets.clone();
+            let data = crate::out::smooth::plot_data(sf, fit, labels, col("Alpha Values", "TF"));
+            let files =
+                crate::plots::smooth::smooth_plots(&data, &|n: &str| n.to_string(), &fmts)?.files;
+            crate::out::write_files(dir, files)?;
+        }
     }
     emit(opts.progress, ProgressEvent::Stage(Stage::Exports));
     let run = dir

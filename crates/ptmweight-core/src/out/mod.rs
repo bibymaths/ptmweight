@@ -45,3 +45,15 @@ pub fn plot_formats(png: bool) -> Vec<crate::plots::PlotFormat> {
     }
     f
 }
+
+/// `(relative path, bytes)` files into `dir`, their folders made as needed.
+pub fn write_files(dir: &std::path::Path, files: Vec<(String, Vec<u8>)>) -> Result<(), String> {
+    for (rel, bytes) in files {
+        let p = dir.join(&rel);
+        if let Some(parent) = p.parent() {
+            crate::vfs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        crate::vfs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
+    Ok(())
+}

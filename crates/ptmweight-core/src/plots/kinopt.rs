@@ -163,6 +163,20 @@ fn unique(v: &[String]) -> Vec<String> {
 
 /// Every KinOpt figure of a run, in the order KinOpt writes them, gated as KinOpt gates them: `plots` (multistart
 /// and per protein), always (constraint residuals, observed range), `fit_analysis` (the rest).
+/// The path of a figure named `name`: KinOpt's `organize_output_files` layout with `report`, else flat.
+pub fn figure_path(cfg: &KinoptConfig, sheets: &Sheets) -> impl Fn(&str) -> String {
+    let mut genes = unique(&sheets.gene);
+    genes.sort_by_key(|g| std::cmp::Reverse(g.len()));
+    let report = cfg.report;
+    move |name: &str| {
+        if report {
+            organize(name, &genes)
+        } else {
+            name.to_string()
+        }
+    }
+}
+
 pub fn kinopt_plots(cfg: &KinoptConfig, sheets: &Sheets, fmts: &[PlotFormat]) -> Result<PlotSet> {
     formats(fmts)?;
     let d = sheets;

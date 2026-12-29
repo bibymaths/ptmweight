@@ -333,6 +333,22 @@ projected-gradient KKT passed ∧ Φ within `BAND_REL` of the best. Report the p
 Matching workbook sheets: Alpha(t), Beta(t), Pareto Front, Edge Variation. Write `contract/{kinopt,tfopt}/1.3/` as
 1.2 plus these tables, and reading 1.2 must still work.
 
+**Figures (feature `plots`; owner's decision 2026-12-29, R103):** a smooth run adds embeddings by PCA, t-SNE and
+UMAP (`raso-pca`, `raso-tsne`, `raso-umap`, without rayon, seeded with 0), next to the static figures:
+
+- `smooth_edge_trajectories_{pca,tsne,umap}`: one point per edge, its reported α(t) centred over time, coloured by
+  regulator;
+- `smooth_front_theta_{pca,tsne,umap}`: one point per front point (its whole Θ), coloured by log₁₀ λ̂_α, the chosen
+  point and the static point marked, joined in λ order on a 1-D front;
+- `smooth_obs_vs_est_{pca,tsne,umap}`: per target its observed, static-estimated and smooth-estimated series, the
+  static and smooth estimates joined;
+- `<target>_alpha_path_pca`: per target with two or more edges, its α vector at each time on its first two
+  principal components, a time-ordered path, the static α marked (PCA only: about T points per target).
+
+Data that do not vary (max − min ≤ 1e-9·max(1, max|v|) in every column) give the figure "no variation"; too few
+rows (PCA 3, t-SNE and UMAP 5) or a failed embedding give "no data". KinOpt targets are labelled `<gene>_<psite>`
+and filed by `organize_output_files`; TFOpt's are flat.
+
 **Interpretation note (goes in the docs):** the model is algebraic, with no delays or decay. Part of any α(t)
 variation may be missing kinetics. Cross-validation reduces this but doesn't remove it.
 
@@ -378,6 +394,7 @@ So scalar = AVX2 = NEON = simd128 bit for bit, and native = wasm.
 | Inputs | `calamine 0.41`, `csv 1`, `parquet 60` + `arrow-array` / `arrow-schema 60` (`arrow`, `snap`) | all build for wasm32 (checked) |
 | Outputs | `rust_xlsxwriter 0.107`, `zip 9` (`deflate-flate2`), `sha2 0.11` | wasm32 checked |
 | Plots | `charton 0.10`, `svg2pdf 0.13`, `resvg 0.45` (feature `plots`) | alignwave's set; embedded font |
+| Smooth embeddings | `raso-pca 0.2`, `raso-tsne 0.2`, `raso-umap 0.2`, `ndarray 0.16` (feature `plots`) | MIT; no rayon (R103) |
 | Parallel | `rayon 1` (feature `native`) | wasm: a JS Web Worker pool, one start or fold per job |
 | CLI | `clap 4`, `indicatif 0.18` | |
 | Python | `pyo3 0.30` (abi3-py311), `numpy 0.30`, maturin | own workspace, as pkt-py |

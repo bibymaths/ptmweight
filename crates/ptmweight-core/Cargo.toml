@@ -10,7 +10,7 @@ std = []
 native = ["dep:rayon"]
 wasm = []
 testing = []
-plots = ["dep:charton", "dep:svg2pdf", "dep:resvg"]
+plots = ["dep:charton", "dep:svg2pdf", "dep:resvg", "dep:raso-pca", "dep:raso-tsne", "dep:raso-umap", "dep:ndarray"]
 
 [dependencies]
 # Kraft SLSQP (static mode) on the plain Vec<f64> backend: its own dense code, no faer, the same bits on every target
@@ -32,6 +32,11 @@ bytes = "1"
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 rayon = { version = "1", optional = true }
 charton = { version = "0.10", default-features = false, optional = true }
+# smooth-mode embeddings (R103): no rayon, so a figure does not depend on the thread count
+raso-pca = { version = "0.2", default-features = false, optional = true }
+raso-tsne = { version = "0.2", default-features = false, optional = true }
+raso-umap = { version = "0.2", default-features = false, optional = true }
+ndarray = { version = "0.16", default-features = false, features = ["std"], optional = true }
 svg2pdf = { version = "0.13", default-features = false, features = ["text", "image"], optional = true }
 resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"], optional = true }
 

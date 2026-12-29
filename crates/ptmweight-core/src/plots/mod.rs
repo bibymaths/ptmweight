@@ -16,6 +16,7 @@
 
 pub mod common;
 pub mod kinopt;
+pub mod smooth;
 pub mod style;
 pub mod tfopt;
 

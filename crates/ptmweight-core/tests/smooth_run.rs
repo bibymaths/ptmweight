@@ -209,3 +209,66 @@ fn the_front_reports_its_points_and_ends_at_its_size() {
     assert!(pts.windows(2).all(|w| w[0].0 <= w[1].0 || w[1] == (n, n)));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// R103: the smooth figures (edge trajectories, front in parameter space, observed vs estimated, each by PCA, t-SNE
+/// and UMAP; one α(t) path per target with two or more edges) are written, the same twice. On this fixture α is
+/// constant in time, so the trajectories and paths say "no variation"; the front and the estimates are drawn.
+#[cfg(feature = "plots")]
+#[test]
+fn a_smooth_run_draws_its_embeddings_the_same_twice() {
+    let mut names: Vec<Vec<(String, Vec<u8>)>> = Vec::new();
+    for rep in 0..2 {
+        let d = setup(
+            &format!("plots{rep}"),
+            "tfopt",
+            "input1 = \"input1.csv\"\ninput3 = \"input3.csv\"\nnetwork = \"network\"\nmethod = \"scipy-slsqp\"\n\
+             time_unit = \"min\"\nvalue_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n\
+             weight_time_max_points = 10\n",
+        );
+        let plan = tfopt_plan(&d.join("config.toml"), None).unwrap();
+        let r = fit_tfopt(&plan, Kernel::auto(), &[], None).unwrap();
+        let out = d.join("results");
+        r.write(&out, &WriteOptions::at(CREATED)).unwrap();
+        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(&out)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| {
+                let n = p.file_name().unwrap().to_string_lossy();
+                (n.starts_with("smooth_") || n.contains("_alpha_path_pca")) && n.ends_with(".svg")
+            })
+            .map(|p| {
+                (
+                    p.file_name().unwrap().to_string_lossy().to_string(),
+                    std::fs::read(&p).unwrap(),
+                )
+            })
+            .collect();
+        files.sort();
+        names.push(files);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    let got: Vec<&str> = names[0].iter().map(|(n, _)| n.as_str()).collect();
+    for kind in ["edge_trajectories", "front_theta", "obs_vs_est"] {
+        for m in ["pca", "tsne", "umap"] {
+            let n = format!("smooth_{kind}_{m}.svg");
+            assert!(got.contains(&n.as_str()), "{n} missing: {got:?}");
+        }
+    }
+    assert!(
+        got.iter().any(|n| n.ends_with("_alpha_path_pca.svg")),
+        "{got:?}"
+    );
+    for (n, bytes) in &names[0] {
+        let svg = String::from_utf8_lossy(bytes);
+        if n.ends_with("_alpha_path_pca.svg") || n.starts_with("smooth_edge_trajectories_") {
+            // the fixture's fitted α is constant in time at every edge: these figures say so
+            assert!(
+                svg.contains("no variation"),
+                "{n} does not say no variation"
+            );
+        } else {
+            assert!(!svg.contains(">no data<"), "{n} is the no-data plot");
+        }
+    }
+    assert_eq!(names[0], names[1], "the figures differ between two runs");
+}

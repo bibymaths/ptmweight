@@ -844,6 +844,17 @@ pub fn write_results(
             &report,
             &crate::out::plot_formats(opts.png),
         )?;
+        if let Some(sf) = smooth {
+            write_smooth_plots(
+                dir,
+                cfg,
+                fit,
+                sf,
+                &inputs.layer.times,
+                &report,
+                &crate::out::plot_formats(opts.png),
+            )?;
+        }
     }
     emit(opts.progress, ProgressEvent::Stage(Stage::Exports));
     let run = dir
@@ -898,6 +909,33 @@ pub fn write_plots(
         crate::vfs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
     }
     Ok(())
+}
+
+/// The smooth-mode figures (`plots::smooth`) into `dir`, in KinOpt's folder layout; targets are labelled
+/// `<gene>_<psite>`, so each target's figure goes to its gene's folder.
+#[cfg(feature = "plots")]
+pub fn write_smooth_plots(
+    dir: &std::path::Path,
+    cfg: &KinoptConfig,
+    fit: &StaticFit,
+    sf: &crate::smooth::fit::SmoothFit,
+    times: &[f64],
+    report: &KinoptReport,
+    fmts: &[crate::plots::PlotFormat],
+) -> Result<(), String> {
+    let sheets = crate::plots::kinopt::Sheets::from_report(report, times)?;
+    let labels: Vec<String> = sheets
+        .gene
+        .iter()
+        .zip(&sheets.psite)
+        .map(|(g, p)| format!("{g}_{p}"))
+        .collect();
+    let data = crate::out::smooth::plot_data(sf, fit, labels, sheets.a_kinase.clone());
+    let path = crate::plots::kinopt::figure_path(cfg, &sheets);
+    crate::out::write_files(
+        dir,
+        crate::plots::smooth::smooth_plots(&data, &path, fmts)?.files,
+    )
 }
 
 impl KinoptReport {

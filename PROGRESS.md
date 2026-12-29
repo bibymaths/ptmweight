@@ -125,6 +125,15 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R89-R92 (owner decisions, 2026-12-29, on the report at f566224, where R87 removed every KKT failure and A9 failed
+  only on R86's residual bound): R89 the orthant step is the exact projection onto box ∩ sum ∩ orthant, with a
+  re-solve when a kink entry's step leaves its orthant (the literal "zero then project" stalled at pg 8.8e-7). R90
+  the multipliers minimise the ∞-norm of the residual (Chebyshev), matching the bound's norm (least squares failed
+  116 points at 1.0-1.3× the bound with μ = λ to 3e-9). R91 an L1 entry is at the kink when |β| ≤ ε_mach·max(1, ‖θ‖∞)
+  (exact zero counted rounding-level entries as free: all 82 fixture μ failures). R92 merge the smooth branch with A14
+  marked fail and its test left failing, not ignored; the open causes are recorded (static θ under data ×10, basin
+  switches and cap counts on the non-convex TFOpt 2-D front, uncertified curvature). Cost if wrong: R92 leaves a red
+  test on develop until A14 is resolved.
 - R82-R83 (owner decisions, 2026-12-29, on the smooth agent's report at 92fb896): R82 diagnose the A9 β multiplier
   failures first, no rule changed (outcome: the points are right, SLSQP's multipliers are off; a 1e-14 polish
   accuracy did not change them). R83 make the scaled fronts themselves match, A14 unchanged (outcome: R84, R85 applied;

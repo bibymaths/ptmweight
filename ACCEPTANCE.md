@@ -19,7 +19,7 @@ of kinopt 0.14.0 and tfopt 0.4.0 in `.ref-env` (SciPy and JAX as their pins reso
 | A10 | Projections | proptest: feasible to 1e-15 (sum) and exactly within bounds; idempotent; equals the QP solution by basin SLSQP within 1e-12 |
 | A12 | Network exports | every export of the Pinto2023 kinopt and tfopt static runs and of the invented smooth fixture: libSBML `checkConsistency` 0 errors; the SBGN file valid against libsbgn 0.3 SBGN.xsd; TabularQual `to-sbml` on the CSVs succeeds with 0 libSBML errors; ŷ evaluated from the SBML rules at every time point equals Estimated within 1e-12 |
 | A13 | Examples | `ptmweight kinopt example` and `tfopt example` (study folder and `--separate-files`) write what the Python commands write: the same file set; text files byte for byte (TFOpt's clock-time `created` in the network manifest checked against its pattern only); Parquet column names, order, row count and every value bit for bit (nulls in the same places); data.xlsx sheet names in order and every cell's value and type |
-| A14 | Scale-free smooth mode | on the smooth fixtures of both presets, defaults and `vary = "alpha_beta"`: (i) the time unit changed (minutes → hours), (ii) the time design scaled by 3, (iii) the observed data scaled by 10 (TFOpt loss 0 and KinOpt base, `prediction_transform = "none"`, where F scales exactly by 100) each give the same front: the same number of points, every point's λ̂, u and v within 1e-6 absolute, and the selected point's α(t) and β(t) within 1e-6 absolute; and a layer with no time-varying direction gives the static point alone with its Warning |
+| A14 | Scale-free smooth mode | on the smooth fixtures of both presets, defaults and `vary = "alpha_beta"`: (i) the time unit changed (minutes → hours), (ii) the time design scaled by 3, (iii) the observed data scaled by 10 (TFOpt loss 0 and KinOpt base, `prediction_transform = "none"`, where F scales exactly by 100) each give the same front: the same number of points, every point's λ̂ within 1e-6 absolute, u and v within 1e-6 absolute at every point passing A9 in both runs, and the selected point's α(t) and β(t) within 1e-6 absolute (amendment 7); and a layer with no time-varying direction gives the static point alone with its Warning |
 | A11 | Speed | no pass rule: wall time and peak memory, Rust vs Python, per study and mode, hardware stated (`docs/BENCHMARKS.md`) |
 
 Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the sources; `BAND_REL = 1e-6`.
@@ -60,3 +60,12 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    (`gates/results/a9_smooth_kkt.json`, commit d5daec6) and fail on Pinto2023 tfopt at 3 of 23 points
    (`gates/results/smooth_pinto2023_tfopt.json`, commit 5606fd3; amendment 5's floor and R45 not yet applied).
    A14 had not been run.
+
+7. 2026-12-29, A14 restricted (owner decision R67). A14 compares u and v at every point that passes the A9 KKT
+   test in both runs of a variant, and α(t), β(t) only at the selected point, as the row says; until selection
+   exists (task 9d) the α(t), β(t) part is `not run`. A point that fails A9 in either run is reported, not compared.
+   Measured before the amendment (`gates/results/a14_scale_free.json`, branch smooth-2d-front at b78de67, comparing
+   θ at every point): (iv) pass; 7 of 12 scale variants pass; failing: kinopt 2-D data ×10 (24 points over 1e-6,
+   max Δθ 4.5e-3, 2 without a KKT pass), tfopt 1-D design ×3 (6, 9.7e-5, 0), tfopt 1-D data ×10 (60, Δθ 0.2,
+   Δv 2e-3, 1), tfopt 2-D design ×3 (156, 4.8, 49), tfopt 2-D data ×10 (244, 1.0, 63). Minutes → hours was
+   bit-identical in all four presets and λ̂ identical in every variant. Tolerances unchanged (1e-6 absolute).

@@ -125,6 +125,14 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R64-R67 (owner decisions, 2026-12-29, on the smooth agent's report of branch smooth-2d-front b78de67, where A9
+  failed at iteration-limited points, A14 failed on 5 of 12 variants and the point caps bound on every front):
+  R64 keep `weight_time_front_tol` = 0.02, caps raised to 128 (1-D) and 2500 (2-D). R65 a two-metric projected
+  Newton refinement where SPG reaches its iteration limit (spec §6), not a narrower λ̂ range. R66 dominated points and
+  ends are re-solved from the better neighbour (Pinto2023 tfopt 2-D: the free corner was a poorer local minimum,
+  F 31.086 against a neighbour's 30.991, giving u < 0 at 89 points). R67 ACCEPTANCE amendment 7: A14 compares u, v at
+  points passing A9 in both runs and α(t), β(t) at the selected point only. Cost if wrong: R64 makes a Pinto-size
+  2-D front take far longer (measured 4 min 51 s for 255 points, so roughly 10× for 2500); R65 is new solver code.
 - R56-R63 (task 10c, wasm front end, merged ffe09df): R56 every input read and result write goes through `vfs`
   (std::fs natively, an in-memory tree inside `with_memory`), so there is one set of writers; all front ends write
   through `KinoptRun::write` / `TfoptRun::write`, the wasm job using setup + select where the CLI and wheel use

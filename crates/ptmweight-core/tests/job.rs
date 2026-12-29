@@ -275,12 +275,16 @@ fn memory_file_system_never_touches_the_disk() {
     let ((), fs) = vfs::with_memory(fs, || {
         assert!(!vfs::is_file(&disk_file));
         assert!(vfs::read(&disk_file).is_err());
-        assert!(vfs::is_dir("/m/a") && vfs::is_dir("/m") && !vfs::is_dir("/m/a/b.txt"));
+        assert!(
+            vfs::is_dir(Path::new("/m/a"))
+                && vfs::is_dir(Path::new("/m"))
+                && !vfs::is_dir(Path::new("/m/a/b.txt"))
+        );
         assert_eq!(vfs::read("/m/./a/../a/b.txt").unwrap(), b"memory");
         assert_eq!(vfs::read_dir("/m").unwrap(), vec![PathBuf::from("/m/a")]);
         assert_eq!(vfs::file_len("/m/a/b.txt").unwrap(), 6);
         vfs::create_dir_all("/m/c/d").unwrap();
-        assert!(vfs::is_dir("/m/c"));
+        assert!(vfs::is_dir(Path::new("/m/c")));
         vfs::write(d.join("y.txt"), "memory").unwrap();
     });
     assert!(!d.join("y.txt").exists());

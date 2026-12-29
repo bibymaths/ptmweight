@@ -301,7 +301,7 @@ pub fn bundle_layer(
         folder.join("metadata.json"),
     );
     for f in [&obs_path, &meta_path] {
-        if !crate::vfs::is_file(&f) {
+        if !crate::vfs::is_file(f) {
             return err(format!(
                 "study: {label}: {} not found",
                 f.file_name().unwrap().to_string_lossy()
@@ -543,7 +543,7 @@ pub fn bundle_layer(
         folder.join(IDS),
     ]
     .into_iter()
-    .filter(|f| crate::vfs::is_file(&f))
+    .filter(|f| crate::vfs::is_file(f))
     .collect();
     Ok((
         LayerRead {

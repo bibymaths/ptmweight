@@ -158,7 +158,7 @@ fn resolve_file(path: &Path) -> Result<PathBuf, RunError> {
 /// The plan of `kinopt run`: a study folder (a directory: its `kinopt.toml`, results in `<study>/results_kinopt`)
 /// or a KinOpt config.toml (`[paths]`, `[kinopt]`, `[kinopt.modes.local]`; KinOpt `load_config`).
 pub fn kinopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunError> {
-    if crate::vfs::is_dir(&path) {
+    if crate::vfs::is_dir(path) {
         let folder = kinopt::resolve(path);
         let settings = kinopt::study_settings(&folder)
             .map_err(|e| RunError::Input(e.0))?
@@ -231,7 +231,7 @@ pub fn kinopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunErro
 /// The plan of `tfopt run`: a study folder (a directory; TFOpt `load_study`) or a TFOpt config.toml (TFOpt
 /// `load_config`: `[tfopt] study`, PhosKinTime's config.toml of a study, or separate files with `LEGACY_DEFAULTS`).
 pub fn tfopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunError> {
-    if crate::vfs::is_dir(&path) {
+    if crate::vfs::is_dir(path) {
         return tfopt_study(path, condition);
     }
     let path = resolve_file(path)?;

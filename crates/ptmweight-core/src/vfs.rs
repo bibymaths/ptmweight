@@ -166,18 +166,15 @@ pub fn create_dir_all(p: impl AsRef<Path>) -> io::Result<()> {
     }
 }
 
-pub fn is_file(p: impl AsRef<Path>) -> bool {
-    let p = p.as_ref();
+pub fn is_file(p: &Path) -> bool {
     mem(|m| m.files.contains_key(&normalize(p))).unwrap_or_else(|| p.is_file())
 }
 
-pub fn is_dir(p: impl AsRef<Path>) -> bool {
-    let p = p.as_ref();
+pub fn is_dir(p: &Path) -> bool {
     mem(|m| m.is_dir(&normalize(p))).unwrap_or_else(|| p.is_dir())
 }
 
-pub fn exists(p: impl AsRef<Path>) -> bool {
-    let p = p.as_ref();
+pub fn exists(p: &Path) -> bool {
     mem(|m| {
         let n = normalize(p);
         m.files.contains_key(&n) || m.is_dir(&n)

@@ -196,7 +196,7 @@ pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, I
     let mut record = Map::new();
     let mut files = Vec::new();
     for (n, p) in &inputs_used {
-        if !crate::vfs::is_file(&p) {
+        if !crate::vfs::is_file(p) {
             return Err(InputError(format!(
                 "input files not found: {n} ({})",
                 p.display()

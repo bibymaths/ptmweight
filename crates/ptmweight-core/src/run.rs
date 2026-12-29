@@ -6,10 +6,12 @@ use std::path::{Path, PathBuf};
 use toml::{Table, Value};
 
 use crate::config::{KinoptConfig, TfoptConfig};
+use crate::inputs::kinopt::KinoptInputs;
+use crate::inputs::tfopt::TfoptInputs;
 use crate::inputs::{kinopt, tfopt};
 use crate::kernels::Kernel;
 use crate::out::WriteOptions;
-use crate::presets::{kinopt_fit, tfopt_fit};
+use crate::presets::{kinopt_fit, tfopt_fit, StaticFit};
 use crate::progress::{emit, ProgressEvent, Stage};
 use crate::solve::solve_static_progress;
 use crate::warning::Warning;
@@ -101,7 +103,7 @@ fn input<T>(m: impl Into<String>) -> Result<T, RunError> {
 
 fn read_toml(path: &Path) -> Result<Table, RunError> {
     let text =
-        std::fs::read_to_string(path).or_else(|e| input(format!("{}: {e}", path.display())))?;
+        crate::vfs::read_to_string(path).or_else(|e| input(format!("{}: {e}", path.display())))?;
     text.parse::<Table>()
         .or_else(|e| input(format!("{}: {e}", path.display())))
 }
@@ -147,7 +149,7 @@ fn truthy(v: Option<&Value>) -> bool {
 
 fn resolve_file(path: &Path) -> Result<PathBuf, RunError> {
     let p = kinopt::resolve(path);
-    if !p.is_file() {
+    if !crate::vfs::is_file(&p) {
         return input(format!("{}: no such file", p.display()));
     }
     Ok(p)
@@ -156,7 +158,7 @@ fn resolve_file(path: &Path) -> Result<PathBuf, RunError> {
 /// The plan of `kinopt run`: a study folder (a directory: its `kinopt.toml`, results in `<study>/results_kinopt`)
 /// or a KinOpt config.toml (`[paths]`, `[kinopt]`, `[kinopt.modes.local]`; KinOpt `load_config`).
 pub fn kinopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunError> {
-    if path.is_dir() {
+    if crate::vfs::is_dir(path) {
         let folder = kinopt::resolve(path);
         let settings = kinopt::study_settings(&folder)
             .map_err(|e| RunError::Input(e.0))?
@@ -229,7 +231,7 @@ pub fn kinopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunErro
 /// The plan of `tfopt run`: a study folder (a directory; TFOpt `load_study`) or a TFOpt config.toml (TFOpt
 /// `load_config`: `[tfopt] study`, PhosKinTime's config.toml of a study, or separate files with `LEGACY_DEFAULTS`).
 pub fn tfopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunError> {
-    if path.is_dir() {
+    if crate::vfs::is_dir(path) {
         return tfopt_study(path, condition);
     }
     let path = resolve_file(path)?;
@@ -239,14 +241,14 @@ pub fn tfopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunError
 fn tfopt_study(folder: &Path, condition: Option<&str>) -> Result<Plan, RunError> {
     let root = tfopt::study::study_root(folder).map_err(RunError::Input)?;
     let (config, settings) = (root.join("config.toml"), root.join("tfopt.toml"));
-    if config.is_file() && read_toml(&config)?.contains_key("tfopt") {
+    if crate::vfs::is_file(&config) && read_toml(&config)?.contains_key("tfopt") {
         return input(format!(
             "{} has a [tfopt] table; it is PhosKinTime's file. Put TFOpt's settings into {}",
             config.display(),
             settings.display()
         ));
     }
-    if settings.is_file() {
+    if crate::vfs::is_file(&settings) {
         let raw = read_toml(&settings)?;
         let tf = tool_table(&raw, "tfopt");
         let mut bad: Vec<String> = raw.keys().filter(|k| *k != "tfopt").cloned().collect();
@@ -346,7 +348,7 @@ fn tfopt_config(
         let results_dir = match path_str(&paths, "results_dir") {
             Some(r) => root.join(r),
             None => {
-                let s = if study.is_file() {
+                let s = if crate::vfs::is_file(&study) {
                     study.parent().unwrap_or(&study).to_path_buf()
                 } else {
                     study.clone()
@@ -422,27 +424,41 @@ fn tfopt_config(
 /// A fitted KinOpt plan, not yet written: what `write` turns into the results folder.
 pub struct KinoptRun {
     pub cfg: KinoptConfig,
-    pub inputs: kinopt::KinoptInputs,
-    pub fit: crate::presets::StaticFit,
+    pub inputs: KinoptInputs,
+    pub fit: StaticFit,
     pub sol: crate::solve::Solution,
 }
 
 /// A fitted TFOpt plan, not yet written.
 pub struct TfoptRun {
     pub cfg: TfoptConfig,
-    pub inputs: tfopt::TfoptInputs,
-    pub fit: crate::presets::StaticFit,
+    pub inputs: TfoptInputs,
+    pub fit: StaticFit,
     pub sol: crate::solve::Solution,
 }
 
-/// Read a KinOpt plan's inputs and fit them (the fit of `kinopt.api.run`). `warnings` are the front end's
-/// (overrides); they land in the manifest with the loading's and the inputs'.
-pub fn fit_kinopt(
+/// A KinOpt plan whose inputs are read and whose fit (objective, geometry, starts, rule) is set up, not yet solved.
+pub struct KinoptSetup {
+    pub cfg: KinoptConfig,
+    pub inputs: KinoptInputs,
+    pub fit: StaticFit,
+}
+
+/// A TFOpt plan set up, not yet solved.
+pub struct TfoptSetup {
+    pub cfg: TfoptConfig,
+    pub inputs: TfoptInputs,
+    pub fit: StaticFit,
+}
+
+/// Read a KinOpt plan's inputs and set up the fit. `warnings` are the front end's (overrides); they land in the
+/// manifest with the loading's and the inputs'.
+pub fn setup_kinopt(
     plan: &Plan,
     kernel: Kernel,
     warnings: &[Warning],
     progress: Option<crate::progress::Progress>,
-) -> Result<KinoptRun, RunError> {
+) -> Result<KinoptSetup, RunError> {
     emit(progress, ProgressEvent::Stage(Stage::Inputs));
     let (cfg, config_warnings) =
         KinoptConfig::from_toml_table(&plan.settings).map_err(|e| RunError::Input(e.0))?;
@@ -457,29 +473,16 @@ pub fn fit_kinopt(
     let mut fit = kinopt_fit(&cfg, inputs.layer.clone(), inputs.alpha_prior.as_deref())
         .map_err(RunError::Input)?;
     fit.objective = fit.objective.with_kernel(kernel);
-    emit(progress, ProgressEvent::Stage(Stage::Fit));
-    let sol = solve_static_progress(
-        &fit.objective,
-        &fit.geometry,
-        fit.starts.clone(),
-        &fit.rule,
-        progress,
-    );
-    Ok(KinoptRun {
-        cfg,
-        inputs,
-        fit,
-        sol,
-    })
+    Ok(KinoptSetup { cfg, inputs, fit })
 }
 
-/// Read a TFOpt plan's inputs and fit them (the fit of `tfopt.api.run`); as `fit_kinopt`.
-pub fn fit_tfopt(
+/// Read a TFOpt plan's inputs and set up the fit; as `setup_kinopt`.
+pub fn setup_tfopt(
     plan: &Plan,
     kernel: Kernel,
     warnings: &[Warning],
     progress: Option<crate::progress::Progress>,
-) -> Result<TfoptRun, RunError> {
+) -> Result<TfoptSetup, RunError> {
     emit(progress, ProgressEvent::Stage(Stage::Inputs));
     let (cfg, config_warnings) =
         TfoptConfig::from_toml_table(&plan.settings).map_err(|e| RunError::Input(e.0))?;
@@ -492,20 +495,104 @@ pub fn fit_tfopt(
     inputs.warnings.splice(0..0, first);
     let mut fit = tfopt_fit(&cfg, inputs.layer.clone()).map_err(RunError::Input)?;
     fit.objective = fit.objective.with_kernel(kernel);
+    Ok(TfoptSetup { cfg, inputs, fit })
+}
+
+/// Every start (rayon with `native`), then the preset's selection.
+fn solve(fit: &StaticFit, progress: Option<crate::progress::Progress>) -> crate::solve::Solution {
     emit(progress, ProgressEvent::Stage(Stage::Fit));
-    let sol = solve_static_progress(
+    solve_static_progress(
         &fit.objective,
         &fit.geometry,
         fit.starts.clone(),
         &fit.rule,
         progress,
-    );
-    Ok(TfoptRun {
-        cfg,
-        inputs,
-        fit,
-        sol,
-    })
+    )
+}
+
+/// The preset's selection over starts run elsewhere (`solve::select_static`; `outcomes[i]` is start i's).
+fn select(
+    fit: &StaticFit,
+    outcomes: Vec<crate::solve::StartOutcome>,
+    progress: Option<crate::progress::Progress>,
+) -> crate::solve::Solution {
+    crate::solve::select_static(&fit.objective, &fit.geometry, outcomes, &fit.rule, progress)
+}
+
+impl KinoptSetup {
+    /// Fit every start and select: the fitted run.
+    pub fn solve(self, progress: Option<crate::progress::Progress>) -> KinoptRun {
+        let sol = solve(&self.fit, progress);
+        self.with(sol)
+    }
+
+    /// Select over every start's outcome, run elsewhere (the wasm worker pool): the fitted run, as `solve`'s.
+    pub fn select(
+        self,
+        outcomes: Vec<crate::solve::StartOutcome>,
+        progress: Option<crate::progress::Progress>,
+    ) -> KinoptRun {
+        let sol = select(&self.fit, outcomes, progress);
+        self.with(sol)
+    }
+
+    fn with(self, sol: crate::solve::Solution) -> KinoptRun {
+        let KinoptSetup { cfg, inputs, fit } = self;
+        KinoptRun {
+            cfg,
+            inputs,
+            fit,
+            sol,
+        }
+    }
+}
+
+impl TfoptSetup {
+    /// Fit every start and select: the fitted run.
+    pub fn solve(self, progress: Option<crate::progress::Progress>) -> TfoptRun {
+        let sol = solve(&self.fit, progress);
+        self.with(sol)
+    }
+
+    /// Select over every start's outcome, run elsewhere; as `KinoptSetup::select`.
+    pub fn select(
+        self,
+        outcomes: Vec<crate::solve::StartOutcome>,
+        progress: Option<crate::progress::Progress>,
+    ) -> TfoptRun {
+        let sol = select(&self.fit, outcomes, progress);
+        self.with(sol)
+    }
+
+    fn with(self, sol: crate::solve::Solution) -> TfoptRun {
+        let TfoptSetup { cfg, inputs, fit } = self;
+        TfoptRun {
+            cfg,
+            inputs,
+            fit,
+            sol,
+        }
+    }
+}
+
+/// Read a KinOpt plan's inputs and fit them (the fit of `kinopt.api.run`): `setup_kinopt`, then `solve`.
+pub fn fit_kinopt(
+    plan: &Plan,
+    kernel: Kernel,
+    warnings: &[Warning],
+    progress: Option<crate::progress::Progress>,
+) -> Result<KinoptRun, RunError> {
+    Ok(setup_kinopt(plan, kernel, warnings, progress)?.solve(progress))
+}
+
+/// Read a TFOpt plan's inputs and fit them (the fit of `tfopt.api.run`); as `fit_kinopt`.
+pub fn fit_tfopt(
+    plan: &Plan,
+    kernel: Kernel,
+    warnings: &[Warning],
+    progress: Option<crate::progress::Progress>,
+) -> Result<TfoptRun, RunError> {
+    Ok(setup_tfopt(plan, kernel, warnings, progress)?.solve(progress))
 }
 
 /// The run's name of a results folder: the folder's name (the bundle's `<run>`), or the tool's.
@@ -651,7 +738,8 @@ pub fn run_tfopt(
     Ok(outcome(plan, &r.sol, r.cfg.bundle, "tfopt"))
 }
 
-fn outcome(plan: &Plan, sol: &crate::solve::Solution, bundle: bool, tool: &str) -> RunOutcome {
+/// What the `run` commands print, for `sol` written into the plan's results folder.
+pub fn outcome(plan: &Plan, sol: &crate::solve::Solution, bundle: bool, tool: &str) -> RunOutcome {
     let s = sol.selected();
     let run = plan
         .results_dir
@@ -678,15 +766,7 @@ pub const CREATED_ENV: &str = "PTMWEIGHT_CREATED_UTC";
 /// time of `unix_secs` seconds after 1970-01-01.
 pub fn created_utc(fixed: Option<&str>, unix_secs: u64) -> Result<String, String> {
     if let Some(v) = fixed {
-        let ok = v.len() == 20
-            && v.bytes().enumerate().all(|(i, b)| match i {
-                4 | 7 => b == b'-',
-                10 => b == b'T',
-                13 | 16 => b == b':',
-                19 => b == b'Z',
-                _ => b.is_ascii_digit(),
-            });
-        if !ok {
+        if !valid_created_utc(v) {
             return Err(format!(
                 "{CREATED_ENV} must be YYYY-MM-DDTHH:MM:SSZ, got {v:?}"
             ));
@@ -710,6 +790,18 @@ pub fn created_utc(fixed: Option<&str>, unix_secs: u64) -> Result<String, String
         secs / 60 % 60,
         secs % 60
     ))
+}
+
+/// `YYYY-MM-DDTHH:MM:SSZ` (the form of a run's time the front ends accept).
+pub fn valid_created_utc(v: &str) -> bool {
+    v.len() == 20
+        && v.bytes().enumerate().all(|(i, b)| match i {
+            4 | 7 => b == b'-',
+            10 => b == b'T',
+            13 | 16 => b == b':',
+            19 => b == b'Z',
+            _ => b.is_ascii_digit(),
+        })
 }
 
 /// The value of a setting as given, for the override records.

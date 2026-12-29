@@ -657,6 +657,19 @@ pub fn solve_static_progress(
     progress: Option<Progress>,
 ) -> Solution {
     let outcomes = run_all(obj, g, &starts, rule, progress);
+    select_static(obj, g, outcomes, rule, progress)
+}
+
+/// The preset's selection (and TFOpt's polish) over every start's outcome, in start order (`outcomes[i]` is
+/// `solve_start` of start i): the second half of `solve_static`, for front ends that run the starts themselves (the
+/// wasm worker pool). The same outcomes give the same `Solution`, wherever they were computed.
+pub fn select_static(
+    obj: &Objective,
+    g: &Geometry,
+    outcomes: Vec<StartOutcome>,
+    rule: &Rule,
+    progress: Option<Progress>,
+) -> Solution {
     match *rule {
         Rule::Kinopt { .. } => {
             let i = kinopt_select(&outcomes);

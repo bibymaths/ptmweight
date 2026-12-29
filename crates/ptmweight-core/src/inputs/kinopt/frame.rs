@@ -1,5 +1,4 @@
 //! A table read as pandas reads it for KinOpt: `pd.read_parquet`, or `pd.read_csv` with its default NA strings.
-use std::fs::File;
 use std::path::Path;
 
 use arrow_array::cast::AsArray;
@@ -120,7 +119,7 @@ fn cells(a: &dyn Array) -> Result<Vec<Cell>, String> {
 
 /// `pd.read_parquet(path)`.
 pub fn read_parquet(path: &Path) -> Result<Frame, String> {
-    let file = File::open(path).map_err(|e| e.to_string())?;
+    let file = bytes::Bytes::from(crate::vfs::read(path).map_err(|e| e.to_string())?);
     let builder = ParquetRecordBatchReaderBuilder::try_new(file).map_err(|e| e.to_string())?;
     let schema = builder.schema().clone();
     let reader = builder.build().map_err(|e| e.to_string())?;

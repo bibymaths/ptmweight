@@ -45,7 +45,7 @@ pub struct TfEdge {
 }
 
 pub fn sha256(path: &Path) -> Result<String, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let bytes = crate::vfs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(Sha256::digest(&bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -85,7 +85,7 @@ fn cell(a: &dyn Array, i: usize) -> Result<Val, String> {
 fn read_parquet(path: &Path) -> Result<Table, String> {
     use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
-    let file = std::fs::File::open(path).map_err(|e| err(&e))?;
+    let file = bytes::Bytes::from(crate::vfs::read(path).map_err(|e| err(&e))?);
     let reader = ParquetRecordBatchReaderBuilder::try_new(file)
         .map_err(|e| err(&e))?
         .build()
@@ -115,7 +115,7 @@ fn read_parquet(path: &Path) -> Result<Table, String> {
         }
     }
     if table.columns.is_empty() {
-        let file = std::fs::File::open(path).map_err(|e| err(&e))?;
+        let file = bytes::Bytes::from(crate::vfs::read(path).map_err(|e| err(&e))?);
         let b = ParquetRecordBatchReaderBuilder::try_new(file).map_err(|e| err(&e))?;
         table.columns = b
             .schema()
@@ -129,11 +129,11 @@ fn read_parquet(path: &Path) -> Result<Table, String> {
 
 fn table(folder: &Path, name: &str) -> Result<(Table, PathBuf), String> {
     let parquet = folder.join(format!("{name}.parquet"));
-    if parquet.is_file() {
+    if crate::vfs::is_file(&parquet) {
         return Ok((read_parquet(&parquet)?, parquet));
     }
     let csv = folder.join(format!("{name}.csv"));
-    if csv.is_file() {
+    if crate::vfs::is_file(&csv) {
         let (columns, rows) = read_text_csv(&csv)?;
         let rows = rows
             .into_iter()
@@ -151,10 +151,10 @@ fn table(folder: &Path, name: &str) -> Result<(Table, PathBuf), String> {
 pub fn read_network(folder: &Path) -> Result<Network, String> {
     let f = folder.display();
     let man = folder.join("manifest.json");
-    if !man.is_file() {
+    if !crate::vfs::is_file(&man) {
         return Err(format!("network {f}: no manifest.json"));
     }
-    let text = std::fs::read_to_string(&man).map_err(|e| format!("{}: {e}", man.display()))?;
+    let text = crate::vfs::read_to_string(&man).map_err(|e| format!("{}: {e}", man.display()))?;
     let manifest: Value =
         serde_json::from_str(&text).map_err(|e| format!("{}: {e}", man.display()))?;
     if manifest.get("format").and_then(Value::as_str) != Some(FORMAT) {

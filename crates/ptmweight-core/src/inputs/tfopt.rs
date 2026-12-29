@@ -204,9 +204,8 @@ fn gene_of<'a>(genes: &'a [(String, String)], acc: &str) -> Option<&'a String> {
 }
 
 fn file_record(name: &str, path: &Path) -> Result<Value, InputError> {
-    let bytes = std::fs::metadata(path)
-        .map_err(|e| InputError(format!("{}: {e}", path.display())))?
-        .len();
+    let bytes =
+        crate::vfs::file_len(path).map_err(|e| InputError(format!("{}: {e}", path.display())))?;
     Ok(
         json!({"name": name, "path": path.display().to_string(), "sha256": network::sha256(path)?, "bytes": bytes}),
     )

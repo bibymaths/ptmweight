@@ -680,7 +680,7 @@ pub fn kinopt_bundle(
         let mut entry = json!({"name": name, "sha256": sha, "bytes": item["bytes"],
             "description": format!("{file} as used by the run"), "copied": false});
         let net_data = name == "network_nodes" || name == "network_edges";
-        let bytes = std::fs::read(&src).ok();
+        let bytes = crate::vfs::read(&src).ok();
         let reason = if net_data && closed {
             Some("is not copied: the network's licences do not allow redistribution")
         } else if net_data && by_reference {

@@ -186,7 +186,8 @@ mode, drop the Σₜ: each gradient entry is per t.
 
 Setting `weight_time_mode = "static" | "smooth"` (default `static`), plus:
 
-- `weight_time_metric = "log1p" | "linear"` (default `log1p`: τ = ln(1 + t/min));
+- `weight_time_metric = "log1p" | "linear"` (default `log1p`: τ = ln(1 + t/t₁), t₁ the first time after the
+  first, rule S5 below; `linear`: τ = t);
 - `weight_time_vary = "alpha" | "alpha_beta"` (default `alpha`: β is shared over t);
 - `weight_time_select = "cv" | "knee"` (default `cv`).
 
@@ -228,38 +229,51 @@ minimising Φ_λ = F_fit + λ_α F_α + λ_β F_β:
   check will run, SPG stops at ‖P(θ − ∇Φ) − θ‖∞ ≤ min(`SPG_PG_TOL`, 1e-5·λ·‖∇(F_α + F_β)‖∞), so that the
   multiplier is resolved to better than 1e-4·λ. The A9 tolerances are unchanged.
 
-**Front by continuation:**
+**Scale-free rules** (owner decision R47, 2026-12-29). No rule of the smooth mode may depend on the size of the
+data, the time unit or the spacing of the time design. They replace the earlier fixed λ grid relative to F_static,
+the fixed and trend gap triggers (R45) and the 1-minute reference of `log1p`.
 
-1. Start from the static solution, tiled over t. It has F_α = F_β = 0 exactly: the λ = ∞ point.
-2. Lower λ on a geometric grid (`weight_time_lambda_grid`, default 10^{6..−6} relative to the static F_fit),
-   warm-starting each point from the previous one, plus `weight_time_starts` (default 4) perturbed starts per point.
-3. Each point is a KKT point of the ε-constraint problem `min F_fit s.t. F_α ≤ ε` with ε = F_α(θ_λ) and multiplier
-   μ = λ, so the front carries its slope for free.
-4. Where consecutive points jump in ε by more than a factor `weight_time_gap` (default 10) **beyond the local
-   trend**, the penalty path has skipped a non-convex part. Fill it with ε-constraint solves: an augmented
-   Lagrangian on the one scalar constraint, with SPG as the inner solver. The trend (owner amendment R45,
-   2026-12-29): on a smooth stretch ε falls as a power of λ (∝ λ⁻² near the static end), so a fixed factor fires
-   between every pair of grid points. For the interval (i, i+1), with sᵢ = ln(εᵢ₊₁/εᵢ) / ln(λᵢ₊₁/λᵢ), take the
-   slope s of the nearest neighbouring interval on each side that has ε > 0 at both ends, and the one of smaller
-   magnitude when both exist. Fill when |ln(εᵢ₊₁/εᵢ)| > ln(`weight_time_gap`) + |s|·|ln(λᵢ₊₁/λᵢ)|. With no
-   neighbouring interval, the fixed factor applies. On the 2-D front the rule is applied along each grid axis, to
-   ε_α and to ε_β.
-5. On problems with at most `weight_time_polish_max_vars` variables (default 2000), polish the selected point with
-   basin SLSQP on the ε-constraint form, and compare its multiplier with λ as a self-check (A9).
+- **S1, dimensionless λ.** λ = λ̂·C_fit/C_α (and λ_β = λ̂_β·C_fit/C_β), where C_α (C_β) is the largest eigenvalue
+  of ∇²F_α (∇²F_β) restricted to the tangent space of the constraints (exact: F_α is quadratic), and C_fit the
+  largest eigenvalue of ∇²F_fit at the static point restricted to the same space, by power iteration (at most 50
+  steps, relative change ≤ 1e-6) on Hessian-vector products from central differences of the analytic gradient,
+  started from a fixed vector (deterministic). λ̂ = 1: the smoothing term is as stiff as the fit. Reported λ and
+  λ̂ both. C_fit = 0 or C_α = 0 is S6's case.
+- **S2, adaptive front.** Coordinates normalised by the front's own ends: u = (F_fit − F_free)/(F_static − F_free),
+  v_α = F_α/F_α,free (v_β likewise), where "free" is the point at λ̂_min (`weight_time_lambda_range`, default
+  [1e-6, 1e6], the lower end). Start from λ = ∞ (the static point, A7), λ̂ = 1 and λ̂_min. Between neighbours whose
+  normalised distance exceeds `weight_time_front_tol` (default 0.02), insert the point at the geometric mean of
+  their λ̂ (towards λ = ∞: λ̂ ×10 steps up to λ̂_max). When the λ̂ of two neighbours differ by less than a factor
+  1 + 1e-3 and their distance still exceeds the tolerance, the penalty path jumps there (a non-convex part): fill
+  it with ε-constraint solves at evenly spaced ε between them (augmented Lagrangian, SPG inner), until the distance
+  is within the tolerance. At most `weight_time_max_points` points (default 64; 256 for the 2-D front); reaching it
+  is reported. The order of insertion is fixed by the front, not by thread timing (A5). 2-D front (R36): the same
+  rule on rectangles of (λ̂_α, λ̂_β), a rectangle split when an edge exceeds the tolerance in (u, v_α, v_β).
+  Every point is a KKT point of `min F_fit s.t. F_α ≤ ε_α (, F_β ≤ ε_β)` with multipliers equal to (λ_α, λ_β).
+  Each point is warm-started from its nearest computed neighbour, plus `weight_time_starts` (default 4) perturbed
+  starts. On problems with at most `weight_time_polish_max_vars` variables (default 2000), the selected point is
+  polished with basin SLSQP on the ε form and its multipliers compared with λ (A9).
+- **S3, line search on differences.** The non-monotone test compares Φ values as offsets from a reference point,
+  each step's ΔΦ = Φ(θ + d) − Φ(θ) computed as a sum of per-term differences without forming Φ: for each residual
+  ρ(r′) − ρ(r) in a form that does not cancel (square: (r′ − r)(r′ + r); the others by their exact difference
+  identities), r′ − r from the prediction difference computed the same way through g, and the quadratic terms as
+  Δ(2x + Δ). Its precision follows the size of the change, not of Φ. Scalar and SIMD kernels, bit-identical (A4).
+- **S4, tolerances on the problem's own scale.** SPG_PG_TOL = 1e-9·max(S, ‖∇Φ‖∞) with S = ‖∇F_fit(θ_static)‖∞
+  (F_static if that is 0, 1 only if both are 0), replacing the absolute 1 (ACCEPTANCE amendment 6). PG_FLOOR
+  (amendment 5) and the multiplier rule are already scale-free.
+- **S5, time reference from the data.** `log1p`: τ = ln(1 + t/t₁), t₁ the smallest positive time difference from
+  the first time (t₁ > 0 always; times after sorting). Changing the time unit or scaling the design by a constant
+  leaves τ unchanged.
+- **S6, structural pre-check.** Before any solve, count the directions that can vary over t: Σ (size − 1) over the
+  time-varying blocks, less the coordinates fixed by their bounds (lo = hi). If there are none, or C_fit = 0 or
+  C_α = 0, the front is the static point alone, with a Warning in the manifest saying why; no solve is run.
 
-**2-D front for `weight_time_vary = "alpha_beta"`** (owner decision R36, 2026-12-29): α- and β-variation are
-separate objectives, so the front is over (λ_α, λ_β), each on `weight_time_lambda_grid`, plus the λ = ∞ point. Each
-grid point is a KKT point of `min F_fit s.t. F_α ≤ ε_α, F_β ≤ ε_β` with multipliers (μ_α, μ_β) = (λ_α, λ_β). Points
-are warm-started from a grid neighbour (an order fixed by the grid, not by thread timing), plus the perturbed starts.
-A gap (a jump by more than `weight_time_gap` in ε_α or ε_β between grid neighbours) is filled by ε-constraint solves
-with both constraints (augmented Lagrangian, two multipliers). The polish solves the two-constraint ε form and
-checks both multipliers (A9: |μ_α − λ_α| ≤ 1e-4·λ_α and |μ_β − λ_β| ≤ 1e-4·λ_β); the λ-relative stop uses the
-tighter of 1e-5·λ_α·‖∇F_α‖∞ and 1e-5·λ_β·‖∇F_β‖∞. Selection (`cv`, `knee`) ranges over the grid. With
-`vary = "alpha"`, β is shared, F_β = 0, and the front stays 1-D.
+`weight_time_lambda_grid` and `weight_time_gap` are withdrawn: a config that sets them is refused with a message
+naming their replacements (`weight_time_lambda_range`, `weight_time_front_tol`).
 
 **Selection:**
 
-- `cv`: leave out one **interior** time at a time; refit at each λ of the grid; predict the left-out values with the
+- `cv`: leave out one **interior** time at a time; refit at each λ of the front; predict the left-out values with the
   weights interpolated piecewise-linearly in τ (this keeps the simplex); score with the preset's loss; take the λ
   with the lowest mean score.
 - `knee`: Kneedle (Satopää et al. 2011) on the normalised (F_α, F_fit) curve.

@@ -1550,6 +1550,7 @@ impl ConstraintJacobian for EpsProblem<'_> {
 /// Σᵢ b_kᵢ(uᵢ − vᵢ) = 0 (each k), Σᵢ(uᵢ + vᵢ) = 1, u, v ≥ 0: a simplex on its m + 1 rows (two phases, Dantzig's rule
 /// with Bland's after many pivots), (μ, t) its simplex multipliers. a and each b_k are scaled by their ∞-norms first.
 /// A column of zeros gets μ_k = 0 (not determined).
+#[allow(clippy::needless_range_loop)] // the simplex reads clearest with row and column indices
 pub fn chebyshev(a: &[f64], cols: &[Vec<f64>]) -> (Vec<f64>, f64) {
     let n = a.len();
     let inf = |v: &[f64]| v.iter().fold(0.0f64, |m, x| m.max(x.abs()));
@@ -1570,7 +1571,7 @@ pub fn chebyshev(a: &[f64], cols: &[Vec<f64>]) -> (Vec<f64>, f64) {
     let nc = 2 * n;
     // column j: i = j / 2, s = +1 (u) or −1 (v)
     let column = |j: usize| -> Vec<f64> {
-        let (i, s) = (j / 2, if j % 2 == 0 { 1.0 } else { -1.0 });
+        let (i, s) = (j / 2, if j.is_multiple_of(2) { 1.0 } else { -1.0 });
         let mut c: Vec<f64> = keep
             .iter()
             .zip(&sb)
@@ -1579,7 +1580,8 @@ pub fn chebyshev(a: &[f64], cols: &[Vec<f64>]) -> (Vec<f64>, f64) {
         c.push(1.0);
         c
     };
-    let cost = |j: usize| -> f64 { -(if j % 2 == 0 { 1.0 } else { -1.0 }) * a[j / 2] / sa };
+    let cost =
+        |j: usize| -> f64 { -(if j.is_multiple_of(2) { 1.0 } else { -1.0 }) * a[j / 2] / sa };
     let tol = 1e-13;
     // basis: indices < nc real, nc + p artificial of row p
     let mut basis: Vec<usize> = (0..r).map(|p| nc + p).collect();

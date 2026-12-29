@@ -125,6 +125,17 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   ptmweight's style (Okabe-Ito, viridis), not pixel copies of matplotlib; file names are the tools' with each
   format's extension. svg2pdf writes resource dictionaries in HashMap order: `plots::canonical_pdf` sorts those
   one-line entries in place (same byte offsets), so the files are a function of the data.
+- R48-R55 (task 10b, Python wheel, merged 643c21c): R48 `.run()` fits and writes nothing, `.write(dir=None)` writes
+  the CLI's files (spec §9 names write separately; cost: users expecting files after run). R49 `from_config` takes a
+  file, `from_study` a folder; the wrong kind is refused naming the other. R50 `run()` overrides act like the CLI flags,
+  each an `api_override` Warning; the rayon pool is built per run. R51 columns: float64 with NaN; int/bool kept when
+  complete, else object; text object with None. R52 `.manifest` is the bundle manifest built in memory; `.warnings`
+  lists ptmweight's own Warnings. R53 the fit runs on a worker thread, the caller polls every 50 ms with the GIL
+  released, so Ctrl-C raises at once (cost: running starts finish in the background). R54 the workbook's docProps
+  created/modified time is fixed at 1980-01-01, the zip epoch: bundle bytes and the manifest sha256 had depended on
+  the clock, against spec §5, also in the CLI (cost: Excel shows 1980 as creation date; no static result changes).
+  R55 the run-time, override and thread helpers live in core `run.rs`, shared by CLI and Python. Not mirrored: the
+  Python tools' RunConfig/load_config/validate*/read_results and the facade methods (listed in the agent report).
 - R47 (owner, 2026-12-29): the smooth mode is scale-free (spec §6 S1-S6): λ̂ relative to the curvatures of fit and
   variation; an adaptive front in coordinates normalised by its own ends (replacing the λ grid, the gap factor
   and R45's trend rule, which is withdrawn); line search on differences of Φ; SPG_PG_TOL on the problem's own

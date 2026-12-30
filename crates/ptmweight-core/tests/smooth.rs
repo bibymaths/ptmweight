@@ -131,14 +131,28 @@ fn gates_a7_a9_refined() {
     run_a7_a9("weight_time_numerics = \"refined\"\n", "_refined");
 }
 
+/// A7-L1 and A9-L1 (amendment 10), `weight_time_variation = "l1"`, their own result files.
+#[test]
+fn gates_a7_a9_l1() {
+    run_a7_a9("weight_time_variation = \"l1\"\n", "_l1");
+}
+
 fn run_a7_a9(mode: &str, suffix: &str) {
+    let l1 = mode.contains("\"l1\"");
+    let numerics = if mode.contains("refined") {
+        "refined"
+    } else {
+        "standard"
+    };
+    let variation = if l1 { "l1" } else { "l2" };
     let (mut a7, mut a9) = (Vec::new(), Vec::new());
     let (mut a7_fail, mut a9_fail) = (Vec::new(), Vec::new());
     for mut c in gate_cases_in(mode) {
         let clock = std::time::Instant::now();
         let f = front(&mut c.so, &c.theta, c.kkt, &c.settings, None);
         let front_s = clock.elapsed().as_secs_f64();
-        if c.settings.refined {
+        // the front's static point is the polished one in refined mode, and always in L1
+        if c.settings.refined || l1 {
             let (xt, _) = ptmweight_core::smooth::shift::refine_static(
                 &c.so,
                 &c.so.tile(&c.theta),
@@ -171,7 +185,49 @@ fn run_a7_a9(mode: &str, suffix: &str) {
                 tile_ok &= p0.theta[i].to_bits() == v.to_bits();
             }
         }
-        let ok7 = tile_ok
+        // A7-L1: every point with λ̂ ≥ 1 is the static solution tiled, bit for bit, with F¹ = 0; at λ̂ = 1 − 1e-3
+        // the static point is not the solution
+        let mut l1_info = serde_json::Value::Null;
+        let mut ok_l1 = true;
+        if l1 {
+            let sc = c.so.scales().unwrap();
+            let two = sc.c_beta > 0.0;
+            let at_end: Vec<_> = f
+                .points
+                .iter()
+                .filter(|p| p.lambda_hat_alpha >= 1.0 && (!two || p.lambda_hat_beta >= 1.0))
+                .collect();
+            let bad = at_end
+                .iter()
+                .filter(|p| {
+                    p.f_alpha != 0.0
+                        || p.f_beta != 0.0
+                        || p.theta
+                            .iter()
+                            .zip(&tiled)
+                            .any(|(a, b)| a.to_bits() != b.to_bits())
+                })
+                .count();
+            let hat = 1.0 - 1e-3;
+            let lam = sc.lambda((hat, hat));
+            let mut sw = c.so.workspace();
+            let (pg, tol) = c.so.kkt(&tiled, lam, &mut sw);
+            let r = c.so.solve(&tiled, lam, &mut sw);
+            let moved =
+                r.x.iter()
+                    .zip(&tiled)
+                    .fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+            let (fa, fb) = c.so.variation(&r.x, (0.0, 0.0), None);
+            // the finite λ̂ = 1 point must exist, and the point below must leave the static one
+            ok_l1 = at_end.len() >= 2 && bad == 0 && pg > tol && moved > 1e-9 && fa + fb > 0.0;
+            l1_info = serde_json::json!({
+                "lambda_max": sc.lambda_max, "points_lambda_hat_ge_1": at_end.len(), "of_these_not_static": bad,
+                "at_1_minus_1e-3": {"pg_at_static": pg, "tol": tol, "max_abs_theta_move": moved,
+                                    "F_alpha": fa, "F_beta": fb},
+            });
+        }
+        let ok7 = ok_l1
+            && tile_ok
             && p0.lambda_alpha == f64::INFINITY
             && p0.f_alpha == 0.0
             && p0.f_beta == 0.0
@@ -183,7 +239,7 @@ fn run_a7_a9(mode: &str, suffix: &str) {
             "case": c.name, "n_vars": c.so.n_vars(), "times": t, "theta_bits_equal_static_tiled": tile_ok,
             "lambda": "inf", "F_alpha": p0.f_alpha, "F_beta": p0.f_beta, "F_fit": p0.fit, "F_static": f_static,
             "F_fit_bits_equal_F_static": p0.fit.to_bits() == f_static.to_bits(), "static_kkt_passed": c.kkt,
-            "pass": ok7,
+            "l1": l1_info, "pass": ok7,
         }));
         // A9: every finite point passes the KKT test (amendment 9: status kkt or precision); polished points |μ − λ| ≤ 1e-4 λ (μ from the point,
         // its residual bounded, SLSQP confirming; amendment 8)
@@ -192,7 +248,13 @@ fn run_a7_a9(mode: &str, suffix: &str) {
         for p in f.points.iter().skip(1) {
             let sel = &p.starts[p.selected_start.unwrap()];
             let pl = polish(&c.so, p, &c.settings);
-            let pass = p.kkt_status.passed() && pl.as_ref().is_none_or(|q| q.passed);
+            // amendment 10 (L1): pg ≤ max(SPG_PG_TOL, PG_FLOOR), without amendment 9's probe
+            let kkt = if l1 {
+                p.kkt_passed
+            } else {
+                p.kkt_status.passed()
+            };
+            let pass = kkt && pl.as_ref().is_none_or(|q| q.passed);
             ok9 &= pass;
             rows.push(serde_json::json!({
                 "source": p.source.as_str(), "lambda_hat_alpha": p.lambda_hat_alpha,
@@ -237,21 +299,33 @@ fn run_a7_a9(mode: &str, suffix: &str) {
     write(
         &format!("a7_smooth{suffix}.json"),
         &serde_json::json!({
-            "gate": "A7", "numerics": if mode.is_empty() { "standard" } else { "refined" }, "status": if a7_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
-            "rule": "the lambda = inf point equals the static solution tiled over t bit for bit; F_alpha = F_beta = 0",
+            "gate": "A7", "numerics": numerics, "variation": variation, "status": if a7_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
+            "rule": if l1 {
+                "amendment 10, A7-L1: the lambda = inf point and every point with lambda_hat >= 1 equal the static \
+                 solution (polished, refine_static) tiled over t bit for bit, F_alpha = F_beta = 0; at lambda_hat = \
+                 1 - 1e-3 the solution is not static"
+            } else {
+                "the lambda = inf point equals the static solution tiled over t bit for bit; F_alpha = F_beta = 0"
+            },
             "cases": a7, "failures": a7_fail,
         }),
     );
     write(
         &format!("a9_smooth_kkt{suffix}.json"),
         &serde_json::json!({
-            "gate": "A9", "numerics": if mode.is_empty() { "standard" } else { "refined" }, "status": if a9_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
-            "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= max(SPG_PG_TOL, PG_FLOOR), \
+            "gate": "A9", "numerics": numerics, "variation": variation, "status": if a9_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
+            "rule": if l1 {
+                "amendment 10, A9-L1: every finite front point: ||prox(theta - grad F) - theta||_inf <= \
+                 max(SPG_PG_TOL, PG_FLOOR), SPG_PG_TOL = 1e-9 max(S, ||grad Phi||_inf), PG_FLOOR = 0 (F^1 has no \
+                 Hessian); no multiplier or SLSQP part"
+            } else {
+                "every finite front point: ||P(theta - grad Phi) - theta||_inf <= max(SPG_PG_TOL, PG_FLOOR), \
                      SPG_PG_TOL = 1e-9 max(S, ||grad Phi||_inf), PG_FLOOR = eps_mach ||theta||_inf (lambda_alpha \
                      ||H_alpha||_inf + lambda_beta ||H_beta||_inf) (amendments 5, 6); polished points: each \
                      |mu - lambda| <= 1e-4 lambda, mu the inf-norm (Chebyshev) multipliers (R90) at the point with residual <= \
                      max(SPG_PG_TOL, PG_FLOOR), and the SLSQP polish neither lowering F_fit beyond its accuracy nor \
-                     moving theta by more than 1e-6 max(1, ||theta||_inf) (amendment 8; mu_slsqp reported beside)",
+                     moving theta by more than 1e-6 max(1, ||theta||_inf) (amendment 8; mu_slsqp reported beside)"
+            },
             "cases": a9, "failures": a9_fail,
         }),
     );
@@ -428,6 +502,7 @@ fn newton_with_the_orthant_projection_converges_at_the_kink() {
         hess_inf_beta: v[5],
         directions: v[6] as usize,
         power_steps: v[7] as usize,
+        lambda_max: None,
     });
     for p in d["points"].as_array().unwrap() {
         let x: Vec<f64> = p["theta"]
@@ -515,6 +590,7 @@ fn point_multipliers_meet_the_bound_at_the_kink_and_in_the_inf_norm() {
         hess_inf_beta: v[5],
         directions: v[6] as usize,
         power_steps: v[7] as usize,
+        lambda_max: None,
     });
     let mut bad = Vec::new();
     for p in d["points"].as_array().unwrap() {

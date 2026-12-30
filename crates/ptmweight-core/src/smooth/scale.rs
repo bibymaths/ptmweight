@@ -11,7 +11,7 @@
 //! iteration (at most `POWER_STEPS`, stop at relative change ≤ `POWER_TOL`) on central differences of the analytic
 //! gradient with step `HV_STEP` along unit vectors, from the fixed start vᵢ = 1 + (i mod 7)/7, projected (ruling
 //! R75). Θ is dimensionless (weights), so the step is too.
-use crate::smooth::objective::{SmoothObjective, Vary};
+use crate::smooth::objective::{SmoothObjective, Variation, Vary};
 
 pub const POWER_STEPS: usize = 50;
 pub const POWER_TOL: f64 = 1e-6;
@@ -35,6 +35,8 @@ pub struct Scales {
     /// Directions that can vary over t (S6).
     pub directions: usize,
     pub power_steps: usize,
+    /// L1 variation only: (λ_max,α, λ_max,β), λ̂ = λ/λ_max (S1 in L1; `lambda_max`). None in L2.
+    pub lambda_max: Option<[f64; 2]>,
 }
 
 /// The weights wₘ = 1/Δτₘ².
@@ -197,7 +199,7 @@ pub fn scales(so: &SmoothObjective, theta_static: &[f64]) -> Scales {
             }
         }
     }
-    Scales {
+    let mut sc = Scales {
         c_fit: c_fit.max(0.0),
         c_alpha,
         c_beta,
@@ -206,7 +208,84 @@ pub fn scales(so: &SmoothObjective, theta_static: &[f64]) -> Scales {
         hess_inf_beta: if c_beta > 0.0 { h_inf } else { 0.0 },
         directions,
         power_steps: steps,
+        lambda_max: None,
+    };
+    if so.variation_kind() == Variation::L1 {
+        // F¹ has no Hessian: PG_FLOOR (amendment 5, built on the L2 Hessians) is 0 in L1
+        (sc.hess_inf_alpha, sc.hess_inf_beta) = (0.0, 0.0);
+        if sc.directions > 0 && sc.c_alpha > 0.0 && sc.c_fit > 0.0 {
+            let mut so = so.clone();
+            so.set_scales(sc);
+            sc.lambda_max = Some(lambda_max(&so, &x, sc.c_fit / c_alpha, c_beta > 0.0));
+        }
     }
+    sc
+}
+
+/// Doublings (halvings) of the bracket search of `lambda_max` before λ_max is taken as ∞ (0).
+const BRACKET_STEPS: usize = 100;
+/// The bisection of `lambda_max` stops at this relative width.
+const LAMBDA_MAX_REL: f64 = 1e-12;
+/// The other component's λ during one component's bisection, in units of C_fit/C_α.
+const OTHER_LARGE: f64 = 1e9;
+
+/// L1: the least λ_c per component at which the static point tiled passes the KKT test of Φ_λ (pg ≤ tol); the
+/// passing λ_c are [λ_max, ∞), and the α and β conditions are separate (their rows and sum blocks are). By doubling
+/// from `unit` = C_fit/C_α, then bisection in ln λ; the passing end is returned. 0: the static point passes for
+/// every λ_c; ∞: for none.
+fn lambda_max(so: &SmoothObjective, x: &[f64], unit: f64, beta: bool) -> [f64; 2] {
+    let one = |c: usize| {
+        let passes = |l: f64| {
+            let big = OTHER_LARGE * unit;
+            let lam = match (c, beta) {
+                (0, true) => (l, big),
+                (0, false) => (l, 0.0),
+                _ => (big, l),
+            };
+            let (pg, tol) = so.kkt(x, lam, &mut so.workspace());
+            pg <= tol
+        };
+        let (mut lo, mut hi) = (unit, unit);
+        let mut steps = 0;
+        if passes(unit) {
+            loop {
+                lo = hi / 2.0;
+                if !passes(lo) {
+                    break;
+                }
+                hi = lo;
+                steps += 1;
+                if steps >= BRACKET_STEPS {
+                    return 0.0;
+                }
+            }
+        } else {
+            loop {
+                hi = lo * 2.0;
+                if passes(hi) {
+                    break;
+                }
+                lo = hi;
+                steps += 1;
+                if steps >= BRACKET_STEPS {
+                    return f64::INFINITY;
+                }
+            }
+        }
+        while hi / lo - 1.0 > LAMBDA_MAX_REL {
+            let mid = (lo * hi).sqrt();
+            if mid <= lo || mid >= hi {
+                break;
+            }
+            if passes(mid) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        hi
+    };
+    [one(0), if beta { one(1) } else { 0.0 }]
 }
 
 impl Scales {
@@ -222,12 +301,26 @@ impl Scales {
                     .into(),
             )
         } else {
-            None
+            self.lambda_max.and_then(|[a, b]| {
+                let cs: &[f64] = if self.c_beta > 0.0 { &[a, b] } else { &[a] };
+                if cs.contains(&0.0) {
+                    Some("the static point satisfies the L1 conditions at every λ (λ_max = 0)".into())
+                } else if cs.iter().any(|m| !m.is_finite()) {
+                    Some("the static point satisfies the L1 conditions at no finite λ (the static solve is not \
+                          stationary to the KKT tolerance)"
+                        .into())
+                } else {
+                    None
+                }
+            })
         }
     }
 
-    /// λ_α (λ_β) from the dimensionless λ̂ (S1): λ̂·C_fit/C_α.
+    /// λ_α (λ_β) from the dimensionless λ̂ (S1): λ̂·C_fit/C_α; in L1, λ̂·λ_max.
     pub fn lambda(&self, hat: (f64, f64)) -> (f64, f64) {
+        if let Some([a, b]) = self.lambda_max {
+            return (hat.0 * a, if self.c_beta > 0.0 { hat.1 * b } else { 0.0 });
+        }
         (
             hat.0 * self.c_fit / self.c_alpha,
             if self.c_beta > 0.0 {

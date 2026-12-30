@@ -25,6 +25,9 @@ pub struct TvRows {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TvState {
     pub u: Vec<f64>,
+    /// The `scale` of the call that left `u` (0: none). u* scales with it (|u| ≤ w ∝ scale), so a warm start from a
+    /// call with another scale is rescaled.
+    pub scale: f64,
 }
 
 /// What a call did.
@@ -69,6 +72,9 @@ pub fn prox_tv(
     let mut u = core::mem::take(&mut state.u);
     if u.len() != w.len() {
         u = vec![0.0; w.len()];
+    } else if state.scale > 0.0 && state.scale != scale {
+        let r = scale / state.scale;
+        u.iter_mut().for_each(|um| *um *= r);
     }
     for (um, &wm) in u.iter_mut().zip(&w) {
         *um = um.clamp(-wm, wm);
@@ -107,6 +113,7 @@ pub fn prox_tv(
             }
             if (2.0 * gap).sqrt() <= tol || stalled || iterations >= max_iter {
                 out.copy_from_slice(&xu);
+                state.scale = scale;
                 state.u = u;
                 return TvResult { gap, iterations };
             }

@@ -22,8 +22,9 @@
 //! selected start always counts. At λ = ∞ the starts are the static solve's accepted starts, by their objective
 //! (ruling R96).
 use crate::smooth::front::{par_map, Front, FrontPoint};
-use crate::smooth::objective::SmoothObjective;
+use crate::smooth::objective::{SmoothObjective, Variation};
 use crate::smooth::scale::scales;
+use crate::smooth::shift::refine_static;
 use crate::smooth::spg::SpgStatus;
 use crate::solve::{solve_start, Geometry, Rule, Solution};
 use crate::warning::Warning;
@@ -173,11 +174,15 @@ pub fn cv_scores(
     theta_static: &[f64],
 ) -> Result<Vec<CvScore>, String> {
     let ms = folds(so.n_times());
+    let l1 = so.variation_kind() == Variation::L1;
     let mut fold_so = Vec::with_capacity(ms.len());
     for &m in &ms {
         let mut fo = so.fold(m, geometry)?;
-        let sc = scales(&fo, theta_static);
-        fo.set_scales(sc);
+        // in L1 the scales (λ_max) are those of the fold's own static point, set below
+        if !l1 {
+            let sc = scales(&fo, theta_static);
+            fo.set_scales(sc);
+        }
         fold_so.push(fo);
     }
     // each fold's static solution (one SLSQP start from the full static solution, on the fold's data): the λ = ∞
@@ -186,8 +191,19 @@ pub fn cv_scores(
     let fold_static: Vec<(Vec<f64>, bool)> = par_map(&fold_so, |fo| {
         let o = solve_start(fo.objective(), geometry, 0, theta_static, rule);
         let ok = o.kkt.passed;
-        (o.x, ok)
+        if fo.variation_kind() == Variation::L1 {
+            let (xt, _) = refine_static(fo, &fo.tile(&o.x), &mut fo.workspace());
+            ((0..o.x.len()).map(|p| xt[fo.index_at(p, 0)]).collect(), ok)
+        } else {
+            (o.x, ok)
+        }
     });
+    if l1 {
+        for (fo, st) in fold_so.iter_mut().zip(&fold_static) {
+            let sc = scales(fo, &st.0);
+            fo.set_scales(sc);
+        }
+    }
     let jobs: Vec<(usize, usize)> = (0..f.points.len())
         .flat_map(|i| (0..ms.len()).map(move |j| (i, j)))
         .collect();
@@ -197,11 +213,15 @@ pub fn cv_scores(
             fold_static[j].clone()
         } else {
             let sc = fo.scales().expect("fold scales");
-            let lam = |lh: f64, c: f64| if c > 0.0 { lh * sc.c_fit / c } else { 0.0 };
-            let lam = (
-                lam(p.lambda_hat_alpha, sc.c_alpha),
-                lam(p.lambda_hat_beta, sc.c_beta),
-            );
+            let lam = if l1 {
+                sc.lambda((p.lambda_hat_alpha, p.lambda_hat_beta))
+            } else {
+                let lam = |lh: f64, c: f64| if c > 0.0 { lh * sc.c_fit / c } else { 0.0 };
+                (
+                    lam(p.lambda_hat_alpha, sc.c_alpha),
+                    lam(p.lambda_hat_beta, sc.c_beta),
+                )
+            };
             let mut sw = fo.workspace();
             let x0 = fo.tile(&fold_static[j].0);
             let r = fo.solve(&x0, lam, &mut sw);

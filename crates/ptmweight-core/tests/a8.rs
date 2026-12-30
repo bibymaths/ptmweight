@@ -18,9 +18,15 @@ use serde_json::json;
 const SEED: u64 = 1;
 const RMSE_MAX: f64 = 0.05;
 
-fn case(preset: &str, syn: &Synthetic) -> (StaticFit, WeightTimeConfig, FrontSettings) {
+fn case(
+    preset: &str,
+    syn: &Synthetic,
+    extra: &str,
+) -> (StaticFit, WeightTimeConfig, FrontSettings) {
     let syn = syn.clone();
-    let text = "time_unit = \"min\"\nvalue_type = \"linear_fc\"\nweight_time_mode = \"smooth\"\n";
+    let text = format!(
+        "time_unit = \"min\"\nvalue_type = \"linear_fc\"\nweight_time_mode = \"smooth\"\n{extra}"
+    );
     match preset {
         "kinopt" => {
             let cfg = KinoptConfig::from_toml_table(&text.parse().unwrap())
@@ -41,7 +47,7 @@ fn case(preset: &str, syn: &Synthetic) -> (StaticFit, WeightTimeConfig, FrontSet
 
 /// The front of a layer and its α RMSE against the truth at each point.
 fn front_rmse(preset: &str, syn: &Synthetic) -> Vec<f64> {
-    let (fit, wt, settings) = case(preset, syn);
+    let (fit, wt, settings) = case(preset, syn, "");
     let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
     let best = sol.selected();
     let mut so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, &wt).unwrap();
@@ -64,10 +70,10 @@ fn front_rmse(preset: &str, syn: &Synthetic) -> Vec<f64> {
         .collect()
 }
 
-fn run(preset: &str) -> (bool, serde_json::Value) {
+fn run(preset: &str, extra: &str) -> (bool, serde_json::Value) {
     let syn = synthetic::layer(SEED);
     let clock = Instant::now();
-    let (fit, wt, settings) = case(preset, &syn);
+    let (fit, wt, settings) = case(preset, &syn, extra);
     let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
     let best = sol.selected();
     let mut so = SmoothObjective::new(fit.objective.clone(), &fit.geometry, &wt).unwrap();
@@ -138,8 +144,8 @@ fn run(preset: &str) -> (bool, serde_json::Value) {
 
 #[test]
 fn gate_a8() {
-    let (pk, k) = run("kinopt");
-    let (pt, tf) = run("tfopt");
+    let (pk, k) = run("kinopt", "");
+    let (pt, tf) = run("tfopt", "");
     let pass = pk && pt;
     let out = json!({
         "gate": "A8", "status": if pass { "pass" } else { "fail" }, "cases": [k, tf],
@@ -148,6 +154,24 @@ fn gate_a8() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../gates/results/a8_synthetic.json");
     std::fs::write(&path, serde_json::to_string_pretty(&out).unwrap() + "\n").unwrap();
     assert!(pass, "{}", serde_json::to_string_pretty(&out).unwrap());
+}
+
+/// A8-L1 (amendment 10): the same layer in L1 mode, reported only (no pass rule: the layer was designed for the L2
+/// penalty, R105). `pass` in a case is what A8's rule would give.
+#[test]
+fn report_a8_l1() {
+    let l1 = "weight_time_variation = \"l1\"\n";
+    let (_, k) = run("kinopt", l1);
+    let (_, tf) = run("tfopt", l1);
+    let out = json!({
+        "gate": "A8-L1", "status": "reported (no pass rule)", "cases": [k, tf],
+        "cpu": std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| s.lines()
+            .find(|l| l.starts_with("model name")).map(|l| l[l.find(':').unwrap() + 2..].to_string())),
+        "command": "cargo test -p ptmweight-core --release --test a8 report_a8_l1",
+    });
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../gates/results/a8_synthetic_l1.json");
+    std::fs::write(&path, serde_json::to_string_pretty(&out).unwrap() + "\n").unwrap();
 }
 
 #[test]

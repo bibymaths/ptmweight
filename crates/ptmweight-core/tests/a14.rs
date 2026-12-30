@@ -20,7 +20,7 @@ use ptmweight_core::smooth::front::{
     front, polish, Front, FrontPoint, FrontSettings, Source, SELECT_REL,
 };
 use ptmweight_core::smooth::newton::{free_set, sensitivity};
-use ptmweight_core::smooth::objective::{SmoothObjective, Vary};
+use ptmweight_core::smooth::objective::{SmoothObjective, Variation, Vary};
 use ptmweight_core::smooth::shift::solve_phi;
 use ptmweight_core::solve::solve_static;
 
@@ -127,6 +127,10 @@ fn tolerances(so: &SmoothObjective, f: &Front, p: &FrontPoint) -> ([f64; 3], boo
     let lam = (p.lambda_alpha, p.lambda_beta);
     if !lam.0.is_finite() {
         return ([0.0; 3], true);
+    }
+    // L1 (amendment 10): the curvature is not certified (F¹ has no Hessian), tolerance 1e-6
+    if so.variation_kind() == Variation::L1 {
+        return ([0.0; 3], false);
     }
     let mut sw = so.workspace();
     let (free, _) = free_set(so, &p.theta, lam, &mut sw);
@@ -385,6 +389,12 @@ fn gate_a14_refined() {
     );
 }
 
+/// A14-L1 (amendment 10), its own result file.
+#[test]
+fn gate_a14_l1() {
+    run_a14("weight_time_variation = \"l1\"\n", "a14_scale_free_l1.json");
+}
+
 fn run_a14(mode: &str, file: &str) {
     let mut rows = Vec::new();
     let mut fails = Vec::new();
@@ -483,7 +493,8 @@ fn run_a14(mode: &str, file: &str) {
     eprintln!("{row4}");
     rows.push(row4);
     let out = serde_json::json!({
-        "gate": "A14", "numerics": if mode.is_empty() { "standard" } else { "refined" }, "status": if fails.is_empty() { "pass" } else { "fail" },
+        "gate": "A14", "numerics": if mode.contains("refined") { "refined" } else { "standard" },
+        "variation": if mode.contains("\"l1\"") { "l1" } else { "l2" }, "status": if fails.is_empty() { "pass" } else { "fail" },
         "cpu": std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| s.lines()
             .find(|l| l.starts_with("model name")).map(|l| l[l.find(':').unwrap() + 2..].to_string())),
         "rule": "amendments 7, 8: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within \

@@ -54,6 +54,9 @@ pub const SPG_PG_TOL: f64 = 1e-9;
 pub const SPG_MAXITER: usize = 100_000;
 const STEP_MIN: f64 = 1e-30;
 const STEP_MAX: f64 = 1e30;
+/// L1 variation: the largest bound σλ/Δτ of the prox's dual a step may give. Measured on the 2-D KinOpt fixture
+/// front (60 points, AMD EPYC 7451): 10 → 367 s, 100 → 300 s, 1e3 → 126 s, 1e4 → 306 s (the same points from 100 on).
+const L1_DUAL_MAX: f64 = 1e3;
 const MEMORY: usize = 10;
 const GAMMA: f64 = 1e-4;
 const SIGMA1: f64 = 0.1;
@@ -194,6 +197,17 @@ pub fn spg_tol<M: Merit>(
         }
         if it == 0 {
             sigma = (1.0 / pg).clamp(STEP_MIN, STEP_MAX);
+        }
+        // L1 variation: the prox's dual is bounded by w = σλ/Δτ, and its cost grows with that bound (a BB step of 1e7
+        // gave |u| ≈ 1e6 and 10⁵ Chambolle-Pock iterations a call). So σ keeps max w ≤ L1_DUAL_MAX. A bound on σ‖g‖∞
+        // instead stopped SPG at small λ (100 000 iterations, pg 1e-7 against 1e-9), where large steps are needed and
+        // w stays small. Scale-free: w is in weight units
+        if let Some(tv) = so.tv() {
+            let f = tv.rows.iter().fold(0.0f64, |m, r| m.max(r.1))
+                * tv.inv_dtau.iter().fold(0.0f64, |m, &v| m.max(v));
+            if f > 0.0 {
+                sigma = sigma.min(L1_DUAL_MAX / f).max(STEP_MIN);
+            }
         }
         // d = P_σ(x − σ g) − x
         for i in 0..n {

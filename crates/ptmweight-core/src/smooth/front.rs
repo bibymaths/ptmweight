@@ -49,6 +49,8 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 
+/// The default upper end of `weight_time_lambda_range`.
+const LAMBDA_HI_DEFAULT: f64 = 1e6;
 /// RNG stream of the perturbed starts of path points (`perturbed_key`).
 const STREAM_SMOOTH: u64 = 2;
 /// RNG stream of the perturbed starts of fills.
@@ -60,6 +62,9 @@ pub const AL_TOL: f64 = 1e-6;
 pub const POLISH_MU_REL: f64 = 1e-4;
 /// Neighbours whose λ̂ differ by less than this factor are a jump of the penalty path (S2).
 pub const JUMP_RATIO: f64 = 1.0 + 1e-3;
+/// The same in L1, where a pair still above the tolerance is bisected down to this λ̂ ratio (there are no fills):
+/// below it the pair is a jump of the penalty path, counted as unresolved.
+pub const L1_JUMP_RATIO: f64 = 1.0 + 1e-9;
 
 /// What the front needs besides the smooth objective.
 #[derive(Debug, Clone, PartialEq)]
@@ -329,6 +334,21 @@ pub struct Front {
 }
 
 impl SmoothObjective {
+    /// The λ̂ ratio under which a pair is not split on the path.
+    fn jump_ratio(&self) -> f64 {
+        match self.variation_kind() {
+            Variation::L1 => L1_JUMP_RATIO,
+            Variation::L2 => JUMP_RATIO,
+        }
+    }
+
+    /// Whether (λ̂_α, λ̂_β) is the L1 front's static end: every component λ̂ ≥ 1.
+    fn l1_static(&self, hat: (f64, f64)) -> bool {
+        self.variation_kind() == Variation::L1
+            && hat.0 >= 1.0
+            && (hat.1 >= 1.0 || self.scales().is_none_or(|sc| sc.c_beta == 0.0))
+    }
+
     /// The number of variation components of the ε-constraints: 1 (vary = alpha) or 2 (alpha_beta).
     pub fn n_comp(&self) -> usize {
         match self.vary() {
@@ -686,7 +706,26 @@ fn solve_path_from(
             )
         }))
         .collect();
-    let starts = run_starts(so, &x0s, lam, s);
+    let starts = if so.l1_static(hat) {
+        // L1, λ̂ ≥ 1: the point is the static solution by the definition of λ_max (`warm`, the static solution
+        // tiled, taken as it is: a solve would first project it, which can move its last bit). No perturbed starts.
+        let mut sw = so.workspace();
+        let (pg, tol) = so.kkt(warm, lam, &mut sw);
+        let r = crate::smooth::spg::SpgResult {
+            x: warm.to_vec(),
+            phi: so.eval(warm, lam, None, &mut sw).phi,
+            pg,
+            tol,
+            stop_tol: tol,
+            iterations: 0,
+            evaluations: 1,
+            newton_iterations: 0,
+            status: SpgStatus::Converged,
+        };
+        vec![so.start_from(0, r, lam, &mut sw)]
+    } else {
+        run_starts(so, &x0s, lam, s)
+    };
     let sel = select(&starts);
     let mut p = point(lam, Source::Path, starts, sel);
     (p.lambda_hat_alpha, p.lambda_hat_beta) = (hat.0, if sc.c_beta > 0.0 { hat.1 } else { 0.0 });
@@ -838,13 +877,18 @@ fn refine_list(
             } else if path
                 && a.source == Source::Path
                 && b.source == Source::Path
-                && a.lambda_hat_alpha / b.lambda_hat_alpha >= JUMP_RATIO
+                && a.lambda_hat_alpha / b.lambda_hat_alpha >= so.jump_ratio()
             {
                 Insert::Path {
                     hat: (a.lambda_hat_alpha * b.lambda_hat_alpha).sqrt(),
                     warm: k,
                     other: k + 1,
                 }
+            } else if so.variation_kind() == Variation::L1 {
+                // no augmented-Lagrangian fill in L1: the pair is a jump (the merit of a nonsmooth F¹ is not
+                // prox-friendly)
+                stuck[k] = true;
+                continue;
             } else {
                 let (ea, eb) = (a.eps_comp(so), b.eps_comp(so));
                 let close = (0..ea.len())
@@ -999,9 +1043,24 @@ fn front_points(
             },
         )
     };
-    // R107: in refined mode the front starts from the static solution polished to its projected-gradient limit
+    let l1 = so.variation_kind() == Variation::L1;
+    // In L1 every λ̂ ≥ 1 is the static point, so the range's upper end is 1
+    let l1_settings;
+    let mut l1_hi_ignored = false;
+    let s = if l1 {
+        l1_hi_ignored = s.lambda_range[1] != LAMBDA_HI_DEFAULT;
+        l1_settings = FrontSettings {
+            lambda_range: [s.lambda_range[0], 1.0],
+            ..s.clone()
+        };
+        &l1_settings
+    } else {
+        s
+    };
+    // R107: in refined mode the front starts from the static solution polished to its projected-gradient limit; in
+    // L1 always, as λ_max is defined by the static point's KKT test (SLSQP's stop, on F, does not reach it)
     let polished: Vec<f64>;
-    let theta_static = if s.refined {
+    let theta_static = if s.refined || l1 {
         let (xt, _) =
             crate::smooth::shift::refine_static(so, &so.tile(theta_static), &mut so.workspace());
         polished = (0..theta_static.len())
@@ -1029,6 +1088,13 @@ fn front_points(
         over_tol: 0,
         warnings: Vec::new(),
     };
+    if l1_hi_ignored {
+        out.warnings.push(Warning::new(
+            "smooth_l1_lambda_hi",
+            "weight_time_variation = 'l1': the upper end of weight_time_lambda_range has no effect (every λ̂ ≥ 1 \
+             is the static point); the front ends at λ̂ = 1",
+        ));
+    }
     if let Some(why) = sc.degenerate() {
         out.warnings.push(Warning::new(
             "smooth_static_only",
@@ -1317,7 +1383,7 @@ fn front_2d(
             for (ax, edges, ratio) in [(0, a_edges, ah / al), (1, b_edges, bh / bl)] {
                 for (p, q) in edges {
                     if edge_d(&corners, p, q) > s.front_tol {
-                        if ratio >= JUMP_RATIO {
+                        if ratio >= so.jump_ratio() {
                             split[ax] = true;
                         } else if !jumps.contains(&(p, q)) {
                             jumps.push((p, q));
@@ -1406,6 +1472,11 @@ fn front_2d(
     let index_of = |k: &Key| 1 + keys.iter().position(|x| x == k).unwrap();
     let base = 1 + keys.len();
     let mut chains = Vec::new();
+    // no fills in L1: a jump is unresolved
+    if so.variation_kind() == Variation::L1 {
+        out.unresolved += jumps.len();
+        jumps.clear();
+    }
     let mut fills: Vec<FrontPoint> = Vec::new();
     for (p, q) in jumps {
         let mut chain = vec![corners[&p].clone(), corners[&q].clone()];
@@ -1573,7 +1644,7 @@ fn exchange_round(
     active: &[bool],
 ) -> Vec<bool> {
     let jobs: Vec<(usize, usize)> = (1..pts.len())
-        .filter(|&i| active[i])
+        .filter(|&i| active[i] && !so.l1_static((pts[i].lambda_hat_alpha, pts[i].lambda_hat_beta)))
         .flat_map(|i| nb[i].iter().filter(move |&&j| j != i).map(move |&j| (i, j)))
         .collect();
     let p0 = &*pts;
@@ -1639,6 +1710,9 @@ fn resolve_dominated(
     let mut changed = vec![false; out.points.len()];
     let dominated = |pts: &[FrontPoint], i: usize| -> Option<usize> {
         let p = &pts[i];
+        if so.l1_static((p.lambda_hat_alpha, p.lambda_hat_beta)) {
+            return None;
+        }
         let cand: Vec<usize> = if i == free {
             (1..pts.len()).filter(|&j| pts[j].fit < p.fit).collect()
         } else {

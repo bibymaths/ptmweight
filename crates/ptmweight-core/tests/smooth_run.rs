@@ -272,20 +272,3 @@ fn a_smooth_run_draws_its_embeddings_the_same_twice() {
     }
     assert_eq!(names[0], names[1], "the figures differ between two runs");
 }
-
-/// Until the front handles it (phase 2), a run with the L1 variation is refused at setup.
-#[test]
-fn a_run_with_the_l1_variation_is_refused() {
-    let d = setup(
-        "l1",
-        "kinopt",
-        "time_unit = \"min\"\nvalue_type = \"linear_fc\"\nweight_time_mode = \"smooth\"\n\
-         weight_time_variation = \"l1\"\n",
-    );
-    let plan = kinopt_plan(&d.join("config.toml"), None).unwrap();
-    let Err(e) = fit_kinopt(&plan, Kernel::auto(), &[], None) else {
-        panic!("not refused");
-    };
-    assert!(e.to_string().contains("phase 2"), "{e}");
-    std::fs::remove_dir_all(&d).unwrap();
-}

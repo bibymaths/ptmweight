@@ -211,6 +211,7 @@ pub fn smooth_manifest(sf: &SmoothFit) -> Value {
     json!({
         "metric": sf.wt.metric,
         "vary": match sf.so.vary() { Vary::Alpha => "alpha", Vary::AlphaBeta => "alpha_beta" },
+        "variation": sf.wt.variation,
         "select": s.rule.as_str(),
         "select_asked": sf.wt.select,
         "lambda_range": sf.wt.lambda_range,

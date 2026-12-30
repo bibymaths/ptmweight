@@ -36,7 +36,7 @@
 use crate::config::{KinoptConfig, TfoptConfig, WeightTimeConfig};
 use crate::progress::{emit, Progress, ProgressEvent};
 use crate::rng::SplitMix;
-use crate::smooth::objective::{SmoothObjective, SmoothValue, SmoothWorkspace, Vary};
+use crate::smooth::objective::{SmoothObjective, SmoothValue, SmoothWorkspace, Variation, Vary};
 use crate::smooth::scale::{scales, Scales};
 use crate::smooth::shift::{smooth_solve, solve_phi};
 use crate::smooth::spg::{pg_test, SpgStatus, Stop, SPG_MAXITER};
@@ -405,8 +405,12 @@ impl SmoothObjective {
 
     /// The λ-relative stop of points the polish will check (spec §6, R34, R36): the least over the components with
     /// a finite μ_c > 0 of 1e-5·μ_c·‖∇F_c‖∞ at x (1-D: 1e-5·λ·‖∇(F_α + F_β)‖∞).
+    /// Infinite in L1, which has no polish.
     pub fn polish_stop(&self, mu: &[f64], x: &[f64]) -> f64 {
         let mut out = f64::INFINITY;
+        if self.variation_kind() == Variation::L1 {
+            return out;
+        }
         let live = self.live(x);
         for (c, &m) in mu.iter().enumerate() {
             if m.is_finite() && m > 0.0 && live[c] {
@@ -464,18 +468,20 @@ impl SmoothObjective {
         }
     }
 
-    /// Amendment 9's probe: no step s = 2⁻ᵏ (k = 0..=52) along d = P(x − ∇Φ) − x lowers Φ_λ (with h) by more than
-    /// 4 ulp of Φ_λ(x).
+    /// Amendment 9's probe: no step s = 2⁻ᵏ (k = 0..=52) along d = P(x − ∇Φ) − x lowers Φ_λ by more than 4 ulp of
+    /// Φ_λ(x), Φ_λ as the solver evaluates it: `eval`'s φ, which already holds h (loss 5's c|β| is in F_fit; in L1,
+    /// λF¹ too). Adding h again counted it twice (found in phase 1 of the L1 variation; no fixture point's verdict
+    /// came from the probe, all being `kkt`).
     pub fn probe(&self, x: &[f64], lam: (f64, f64), sw: &mut SmoothWorkspace) -> bool {
         let n = x.len();
         let mut g = vec![0.0; n];
         let v0 = self.eval(x, lam, Some(&mut g), sw);
         let phi = |so: &Self, y: &[f64], sw: &mut SmoothWorkspace| {
-            so.eval(y, lam, None, sw).phi + so.h(y)
+            so.eval(y, lam, None, sw).phi
         };
-        let f0 = v0.phi + self.h(x);
+        let f0 = v0.phi;
         let (mut buf, mut p) = (vec![0.0; n], vec![0.0; n]);
-        pg_test(self.domain(), x, &g, &mut buf, &mut p, sw);
+        pg_test(&self.domain_for(lam), x, &g, &mut buf, &mut p, sw);
         let ulp = |v: f64| {
             let a = v.abs();
             f64::from_bits(a.to_bits() + 1) - a
@@ -500,7 +506,7 @@ impl SmoothObjective {
         let mut g = vec![0.0; n];
         self.eval(x, lam, Some(&mut g), sw);
         let (mut a, mut b) = (vec![0.0; n], vec![0.0; n]);
-        pg_test(self.domain(), x, &g, &mut a, &mut b, sw)
+        pg_test(&self.domain_for(lam), x, &g, &mut a, &mut b, sw)
     }
 }
 
@@ -1493,6 +1499,10 @@ fn neighbours(points: &[FrontPoint], chains: &[Vec<usize>], two_d: bool) -> Vec<
 /// leaves Θ apart by up to tol/curvature (A14: 1e-4 in Θ, 5e-6 in v at λ̂_β ≈ 1e-5); these minima are isolated, and
 /// the pass brings two runs to within 1e-12 of each other in Θ. u and v are left to the caller.
 fn tighten(so: &SmoothObjective, pts: &mut [FrontPoint]) {
+    // projected Newton does not apply to the L1 variation
+    if so.variation_kind() == Variation::L1 {
+        return;
+    }
     let idx: Vec<usize> = (1..pts.len()).collect();
     let p0 = &*pts;
     let new: Vec<SmoothStart> = par_map(&idx, |&i| {
@@ -1766,6 +1776,7 @@ fn augmented_lagrangian(
         let stop: Stop = polished(so, &m, s).then_some(&stop);
         let res = smooth_solve(
             so,
+            so.domain(), // L2 only: fills in L1 are bisection (phase 2)
             &x,
             crate::smooth::spg::Fns(
                 |x: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace| {
@@ -2168,7 +2179,12 @@ pub fn polish(so: &SmoothObjective, p: &FrontPoint, s: &FrontSettings) -> Option
     let fc = so.f_comp(&p.theta);
     let live = so.live(&p.theta);
     let comps: Vec<usize> = (0..fc.len()).filter(|&c| live[c]).collect();
-    if !p.lambda_alpha.is_finite() || n > s.polish_max_vars || comps.is_empty() {
+    // the ε form of the polish needs a smooth F (not L1's)
+    if so.variation_kind() == Variation::L1
+        || !p.lambda_alpha.is_finite()
+        || n > s.polish_max_vars
+        || comps.is_empty()
+    {
         return None;
     }
     let eps: Vec<f64> = comps.iter().map(|&c| fc[c]).collect();

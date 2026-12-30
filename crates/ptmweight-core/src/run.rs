@@ -543,6 +543,12 @@ fn smooth_fit(
 /// Refuse a smooth run whose objective cannot be built (spec §6), before any solve.
 fn check_smooth(fit: &StaticFit, wt: &crate::config::WeightTimeConfig) -> Result<(), RunError> {
     if wt.mode == crate::config::FitMode::Smooth {
+        // every front end sets a run up through here
+        if wt.variation == "l1" {
+            return Err(RunError::Input(
+                "weight_time_variation = 'l1' is not available yet: the front's L1 support is phase 2".into(),
+            ));
+        }
         crate::smooth::objective::SmoothObjective::new(fit.objective.clone(), &fit.geometry, wt)
             .map_err(RunError::Input)?;
     }

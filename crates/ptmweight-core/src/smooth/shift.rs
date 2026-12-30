@@ -10,7 +10,9 @@
 //! Alternation (ruling R36): full SPG for up to `SHIFT_CHUNK` iterations; if it has not stopped, one shift SPG run
 //! of up to `SHIFT_CHUNK` iterations; repeat until full SPG stops or `max_iter` iterations of both are spent. The
 //! result is the last full SPG run's, so its pg and tol are the A9 test at the returned point.
-use crate::smooth::objective::{Block, Coord, Domain, SmoothObjective, SmoothWorkspace, Vary};
+use crate::smooth::objective::{
+    Block, Coord, Domain, SmoothObjective, SmoothWorkspace, Variation, Vary,
+};
 use crate::smooth::spg::{spg_tol, Fns, Merit, SpgResult, SpgStatus, Stop};
 
 /// Iterations of one full SPG run, and at most of one shift run, between switches (ruling R36).
@@ -145,10 +147,13 @@ fn shift_step<M: Merit>(
     (p, r.iterations)
 }
 
-/// Minimise `value` (Φ = f + h; `value(x, grad)` writes ∇f) from x0 by SPG alternated with the shift step, at most
-/// `max_iter` iterations of both; `stop` is the λ-relative stop of polished points (R34).
+/// Minimise `value` (Φ = f + h; `value(x, grad)` writes ∇f) over `dom` (`so.domain_for(λ)`: Θ's blocks, in L1 with
+/// the variation in h; the shift step leaves that variation unchanged, so its domain has none) from x0 by SPG
+/// alternated with the shift step, at most `max_iter` iterations of both; `stop` is the λ-relative stop of polished
+/// points (R34).
 pub fn smooth_solve<M: Merit>(
     so: &SmoothObjective,
+    dom: &Domain,
     x0: &[f64],
     mut merit: M,
     max_iter: usize,
@@ -159,7 +164,7 @@ pub fn smooth_solve<M: Merit>(
     let mut total = 0;
     loop {
         let budget = SHIFT_CHUNK.min(max_iter - total);
-        let mut r = spg_tol(so.domain(), &x, &mut merit, budget, stop, sw);
+        let mut r = spg_tol(dom, &x, &mut merit, budget, stop, sw);
         total += r.iterations.max(1);
         if r.status == SpgStatus::Converged || total >= max_iter {
             r.iterations = total;
@@ -177,7 +182,7 @@ pub fn smooth_solve<M: Merit>(
         x = xs;
         if total >= max_iter {
             // the budget ends on a shift run: report the full test at its point
-            let mut r = spg_tol(so.domain(), &x, &mut merit, 0, stop, sw);
+            let mut r = spg_tol(dom, &x, &mut merit, 0, stop, sw);
             r.iterations = total;
             if r.status != SpgStatus::Converged {
                 r.status = SpgStatus::MaxIter;
@@ -231,7 +236,7 @@ pub fn refine_static(
 /// The smooth solve of Φ_λ (`smooth_solve`), then the projected Newton refinement where it reached the iteration
 /// limit (spec §6, R65). `iterations` counts SPG and shift iterations, `newton_iterations` Newton's. Only Φ solves
 /// are refined, not the augmented Lagrangian's inner solves of fills, and only at the iteration limit, not after a
-/// failed line search (ruling R81).
+/// failed line search (ruling R81). In L1 there is no Newton refinement (Φ is nonsmooth; phase 3 if A9 needs it).
 pub fn solve_phi(
     so: &SmoothObjective,
     x0: &[f64],
@@ -240,8 +245,9 @@ pub fn solve_phi(
     stop: Stop,
     sw: &mut SmoothWorkspace,
 ) -> SpgResult {
-    let r = smooth_solve(so, x0, so.merit(lam), max_iter, stop, sw);
-    if r.status != SpgStatus::MaxIter {
+    let dom = so.domain_for(lam);
+    let r = smooth_solve(so, &dom, x0, so.merit(lam), max_iter, stop, sw);
+    if r.status != SpgStatus::MaxIter || so.variation_kind() == Variation::L1 {
         return r;
     }
     let nr = crate::smooth::newton::refine(so, &r.x, lam, stop, sw);

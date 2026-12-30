@@ -113,7 +113,9 @@ pub fn pg_test(
     for i in 0..x.len() {
         buf[i] = x[i] - out[i];
     }
+    std::mem::swap(&mut sw.tv_state, &mut sw.tv_test);
     so.prox(buf, 1.0, out, sw);
+    std::mem::swap(&mut sw.tv_state, &mut sw.tv_test);
     let c = so.l1_weights();
     let (mut pg, mut gn) = (0.0f64, 0.0f64);
     for i in 0..x.len() {
@@ -149,6 +151,8 @@ pub fn spg_tol<M: Merit>(
     sw: &mut SmoothWorkspace,
 ) -> SpgResult {
     let n = x0.len();
+    sw.tv_state.u.clear();
+    sw.tv_test.u.clear();
     let mut x = vec![0.0; n];
     so.prox(x0, 0.0, &mut x, sw);
     let (mut g, mut gn, mut xn) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);

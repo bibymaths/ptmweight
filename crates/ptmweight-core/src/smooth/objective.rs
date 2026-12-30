@@ -12,13 +12,37 @@
 //! weight is then a series laid out like the data rows the kernels read (one copy into a padded row), the static
 //! solution tiles by repeating each entry, and F_α, F_β are differences within contiguous rows.
 //!
+//! **`weight_time_variation = "l1"` (R108):** F_α = Σ|Δθ|/Δτ (b included), F_β likewise. It is nonsmooth, so it is
+//! no part of the gradient: `eval` and `delta` still report Φ with λF (they are SPG's merit, which is the composite
+//! f + h, the line search's ΔΦ included), ∇f is F_fit's alone, and `domain_for(λ)` puts λF into the domain's h
+//! and prox (`smooth::tv`). SPG uses h only in its linearised decrease Δ, so nothing is counted twice.
+//!
 //! The gradient this module returns is that of the smooth part of Φ: with TFOpt's loss 5 the L1 term s·λ₁ Σ|β| is
 //! left to the proximal step (`l1_weights` gives its weight per entry of Θ); its value is in F_fit.
 use crate::config::{FitMode, WeightTimeConfig};
 use crate::kernels::ops;
 use crate::objective::{Objective, Terms, Workspace};
 use crate::smooth::project::{check_block, prox_project_with, prox_shift, Scratch};
+use crate::smooth::spg::SPG_PG_TOL;
+use crate::smooth::tv::{prox_tv, tv_value, TvRows, TvState};
 use crate::solve::Geometry;
+use std::borrow::Cow;
+use std::cell::RefCell;
+
+/// The TV prox stops at √(2·gap) ≤ TV_TOL_REL·SPG_PG_TOL·max(1, S): 1e-3 of the floor of SPG's own tolerance
+/// (`docs/l1-variation.md`); revisited in phase 2.
+const TV_TOL_REL: f64 = 1e-3;
+/// Iteration cap of one TV prox.
+const TV_MAXITER: usize = 100_000;
+
+/// `weight_time_variation`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Variation {
+    /// Σ (Δθ/Δτ)², in the gradient.
+    L2,
+    /// Σ |Δθ|/Δτ, in the proximal step.
+    L1,
+}
 
 /// `weight_time_vary`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +88,7 @@ pub struct SmoothValue {
 pub struct SmoothObjective {
     obj: Objective,
     vary: Vary,
+    kind: Variation,
     tau: Vec<f64>,
     dtau: Vec<f64>,
     n_alpha: usize,
@@ -83,6 +108,8 @@ pub struct Domain {
     lower: Vec<f64>,
     upper: Vec<f64>,
     l1: Vec<f64>,
+    /// The L1 variation at one λ (`SmoothObjective::domain_for`): the rows' factors are their λ.
+    tv: Option<TvRows>,
 }
 
 /// Scratch space of one evaluation; one per thread.
@@ -110,6 +137,10 @@ pub struct SmoothWorkspace {
     pub(crate) vbuf: Vec<f64>,
     pub(crate) xbuf: Vec<f64>,
     pub(crate) scratch: Scratch,
+    /// The TV prox's dual warm start, one for SPG's steps and one for its stop test (step 1), so that neither
+    /// disturbs the other; `spg_tol` clears both, so a solve depends only on its inputs.
+    pub(crate) tv_state: TvState,
+    pub(crate) tv_test: TvState,
 }
 
 /// The time coordinate τ of `weight_time_metric`: `log1p` τ = ln(1 + t/t₁), t₁ the smallest positive difference
@@ -148,7 +179,11 @@ impl SmoothObjective {
             Vary::Alpha
         };
         let tau = time_coordinate(&l.times, &wt.metric);
-        Self::with_tau(obj, geometry, vary, tau)
+        let mut s = Self::with_tau(obj, geometry, vary, tau)?;
+        if wt.variation == "l1" {
+            s.kind = Variation::L1;
+        }
+        Ok(s)
     }
 
     /// The cross-validation fold without time index `m` (spec §6 Selection): the static objective rebuilt on the
@@ -161,7 +196,9 @@ impl SmoothObjective {
             .with_kernel(self.obj.kernel());
         let mut tau = self.tau.clone();
         tau.remove(m);
-        Self::with_tau(obj, geometry, self.vary, tau)
+        let mut s = Self::with_tau(obj, geometry, self.vary, tau)?;
+        s.kind = self.kind;
+        Ok(s)
     }
 
     fn with_tau(
@@ -179,6 +216,7 @@ impl SmoothObjective {
         let (n_alpha, n_beta) = (l.n_alpha(), l.n_params() - l.n_alpha());
         let mut s = SmoothObjective {
             vary,
+            kind: Variation::L2,
             tau,
             dtau,
             n_alpha,
@@ -233,6 +271,7 @@ impl SmoothObjective {
             lower,
             upper,
             l1,
+            tv: None,
         };
         Ok(s)
     }
@@ -335,6 +374,37 @@ impl SmoothObjective {
         }
     }
 
+    pub fn variation_kind(&self) -> Variation {
+        self.kind
+    }
+
+    /// The domain of the solve of Φ_λ: `domain` in L2; in L1 with the rows of λ_α F_α + λ_β F_β added to h and
+    /// prox (rows with λ = 0 are left out; a shared β has no row).
+    pub fn domain_for(&self, lam: (f64, f64)) -> Cow<'_, Domain> {
+        if self.kind == Variation::L2 {
+            return Cow::Borrowed(&self.domain);
+        }
+        let t = self.n_times();
+        let n_beta = match self.vary {
+            Vary::AlphaBeta => self.n_beta,
+            Vary::Alpha => 0,
+        };
+        let rows: Vec<(usize, f64)> = (0..self.n_alpha + n_beta)
+            .map(|p| (p * t, if p < self.n_alpha { lam.0 } else { lam.1 }))
+            .filter(|&(_, l)| l > 0.0)
+            .collect();
+        if rows.is_empty() {
+            return Cow::Borrowed(&self.domain);
+        }
+        let mut d = self.domain.clone();
+        d.tv = Some(TvRows {
+            t,
+            inv_dtau: self.dtau.iter().map(|v| 1.0 / v).collect(),
+            rows,
+        });
+        Cow::Owned(d)
+    }
+
     /// Θ's feasible set: α ∪ {b} per target and t; β per regulator and t, or once when shared.
     pub fn domain(&self) -> &Domain {
         &self.domain
@@ -400,10 +470,13 @@ impl SmoothObjective {
             vbuf: Vec::new(),
             xbuf: Vec::new(),
             scratch: Scratch::default(),
+            tv_state: TvState::default(),
+            tv_test: TvState::default(),
         }
     }
 
-    /// F_α and F_β at x; with `grad`, adds λ_α ∇F_α + λ_β ∇F_β.
+    /// F_α and F_β at x; with `grad`, adds λ_α ∇F_α + λ_β ∇F_β (L2; in L1 the variation is in the prox and
+    /// `grad` is left as it is).
     pub fn variation(
         &self,
         x: &[f64],
@@ -411,12 +484,17 @@ impl SmoothObjective {
         mut grad: Option<&mut [f64]>,
     ) -> (f64, f64) {
         let t = self.n_times();
+        let l1 = self.kind == Variation::L1;
         let rows = |n0: usize, n: usize, lam: f64, grad: &mut Option<&mut [f64]>| {
             let mut f = 0.0;
             for p in n0..n0 + n {
                 let r = p * t;
                 for m in 0..t - 1 {
                     let v = (x[r + m + 1] - x[r + m]) / self.dtau[m];
+                    if l1 {
+                        f += v.abs();
+                        continue;
+                    }
                     f += v * v;
                     if let Some(g) = grad.as_deref_mut() {
                         let d = lam * (2.0 * v / self.dtau[m]);
@@ -644,7 +722,7 @@ impl SmoothObjective {
     /// Spec §6 S3: ΔΦ_λ = Φ_λ(x + d) − Φ_λ(x) as a sum of per-term differences, without forming Φ: Δz = Δb +
     /// Σ (Δα ⊙ A + (α + Δα) ⊙ ΔA), ΔA = Σ Δβ ⊙ x (exact algebra of the bilinear z, `ops` kernels); Δŷ by
     /// `ops::transform_delta`; the data term and derivative penalty by `Objective::fit_delta`; the penalties per t by
-    /// `Objective::penalties_delta`, averaged over t; F_α and F_β by Δv(2v + Δv). Returns the differences of Φ,
+    /// `Objective::penalties_delta`, averaged over t; F_α and F_β by Δv(2v + Δv) (L1: |v + Δv| − |v|). Returns the differences of Φ,
     /// F_fit, F_α and F_β. Its precision follows the size of the change, not of Φ.
     pub fn delta(
         &self,
@@ -745,6 +823,7 @@ impl SmoothObjective {
     /// ΔF_α and ΔF_β for x → x + d: Σ Δv(2v + Δv), v = (x_{m+1} − x_m)/Δτ_m, Δv likewise from d.
     pub fn variation_delta(&self, x: &[f64], d: &[f64]) -> (f64, f64) {
         let t = self.n_times();
+        let l1 = self.kind == Variation::L1;
         let rows = |n0: usize, n: usize| {
             let mut f = 0.0;
             for p in n0..n0 + n {
@@ -752,7 +831,11 @@ impl SmoothObjective {
                 for m in 0..t - 1 {
                     let v = (x[r + m + 1] - x[r + m]) / self.dtau[m];
                     let dv = (d[r + m + 1] - d[r + m]) / self.dtau[m];
-                    f += dv * (2.0 * v + dv);
+                    f += if l1 {
+                        (v + dv).abs() - v.abs()
+                    } else {
+                        dv * (2.0 * v + dv)
+                    };
                 }
             }
             f
@@ -789,6 +872,7 @@ impl Domain {
             lower,
             upper,
             l1,
+            tv: None,
         }
     }
 
@@ -814,8 +898,21 @@ impl Domain {
         &self.l1
     }
 
-    /// h(x) = Σ cᵢ |xᵢ|, the part of F_fit the proximal step takes.
+    /// The L1 variation rows, if this domain has any.
+    pub fn tv(&self) -> Option<&TvRows> {
+        self.tv.as_ref()
+    }
+
+    /// h(x): the part of F_fit the proximal step takes (Σ cᵢ |xᵢ|), plus λF of the L1 variation.
     pub fn h(&self, x: &[f64]) -> f64 {
+        match &self.tv {
+            None => self.h_l1(x),
+            Some(tv) => self.h_l1(x) + tv_value(x, tv),
+        }
+    }
+
+    /// Σ cᵢ |xᵢ|.
+    fn h_l1(&self, x: &[f64]) -> f64 {
         let mut s = 0.0;
         for b in &self.blocks {
             if b.c > 0.0 {
@@ -853,8 +950,34 @@ impl Domain {
         }
     }
 
-    /// out = argmin ½‖y − v‖² + step·h(y) over the blocks (the projection when there is no L1 term).
+    /// out = argmin ½‖y − v‖² + step·h(y) over the blocks (the projection when h = 0). With the L1 variation and
+    /// step > 0, by `tv::prox_tv` around the block prox, warm-started from `ws.tv_state`.
     pub fn prox(&self, v: &[f64], step: f64, out: &mut [f64], ws: &mut SmoothWorkspace) {
+        let Some(tv) = self.tv.as_ref().filter(|_| step > 0.0) else {
+            return self.prox_blocks(v, step, out, ws);
+        };
+        let mut state = std::mem::take(&mut ws.tv_state);
+        if state.u.len() != tv.rows.len() * (tv.t - 1) {
+            state.u.clear();
+        }
+        let cell = RefCell::new(&mut *ws);
+        prox_tv(
+            v,
+            step,
+            tv,
+            step,
+            &|z, s, y| self.prox_blocks(z, s, y, &mut cell.borrow_mut()),
+            &|x| self.h_l1(x),
+            TV_TOL_REL * SPG_PG_TOL * self.scale.max(1.0),
+            TV_MAXITER,
+            &mut state,
+            out,
+        );
+        ws.tv_state = state;
+    }
+
+    /// The prox of the blocks alone: argmin ½‖y − v‖² + step·Σ cᵢ |yᵢ| over the blocks.
+    fn prox_blocks(&self, v: &[f64], step: f64, out: &mut [f64], ws: &mut SmoothWorkspace) {
         for b in &self.blocks {
             ws.vbuf.clear();
             ws.vbuf.extend(b.idx.iter().map(|&i| v[i]));

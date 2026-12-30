@@ -236,6 +236,16 @@ fn smooth_settings_and_refusals() {
         "refined"
     );
     assert!(kin("weight_time_numerics = 'fast'").is_err());
+    // R108: weight_time_variation, default l2
+    assert_eq!(c.weight_time.variation, "l2");
+    assert_eq!(
+        kin("weight_time_variation = 'l1'")
+            .unwrap()
+            .weight_time
+            .variation,
+        "l1"
+    );
+    assert!(kin("weight_time_variation = 'tv'").is_err());
     assert_eq!(tf("weight_time_mode = 'smooth'\nloss_type = 1").unwrap_err(),
                "weight_time_mode = 'smooth' is refused with loss_type 1 (MAE): it is nonsmooth in the residual");
     assert_eq!(

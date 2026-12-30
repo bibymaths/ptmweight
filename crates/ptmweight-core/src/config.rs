@@ -351,6 +351,8 @@ pub struct WeightTimeConfig {
     /// `standard` or `refined` (R107: the static solution polished to its projected-gradient limit before the
     /// front, and the front's own refinements; opt-in until the owner decides).
     pub numerics: String,
+    /// `l2` or `l1` (R108: F_α, F_β as Σ(Δ/Δτ)² or Σ|Δ|/Δτ).
+    pub variation: String,
 }
 
 impl Default for WeightTimeConfig {
@@ -366,6 +368,7 @@ impl Default for WeightTimeConfig {
             starts: 4,
             polish_max_vars: 2000,
             numerics: "standard".into(),
+            variation: "l2".into(),
         }
     }
 }
@@ -389,6 +392,8 @@ impl WeightTimeConfig {
         choose("weight_time_select", &select, &["cv", "knee"])?;
         let numerics = k.string("weight_time_numerics", &d.numerics)?;
         choose("weight_time_numerics", &numerics, &["standard", "refined"])?;
+        let variation = k.string("weight_time_variation", &d.variation)?;
+        choose("weight_time_variation", &variation, &["l2", "l1"])?;
         if k.get("weight_time_lambda_grid").is_some() {
             return err("weight_time_lambda_grid is withdrawn (spec §6 S2, the adaptive front): set \
                         weight_time_lambda_range = [lo, hi] (dimensionless λ, default [1e-6, 1e6]) and \
@@ -449,6 +454,7 @@ impl WeightTimeConfig {
             starts,
             polish_max_vars,
             numerics,
+            variation,
         })
     }
 }

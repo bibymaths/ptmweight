@@ -180,7 +180,15 @@ fn newton_reaches_the_dense_kkt_solution_where_spg_stalls() {
         let hfit = (0..n).fold(0.0f64, |m, i| m.max(h[i * n + i]));
         let lam = (f * hfit, 0.0);
         let x0 = so.tile(&common::feasible_theta(&layer_spec(seed), seed + 7));
-        let r = smooth_solve(&so, &x0, so.merit(lam), SPG_MAXITER, None, &mut sw);
+        let r = smooth_solve(
+            &so,
+            so.domain(),
+            &x0,
+            so.merit(lam),
+            SPG_MAXITER,
+            None,
+            &mut sw,
+        );
         assert_eq!(
             r.status,
             SpgStatus::MaxIter,
@@ -240,7 +248,15 @@ fn newton_reaches_the_floor_where_rounding_limits_spg() {
         let hfit = (0..n).fold(0.0f64, |m, i| m.max(h[i * n + i]));
         let lam = (1e6 * hfit, 0.0);
         let x0 = so.tile(&common::feasible_theta(&layer_spec(seed), seed + 7));
-        let r = smooth_solve(&so, &x0, so.merit(lam), SPG_MAXITER, None, &mut sw);
+        let r = smooth_solve(
+            &so,
+            so.domain(),
+            &x0,
+            so.merit(lam),
+            SPG_MAXITER,
+            None,
+            &mut sw,
+        );
         let xi = |x: &[f64]| x.iter().fold(0.0f64, |m, v| m.max(v.abs()));
         let floor = |x: &[f64]| 2.220446049250313e-16 * xi(x) * lam.0 * hess_inf(&so);
         assert!(

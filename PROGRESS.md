@@ -1,5 +1,33 @@
 # PROGRESS
 
+## Handoff (2026-12-30 ~22:00 IST; pick up Saturday 2027-01-02, 20:30 IST)
+State: `develop` at the commit after bb73a54 (pushed). Fix 5 (L1 variation) built in full: phases 1-2, the
+no-move stop (R109) and the fused-group Newton step (R110). Open:
+1. **L1 gates, left running at handoff** on erekose (AMD EPYC 7451), started 19:42 IST on bb73a54 with
+   `--nocapture`: `cargo test -p ptmweight-core --release --test smooth gates_a7_a9_l1 -- --exact`, `--test a8
+   report_a8_l1`, `--test a14 gate_a14_l1` (PIDs 3027417, 3027356, 3025607). Live logs (scratch, gone after a
+   reboot): `/tmp/claude-1009/s/194232162319/scratchpad/g_{a7a9,a8,a14}_l1.log`, each ending in `exit N`. They
+   write `gates/results/a7_smooth_l1.json`, `a9_smooth_kkt_l1.json`, `a8_synthetic_l1.json` and
+   `a14_scale_free_l1.json` (not yet committed). At 2 h 19 min, A14-L1 had 8 of 12 variants, all with 0 over
+   tolerance and 0 failing A9: KinOpt 1-D and 2-D all three; TFOpt 1-D minutes and time ×3. TFOpt 1-D data ×10
+   and TFOpt 2-D were left. A7/A9-L1 and A8-L1 print at the end. If the processes are gone and the files are
+   missing, rerun the three commands, `--nocapture` included.
+2. With the results: check each JSON and log, investigate any fail (rule 5: no tolerance changes). Then add the
+   GATES rows A7-L1, A9-L1, A14-L1 (pass/fail) and A8-L1 (report), with command, result file and wall time.
+   Write R111 with the measured numbers, set the docs/l1-variation.md status, and add the CHANGELOG gate line.
+   Commit, then push only when the owner asks.
+3. If the TFOpt 2-D L1 fronts are too slow, replace the prox solver, per the owner's "measure first" (R110). The
+   evidence so far: TFOpt 2-D starts converge in about 1 700 iterations, about 10 s each; the Chambolle–Pock prox
+   needs about 1 000 iterations a call. Candidate: splitting with the exact chain-TV prox (Condat). The adaptive
+   prox accuracy and the self-tuning step bound were measured and rejected (R110).
+4. Issue #1: once fix 5's gates are in, post a summary comment covering fixes 1-5 and the gate results, and leave
+   the issue open (owner).
+5. Release, the owner's decisions: A14 standard is still `fail` while refined passes (R108); NEON was emulated
+   only (try marvin or arthur); then the version bump, tag and publish, only on the owner's ask.
+6. Proposed to PhosKinTime (via the phoskintime-core session, 2026-12-30), not built: `time_index` in
+   `edge_weights_t` and `regulator_weights_t`, plus `t1`, `time_unit` and an `interpolation` note in
+   manifest.smooth. Built only if the owner decides so here; PhosKinTime falls back without them.
+
 ## Now
 Task 1 (model and config): `config` (both `RunConfig`s, smooth settings, §0 refusals) and `problem` (padded rows,
 CSR) done with tests.

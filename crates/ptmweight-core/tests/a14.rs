@@ -422,8 +422,8 @@ fn run_a14(mode: &str, file: &str) {
             let clock = std::time::Instant::now();
             let a = bases
                 .entry(format!("{preset} {settings}"))
-                .or_insert_with(|| build(&settings, BASE, &format!("{k}-a")));
-            let b = build(&settings, v, &format!("{k}-b"));
+                .or_insert_with(|| build(&settings, BASE, &format!("{file}-{k}-a")));
+            let b = build(&settings, v, &format!("{file}-{k}-b"));
             let mut r = compare(a, &b);
             r["preset"] = preset.into();
             r["settings"] = settings.clone().into();
@@ -449,7 +449,7 @@ fn run_a14(mode: &str, file: &str) {
         }
     }
     // (iv): one kinase per site and no baseline: no α can vary over t
-    let dir = temp("kin-none");
+    let dir = temp(&format!("{file}-kin-none"));
     copy_dir(&fixtures().join("kinopt/smooth_files"), &dir);
     let edges = "source_id,target_id,edge_type,sign,score,evidence_class,source_db,licence\n\
                  P0ZZK1,Q0ZZS1-S-10-phospho,enzyme->site,1,1.0,curated,inv,CC0-1.0\n\

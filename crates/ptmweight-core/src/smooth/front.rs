@@ -476,9 +476,7 @@ impl SmoothObjective {
         let n = x.len();
         let mut g = vec![0.0; n];
         let v0 = self.eval(x, lam, Some(&mut g), sw);
-        let phi = |so: &Self, y: &[f64], sw: &mut SmoothWorkspace| {
-            so.eval(y, lam, None, sw).phi
-        };
+        let phi = |so: &Self, y: &[f64], sw: &mut SmoothWorkspace| so.eval(y, lam, None, sw).phi;
         let f0 = v0.phi;
         let (mut buf, mut p) = (vec![0.0; n], vec![0.0; n]);
         pg_test(&self.domain_for(lam), x, &g, &mut buf, &mut p, sw);

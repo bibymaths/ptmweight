@@ -205,3 +205,40 @@ fn l1_solve_does_not_increase_phi_and_passes_the_prox_gradient_test() {
     let (pg, tol) = so.kkt(&r.x, lam, &mut sw);
     assert!(pg <= tol, "{pg:e} > {tol:e}");
 }
+
+/// TFOpt fixture, L1, 1-D front: no start ends on a failed line search at the iteration limit. Before the fix,
+/// SPG's first line search failed at a point whose pg (≈4e-10) sat at the inexact prox's noise against a tolerance
+/// of 2e-10, the shift step returned the same θ without an iteration, and the pair repeated until the limit
+/// (10⁵ iterations, minutes a point).
+#[test]
+fn l1_tfopt_front_solves_do_not_repeat_a_run_that_cannot_move() {
+    use ptmweight_core::config::TfoptConfig;
+    use ptmweight_core::inputs::tfopt;
+    use ptmweight_core::presets::tfopt_fit;
+    use ptmweight_core::smooth::front::{front, FrontSettings};
+    use ptmweight_core::smooth::spg::SpgStatus;
+    use ptmweight_core::solve::solve_static;
+    let dir = fixtures().join("tfopt/smooth_files");
+    let text = "input1 = \"input1.csv\"\ninput3 = \"input3.csv\"\nnetwork = \"network\"\ntime_unit = \"min\"\n\
+                value_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n\
+                weight_time_variation = \"l1\"\n";
+    let cfg = TfoptConfig::from_toml_table(&text.parse().unwrap())
+        .unwrap()
+        .0;
+    let inputs = tfopt::read_files(&cfg, &dir).unwrap();
+    let fit = tfopt_fit(&cfg, inputs.layer).unwrap();
+    let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    let best = sol.selected();
+    let mut so =
+        SmoothObjective::new(fit.objective.clone(), &fit.geometry, &cfg.weight_time).unwrap();
+    let s = FrontSettings::tfopt(&cfg);
+    let f = front(&mut so, &best.x, best.kkt.passed, &s, None);
+    let spun: Vec<(f64, usize)> = f
+        .points
+        .iter()
+        .flat_map(|p| p.starts.iter().map(move |st| (p.lambda_hat_alpha, st)))
+        .filter(|(_, st)| st.status == SpgStatus::LineSearch && st.iterations >= s.max_iter)
+        .map(|(h, st)| (h, st.iterations))
+        .collect();
+    assert!(spun.is_empty(), "starts spun to the limit: {spun:?}");
+}

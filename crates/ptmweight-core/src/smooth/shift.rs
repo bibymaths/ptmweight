@@ -179,6 +179,12 @@ pub fn smooth_solve<M: Merit>(
             sw,
         );
         total += k.max(1);
+        // neither run moved θ: the next SPG run would start from the same point. Stop on SPG's verdict (in L1 its pg
+        // there may differ run to run only by the inexact prox; repeating it spun to max_iter, minutes a point)
+        if r.iterations == 0 && k == 0 && xs == r.x {
+            r.iterations = total;
+            return r;
+        }
         x = xs;
         if total >= max_iter {
             // the budget ends on a shift run: report the full test at its point

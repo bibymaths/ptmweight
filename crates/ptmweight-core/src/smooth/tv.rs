@@ -39,9 +39,12 @@ pub struct TvResult {
 /// its indicator; not needed by this gap). `out` is x_u = primal(v − Kᵀu, a), always feasible: it converges far faster
 /// than the primal iterate, whose error falls only like 1/iterations.
 ///
-/// Stops when √(2·gap) ≤ `tol`, after `max_iter` iterations, or when x_u has stopped moving (`STALL`). The last is
-/// needed because the computed gap has a rounding floor (differences that should be 0 are ~1e-14, times w): in the unit
-/// tests' problems √(2·gap) stays above about 1e-6 to 1e-4 although x_u is exact to about 1e-13.
+/// Stops when √(2·gap) ≤ `tol`, after `max_iter` iterations, or at a fixed point: x_u and u both still (`STALL`) over
+/// `STALL_EVERY` iterations that began with x = x_u. With u fixed and x = x_u the primal step returns x_u, and u
+/// unchanged under the dual step at x̄ = x_u is the dual's optimality condition, so that is a saddle point to `STALL`.
+/// x_u and u still without that start is not enough (u can sit on its clip while x is on its way: the unit tests
+/// stopped there with errors to 1.5e-3), so it restarts from x_u instead. The fixed point is the stop in practice: the
+/// gap is a loose bound (in the unit tests √(2·gap) stays near 1e-6 to 1e-4 while x_u is exact to about 1e-13).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn prox_tv(
     v: &[f64],
@@ -80,18 +83,27 @@ pub fn prox_tv(
     at_dual(&u, &mut z, &mut xu);
     let mut x = xu.clone();
     let mut last = xu.clone();
+    let mut last_u = u.clone();
     let (mut bar, mut next, mut y) = (x.clone(), vec![0.0; n], vec![0.0; n]);
     let (mut tau, mut sigma) = (0.5, 0.5);
-    let mut iterations = 0;
+    let (mut iterations, mut restart_at, mut force) = (0, 0, false);
     loop {
         if iterations % CHECK == 0 || iterations >= max_iter {
             at_dual(&u, &mut z, &mut xu);
             let gap = gap(tv, &w, &u, &xu);
+            // A fixed point (x_u, u) of the iteration: both still over a window that began with x = x_u. Still
+            // without that start is not enough (u can sit on its clip while x is still on its way): restart then.
             let mut stalled = false;
-            if iterations % RESTART == 0 {
-                stalled =
-                    iterations > 0 && xu.iter().zip(&last).all(|(a, b)| (a - b).abs() <= STALL);
+            if iterations > 0 && iterations % STALL_EVERY == 0 {
+                let still = xu.iter().zip(&last).all(|(a, b)| (a - b).abs() <= STALL)
+                    && u.iter()
+                        .zip(&last_u)
+                        .zip(&w)
+                        .all(|((a, b), &wm)| (a - b).abs() <= STALL * wm.max(1.0));
+                stalled = still && restart_at + STALL_EVERY == iterations;
+                force = still && !stalled;
                 last.copy_from_slice(&xu);
+                last_u.copy_from_slice(&u);
             }
             if (2.0 * gap).sqrt() <= tol || stalled || iterations >= max_iter {
                 out.copy_from_slice(&xu);
@@ -99,7 +111,8 @@ pub fn prox_tv(
                 return TvResult { gap, iterations };
             }
         }
-        if iterations % RESTART == 0 {
+        if iterations % RESTART == 0 || force {
+            (force, restart_at) = (false, iterations);
             (tau, sigma) = (0.5, 0.5);
             x.copy_from_slice(&xu);
             bar.copy_from_slice(&xu);
@@ -132,11 +145,14 @@ pub fn prox_tv(
 
 /// Iterations between two evaluations of the duality gap.
 const CHECK: usize = 10;
-/// Iterations between two restarts of the step sizes from x_u (a multiple of `CHECK`). Without them σ grows like the
-/// iteration count and amplifies rounding.
+/// Iterations between two restarts of the step sizes from x_u (a multiple of `STALL_EVERY`). Without them σ grows like
+/// the iteration count and amplifies rounding.
 const RESTART: usize = 500;
 /// x_u has stopped moving: no entry changed by more than this over one restart period.
 const STALL: f64 = 1e-12;
+/// Iterations between two fixed-point checks (a multiple of `CHECK`; 10 = `CHECK`). Measured on the fixture's L1 solves
+/// (AMD EPYC 7451): the same SPG paths as checking every 500 iterations, 4–17× less time.
+const STALL_EVERY: usize = 10;
 
 /// z ← z − s·Kᵀu.
 fn sub_kt(u: &[f64], tv: &TvRows, s: f64, z: &mut [f64]) {

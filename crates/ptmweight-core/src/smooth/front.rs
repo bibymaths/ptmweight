@@ -78,6 +78,8 @@ pub struct FrontSettings {
     /// SLSQP accuracy and iteration cap of the polish (the preset's static solver settings).
     pub polish_accuracy: f64,
     pub polish_maxiter: u64,
+    /// `weight_time_numerics = "refined"` (R107).
+    pub refined: bool,
 }
 
 impl FrontSettings {
@@ -93,6 +95,7 @@ impl FrontSettings {
             max_iter: SPG_MAXITER,
             polish_accuracy: acc,
             polish_maxiter: maxiter,
+            refined: wt.numerics == "refined",
         }
     }
 
@@ -653,9 +656,23 @@ fn solve_path(
     warm: &[f64],
     s: &FrontSettings,
 ) -> FrontPoint {
+    solve_path_from(so, hat, warm, &[], s)
+}
+
+/// `solve_path` with further warm starts `more` after the first (R107, refined mode: the other points around the
+/// new one, so that where two minima coexist the point takes the one of lower Φ whichever side it is reached
+/// from); the perturbed starts stay around `warm`.
+fn solve_path_from(
+    so: &SmoothObjective,
+    hat: (f64, f64),
+    warm: &[f64],
+    more: &[&[f64]],
+    s: &FrontSettings,
+) -> FrontPoint {
     let sc = so.scales().expect("the front sets the scales");
     let lam = sc.lambda(hat);
     let x0s: Vec<Vec<f64>> = std::iter::once(warm.to_vec())
+        .chain(more.iter().map(|x| x.to_vec()))
         .chain((1..=s.starts).map(|r| {
             perturbed_key(
                 so,
@@ -759,8 +776,15 @@ fn solve_fills(
 
 /// What a pass does with one neighbour pair above the tolerance.
 enum Insert {
-    Path { hat: f64, warm: usize },
-    Fill { n: usize },
+    /// A path point at λ̂ = hat warm-started from point `warm` (refined mode: and from `other`).
+    Path {
+        hat: f64,
+        warm: usize,
+        other: usize,
+    },
+    Fill {
+        n: usize,
+    },
 }
 
 pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync + Send) -> Vec<R> {
@@ -805,6 +829,7 @@ fn refine_list(
                 Insert::Path {
                     hat: (10.0 * b.lambda_hat_alpha).min(s.lambda_range[1]),
                     warm: k + 1,
+                    other: k,
                 }
             } else if path
                 && a.source == Source::Path
@@ -814,6 +839,7 @@ fn refine_list(
                 Insert::Path {
                     hat: (a.lambda_hat_alpha * b.lambda_hat_alpha).sqrt(),
                     warm: k,
+                    other: k + 1,
                 }
             } else {
                 let (ea, eb) = (a.eps_comp(so), b.eps_comp(so));
@@ -876,8 +902,9 @@ fn refine_list(
         let new: Vec<Vec<FrontPoint>> = par_map(&idx, |&q| {
             let (k, ref job) = jobs[q];
             let mut pts = match *job {
-                Insert::Path { hat, warm } => {
-                    vec![solve_path(so, (hat, 0.0), &lst[warm].theta, s)]
+                Insert::Path { hat, warm, other } => {
+                    let more: &[&[f64]] = if s.refined { &[&lst[other].theta] } else { &[] };
+                    vec![solve_path_from(so, (hat, 0.0), &lst[warm].theta, more, s)]
                 }
                 Insert::Fill { n } => solve_fills(so, &lst[k], &lst[k + 1], n, s, keys[q]),
             };
@@ -968,6 +995,18 @@ fn front_points(
             },
         )
     };
+    // R107: in refined mode the front starts from the static solution polished to its projected-gradient limit
+    let polished: Vec<f64>;
+    let theta_static = if s.refined {
+        let (xt, _) =
+            crate::smooth::shift::refine_static(so, &so.tile(theta_static), &mut so.workspace());
+        polished = (0..theta_static.len())
+            .map(|p| xt[so.index_at(p, 0)])
+            .collect();
+        &polished[..]
+    } else {
+        theta_static
+    };
     let sc = scales(so, theta_static);
     so.set_scales(sc);
     let so = &*so;
@@ -1017,16 +1056,42 @@ fn front_points(
             };
             out.free = (free.fit, free.f_alpha, free.f_beta);
             list.iter_mut().skip(1).for_each(|p| norm.set(p));
-            out.unresolved = refine_list(
-                so,
-                &mut list,
-                true,
-                &norm,
-                s,
-                &mut budget,
-                &mut out.reached_max_points,
-                &grown,
-            );
+            let mut norm = norm;
+            for round in 0.. {
+                out.unresolved = refine_list(
+                    so,
+                    &mut list,
+                    true,
+                    &norm,
+                    s,
+                    &mut budget,
+                    &mut out.reached_max_points,
+                    &grown,
+                );
+                // R107, refined mode: exchange warm starts between neighbours, then refine again
+                if !s.refined || round == EXCHANGE_ROUNDS {
+                    break;
+                }
+                let chain: Vec<usize> = (0..list.len()).collect();
+                let nb = neighbours(&list, &[chain], false);
+                let all = vec![true; list.len()];
+                if exchange(so, s, &mut list, &nb, all) == 0 {
+                    break;
+                }
+                let fr = list
+                    .iter()
+                    .skip(1)
+                    .find(|p| p.lambda_hat_alpha == lo)
+                    .unwrap_or(list.last().unwrap());
+                norm = Norm {
+                    f_free: fr.fit,
+                    f_static,
+                    fa_free: fr.f_alpha,
+                    fb_free: fr.f_beta,
+                };
+                out.free = (fr.fit, fr.f_alpha, fr.f_beta);
+                list.iter_mut().skip(1).for_each(|p| norm.set(p));
+            }
             out.points = list;
             let chain: Vec<usize> = (0..out.points.len()).collect();
             let free = (1..out.points.len())
@@ -1041,6 +1106,20 @@ fn front_points(
                 out.points[i].lambda_hat_alpha == lo && out.points[i].lambda_hat_beta == lo
             }) {
                 let nb = neighbours(&out.points, &chains, true);
+                // R107, refined mode: exchange warm starts between neighbours (no further refinement in 2-D)
+                if s.refined {
+                    let n = out.points.len();
+                    exchange(so, s, &mut out.points, &nb, vec![true; n]);
+                    let fr = &out.points[free];
+                    let norm = Norm {
+                        f_free: fr.fit,
+                        f_static,
+                        fa_free: fr.f_alpha,
+                        fb_free: fr.f_beta,
+                    };
+                    out.free = (fr.fit, fr.f_alpha, fr.f_beta);
+                    out.points.iter_mut().skip(1).for_each(|p| norm.set(p));
+                }
                 finish_front(so, s, &mut out, &nb, free);
             }
         }
@@ -1057,6 +1136,18 @@ fn finish_front(
     free: usize,
 ) {
     out.resolved = resolve_dominated(so, s, out, nb, free);
+    if s.refined {
+        tighten(so, &mut out.points);
+        let fr = &out.points[free];
+        let norm = Norm {
+            f_free: fr.fit,
+            f_static: out.f_static,
+            fa_free: fr.f_alpha,
+            fb_free: fr.f_beta,
+        };
+        out.free = (fr.fit, fr.f_alpha, fr.f_beta);
+        out.points.iter_mut().skip(1).for_each(|p| norm.set(p));
+    }
     out.over_tol = (0..nb.len())
         .flat_map(|i| nb[i].iter().filter(move |&&j| j > i).map(move |&j| (i, j)))
         .filter(|&(i, j)| dist(&out.points[i], &out.points[j]) > s.front_tol)
@@ -1123,6 +1214,48 @@ fn front_2d(
     };
     out.free = (free.fit, free.f_alpha, free.f_beta);
     corners.values_mut().for_each(|p| norm.set(p));
+    let mut norm = norm;
+    // R107, refined mode: the exchange over the corners, from `new` (keys) and their neighbours, before the next
+    // split decision; the normaliser again when the free corner changed
+    let (static_pt, f_static) = (out.points[0].clone(), out.f_static);
+    let settle = |corners: &mut BTreeMap<Key, FrontPoint>,
+                  new: &[Key],
+                  norm: &mut Norm,
+                  free: &mut (f64, f64, f64)| {
+        if !s.refined || new.is_empty() {
+            return;
+        }
+        let keys: Vec<Key> = corners.keys().copied().collect();
+        let mut pts: Vec<FrontPoint> = std::iter::once(static_pt.clone())
+            .chain(corners.values().cloned())
+            .collect();
+        let nb = neighbours(&pts, &[], true);
+        let mut active = vec![false; pts.len()];
+        for k in new {
+            let i = 1 + keys.binary_search(k).unwrap();
+            active[i] = true;
+            nb[i].iter().for_each(|&j| active[j] = true);
+        }
+        if exchange(so, s, &mut pts, &nb, active) == 0 {
+            return;
+        }
+        for (k, p) in keys.iter().zip(pts.into_iter().skip(1)) {
+            corners.insert(*k, p);
+        }
+        let fr = &corners[&key(lo, lo)];
+        if (fr.fit, fr.f_alpha, fr.f_beta) != *free {
+            *norm = Norm {
+                f_free: fr.fit,
+                f_static,
+                fa_free: fr.f_alpha,
+                fb_free: fr.f_beta,
+            };
+            *free = (fr.fit, fr.f_alpha, fr.f_beta);
+        }
+        corners.values_mut().for_each(|p| norm.set(p));
+    };
+    let init_keys: Vec<Key> = corners.keys().copied().collect();
+    settle(&mut corners, &init_keys, &mut norm, &mut out.free);
     // towards λ = ∞: a new top row and column at 10·λ̂_top while the corner (top, top) is farther than the
     // tolerance from λ = ∞ and below λ̂_max
     let mut axis = vec![1.0, lo];
@@ -1139,14 +1272,18 @@ fn front_2d(
         for &a in &axis {
             todo.push(((a, nt), key(a, top)));
         }
+        let mut added = Vec::new();
         for (at, warm) in todo {
             if !solve(&mut corners, at, Some(warm), &mut budget) {
                 out.reached_max_points = true;
                 corners.values_mut().for_each(|p| norm.set(p));
+                settle(&mut corners, &added, &mut norm, &mut out.free);
                 break 'grow;
             }
             norm.set(corners.get_mut(&key(at.0, at.1)).unwrap());
+            added.push(key(at.0, at.1));
         }
+        settle(&mut corners, &added, &mut norm, &mut out.free);
         axis.insert(0, nt);
     }
     // the grid cells of the axis (α_hi, α_lo, β_hi, β_lo), where all four corners exist
@@ -1230,25 +1367,32 @@ fn front_2d(
         let cs = &corners;
         let new: Vec<FrontPoint> = par_map(&idx, |&q| {
             let (a, b) = pending[q];
-            let near = cs
-                .iter()
-                .rev()
-                .min_by(|x, y| {
-                    let d = |p: &FrontPoint| {
-                        (p.lambda_hat_alpha.ln() - a.ln()).powi(2)
-                            + (p.lambda_hat_beta.ln() - b.ln()).powi(2)
-                    };
-                    d(x.1).total_cmp(&d(y.1))
-                })
-                .unwrap()
-                .1;
-            let mut p = solve_path(so, (a, b), &near.theta, s);
+            let d = |p: &FrontPoint| {
+                (p.lambda_hat_alpha.ln() - a.ln()).powi(2)
+                    + (p.lambda_hat_beta.ln() - b.ln()).powi(2)
+            };
+            // nearest first (ties: the last key), as `min_by` over the reversed map
+            let mut order: Vec<&FrontPoint> = cs.values().rev().collect();
+            order.sort_by(|x, y| d(x).total_cmp(&d(y)));
+            let near = order[0];
+            // R107, refined mode: the next three nearest corners warm it too
+            let more: Vec<&[f64]> = if s.refined {
+                order[1..order.len().min(4)]
+                    .iter()
+                    .map(|p| &p.theta[..])
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let mut p = solve_path_from(so, (a, b), &near.theta, &more, s);
             norm.set(&mut p);
             p
         });
         for (&(a, b), p) in pending.iter().zip(new) {
             corners.insert(key(a, b), p);
         }
+        let added: Vec<Key> = pending.iter().map(|&(a, b)| key(a, b)).collect();
+        settle(&mut corners, &added, &mut norm, &mut out.free);
         grown(budget);
         if out.reached_max_points {
             break;
@@ -1341,6 +1485,133 @@ fn neighbours(points: &[FrontPoint], chains: &[Vec<usize>], two_d: bool) -> Vec<
     }
     nb.iter_mut().for_each(|v| v.sort_unstable());
     nb
+}
+
+/// R107 (refined mode), the last pass over the front: every point but the static one is refined by projected Newton
+/// at its λ with no stop but its own (the line search failing or `PN_MAXITER`), in parallel; kept when its pg is
+/// lower and its Φ not above the point's by more than `TIGHTEN_PHI_REL`. Where the curvature is small SPG's stop
+/// leaves Θ apart by up to tol/curvature (A14: 1e-4 in Θ, 5e-6 in v at λ̂_β ≈ 1e-5); these minima are isolated, and
+/// the pass brings two runs to within 1e-12 of each other in Θ. u and v are left to the caller.
+fn tighten(so: &SmoothObjective, pts: &mut [FrontPoint]) {
+    let idx: Vec<usize> = (1..pts.len()).collect();
+    let p0 = &*pts;
+    let new: Vec<SmoothStart> = par_map(&idx, |&i| {
+        let p = &p0[i];
+        let lam = (p.lambda_alpha, p.lambda_beta);
+        let never: &dyn Fn(&[f64]) -> f64 = &|_| 0.0;
+        let mut sw = so.workspace();
+        let r = crate::smooth::newton::refine(so, &p.theta, lam, Some(never), &mut sw);
+        so.start_from(p.starts.len(), r, lam, &mut sw)
+    });
+    for (&i, st) in idx.iter().zip(new) {
+        let p = &mut pts[i];
+        let Some(old) = p.selected() else { continue };
+        if !(st.pg < old.pg
+            && st.value.phi <= old.value.phi + TIGHTEN_PHI_REL * old.value.phi.abs())
+        {
+            continue;
+        }
+        p.starts.push(st);
+        let k = p.starts.len() - 1;
+        let st = &p.starts[k];
+        p.selected_start = Some(k);
+        (p.eps_alpha, p.eps_beta) = (st.value.f_alpha, st.value.f_beta);
+        (p.fit, p.f_alpha, p.f_beta) = (st.value.fit, st.value.f_alpha, st.value.f_beta);
+        p.kkt_passed = st.kkt_passed;
+        p.kkt_status = st.kkt_status;
+        p.theta = st.theta.clone();
+    }
+}
+
+/// `tighten` keeps a refinement whose Φ is above the point's by at most this share (rounding of Φ).
+pub const TIGHTEN_PHI_REL: f64 = 1e-14;
+
+/// Rounds of refinement and exchange in the refined mode's 1-D front (R107).
+pub const EXCHANGE_ROUNDS: usize = 8;
+
+/// R107 (refined mode): every point but the static one is re-solved at its λ from the Θ of each neighbour, in
+/// parallel; the lowest Φ found replaces the point's solution when below its own by more than `SELECT_REL` (so
+/// that the two minima of a non-convex stretch are settled by Φ, not by the side the point was reached from).
+/// Then again for the neighbours of the points that changed, until none changes (each change lowers Φ by more
+/// than `SELECT_REL`, so this ends). u and v are left to the caller. Returns the number of changes.
+fn exchange(
+    so: &SmoothObjective,
+    s: &FrontSettings,
+    pts: &mut [FrontPoint],
+    nb: &[Vec<usize>],
+    mut active: Vec<bool>,
+) -> usize {
+    let mut total = 0;
+    loop {
+        let changed = exchange_round(so, s, pts, nb, &active);
+        let n = changed.iter().filter(|&&c| c).count();
+        if n == 0 {
+            return total;
+        }
+        total += n;
+        active = vec![false; pts.len()];
+        for (i, _) in changed.iter().enumerate().filter(|(_, &c)| c) {
+            nb[i].iter().for_each(|&j| active[j] = true);
+        }
+    }
+}
+
+/// One round of `exchange` over the `active` points; which changed.
+fn exchange_round(
+    so: &SmoothObjective,
+    s: &FrontSettings,
+    pts: &mut [FrontPoint],
+    nb: &[Vec<usize>],
+    active: &[bool],
+) -> Vec<bool> {
+    let jobs: Vec<(usize, usize)> = (1..pts.len())
+        .filter(|&i| active[i])
+        .flat_map(|i| nb[i].iter().filter(move |&&j| j != i).map(move |&j| (i, j)))
+        .collect();
+    let p0 = &*pts;
+    let new: Vec<SmoothStart> = par_map(&jobs, |&(i, j)| {
+        let p = &p0[i];
+        let lam = (p.lambda_alpha, p.lambda_beta);
+        let mu = so.mu_of(lam);
+        let stop_at = |x: &[f64]| so.polish_stop(&mu, x);
+        let mut sw = so.workspace();
+        let r = solve_phi(
+            so,
+            &p0[j].theta,
+            lam,
+            s.max_iter,
+            polished(so, &mu, s).then_some(&stop_at as &dyn Fn(&[f64]) -> f64),
+            &mut sw,
+        );
+        so.start_from(p.starts.len(), r, lam, &mut sw)
+    });
+    let mut best: Vec<Option<SmoothStart>> = vec![None; pts.len()];
+    for (&(i, _), st) in jobs.iter().zip(new) {
+        if best[i].as_ref().is_none_or(|b| st.value.phi < b.value.phi) {
+            best[i] = Some(st);
+        }
+    }
+    let mut changed = vec![false; pts.len()];
+    for (i, b) in best.into_iter().enumerate() {
+        let Some(st) = b else { continue };
+        let p = &mut pts[i];
+        let Some(old) = p.selected() else { continue };
+        if st.value.phi >= old.value.phi - SELECT_REL * old.value.phi.abs() {
+            continue;
+        }
+        // `start_from` numbered it p.starts.len()
+        p.starts.push(st);
+        let k = p.starts.len() - 1;
+        let st = &p.starts[k];
+        p.selected_start = Some(k);
+        (p.eps_alpha, p.eps_beta) = (st.value.f_alpha, st.value.f_beta);
+        (p.fit, p.f_alpha, p.f_beta) = (st.value.fit, st.value.f_alpha, st.value.f_beta);
+        p.kkt_passed = st.kkt_passed;
+        p.kkt_status = st.kkt_status;
+        p.theta = st.theta.clone();
+        changed[i] = true;
+    }
+    changed
 }
 
 /// Spec §6 R66: re-solve every point dominated by a computed neighbour (lower F_fit, F_α and F_β no higher) and the

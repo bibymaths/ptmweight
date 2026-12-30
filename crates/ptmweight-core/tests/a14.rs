@@ -16,9 +16,12 @@ use std::path::{Path, PathBuf};
 use ptmweight_core::config::{KinoptConfig, TfoptConfig};
 use ptmweight_core::inputs::{kinopt, tfopt};
 use ptmweight_core::presets::{kinopt_fit, tfopt_fit, StaticFit};
-use ptmweight_core::smooth::front::{front, polish, Front, FrontPoint, FrontSettings};
+use ptmweight_core::smooth::front::{
+    front, polish, Front, FrontPoint, FrontSettings, Source, SELECT_REL,
+};
 use ptmweight_core::smooth::newton::{free_set, sensitivity};
 use ptmweight_core::smooth::objective::{SmoothObjective, Vary};
+use ptmweight_core::smooth::shift::solve_phi;
 use ptmweight_core::solve::solve_static;
 
 const TOL: f64 = 1e-6;
@@ -207,6 +210,79 @@ fn kinopt_front(extra: &str, v: Variant, tag: &str) -> Run {
     f
 }
 
+/// The TFOpt fit of a variant (the fixture rewritten), its config, and the folder to remove.
+fn tfopt_variant(extra: &str, v: Variant, tag: &str) -> (StaticFit, TfoptConfig) {
+    let dir = temp(&format!("tfv-{tag}"));
+    copy_dir(&fixtures().join("tfopt/smooth_files"), &dir);
+    rewrite_csv(&dir.join("input1.csv"), 3, v);
+    rewrite_csv(&dir.join("input3.csv"), 2, v);
+    let text = format!(
+        "input1 = \"input1.csv\"\ninput3 = \"input3.csv\"\nnetwork = \"network\"\ntime_unit = \"{}\"\n\
+         value_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n{extra}",
+        v.time_unit
+    );
+    let cfg = TfoptConfig::from_toml_table(&text.parse().unwrap())
+        .unwrap()
+        .0;
+    let inputs = tfopt::read_files(&cfg, &dir).unwrap();
+    let fit = tfopt_fit(&cfg, inputs.layer).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    (fit, cfg)
+}
+
+/// R107: SLSQP's static solutions of the TFOpt variants differ by up to ~5e-6 (data ×10: its stop is on F, which
+/// resolves θ only to about √ε); `refine_static` (weight_time_numerics = "refined") brings each to within 1e-10 of
+/// the base run's. Fails if `refine_static` returns its start unchanged.
+#[test]
+fn the_refined_static_solutions_of_the_tfopt_variants_agree() {
+    let polish = |f: &StaticFit, cfg: &TfoptConfig, x: &[f64]| {
+        let so = SmoothObjective::new(f.objective.clone(), &f.geometry, &cfg.weight_time).unwrap();
+        let (xt, _) =
+            ptmweight_core::smooth::shift::refine_static(&so, &so.tile(x), &mut so.workspace());
+        (0..x.len())
+            .map(|p| xt[so.index_at(p, 0)])
+            .collect::<Vec<f64>>()
+    };
+    let max_diff = |a: &[f64], b: &[f64]| {
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| (x - y).abs())
+            .fold(0.0f64, f64::max)
+    };
+    let mut worst_slsqp = 0.0f64;
+    for extra in ["", "loss_type = 0\nprediction_transform = \"none\""] {
+        let (fb, cb) = tfopt_variant(extra, BASE, "sb");
+        let xb = solve_static(&fb.objective, &fb.geometry, fb.starts.clone(), &fb.rule)
+            .selected()
+            .x
+            .clone();
+        let pb = polish(&fb, &cb, &xb);
+        for v in VARIANTS {
+            let (fv, cv) = tfopt_variant(extra, v, "sv");
+            let xv = solve_static(&fv.objective, &fv.geometry, fv.starts.clone(), &fv.rule)
+                .selected()
+                .x
+                .clone();
+            let (d_slsqp, d_refined) = (max_diff(&xb, &xv), max_diff(&pb, &polish(&fv, &cv, &xv)));
+            eprintln!(
+                "[{}] {}: max |dtheta_static| SLSQP {d_slsqp:.3e}, refined {d_refined:.3e}",
+                extra.replace('\n', " "),
+                v.name
+            );
+            worst_slsqp = worst_slsqp.max(d_slsqp);
+            assert!(
+                d_refined <= 1e-10,
+                "{} [{extra}]: refined static solutions differ by {d_refined:e}",
+                v.name
+            );
+        }
+    }
+    assert!(
+        worst_slsqp > 1e-7,
+        "the fixture no longer shows SLSQP's spread ({worst_slsqp:e})"
+    );
+}
+
 fn tfopt_front(extra: &str, v: Variant, tag: &str) -> Run {
     let dir = temp(&format!("tf-{tag}"));
     copy_dir(&fixtures().join("tfopt/smooth_files"), &dir);
@@ -297,6 +373,19 @@ fn compare(a: &Run, b: &Run) -> serde_json::Value {
 
 #[test]
 fn gate_a14() {
+    run_a14("", "a14_scale_free.json");
+}
+
+/// A14 with `weight_time_numerics = "refined"` (R107), its own result file; the default gate is `gate_a14`.
+#[test]
+fn gate_a14_refined() {
+    run_a14(
+        "weight_time_numerics = \"refined\"\n",
+        "a14_scale_free_refined.json",
+    );
+}
+
+fn run_a14(mode: &str, file: &str) {
     let mut rows = Vec::new();
     let mut fails = Vec::new();
     let mut bases: std::collections::HashMap<String, Run> = Default::default();
@@ -326,9 +415,9 @@ fn gate_a14() {
         for v in VARIANTS {
             // (iii) on the settings where F scales exactly by 100
             let settings = if v.value_factor != 1.0 {
-                format!("{extra}\n{exact}")
+                format!("{mode}{extra}\n{exact}")
             } else {
-                extra.to_string()
+                format!("{mode}{extra}")
             };
             let clock = std::time::Instant::now();
             let a = bases
@@ -374,7 +463,7 @@ fn gate_a14() {
         m.replace("\"edges\": 9", "\"edges\": 4"),
     )
     .unwrap();
-    let text = "time_unit = \"min\"\nvalue_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n";
+    let text = format!("time_unit = \"min\"\nvalue_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n{mode}");
     let cfg = KinoptConfig::from_toml_table(&text.parse().unwrap())
         .unwrap()
         .0;
@@ -394,7 +483,7 @@ fn gate_a14() {
     eprintln!("{row4}");
     rows.push(row4);
     let out = serde_json::json!({
-        "gate": "A14", "status": if fails.is_empty() { "pass" } else { "fail" },
+        "gate": "A14", "numerics": if mode.is_empty() { "standard" } else { "refined" }, "status": if fails.is_empty() { "pass" } else { "fail" },
         "cpu": std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| s.lines()
             .find(|l| l.starts_with("model name")).map(|l| l[l.find(':').unwrap() + 2..].to_string())),
         "rule": "amendments 7, 8: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within \
@@ -406,10 +495,50 @@ fn gate_a14() {
         "selected_point_theta": "not run",
         "cases": rows, "failures": fails,
     });
-    let path = format!(
-        "{}/../../gates/results/a14_scale_free.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
+    let path = format!("{}/../../gates/results/{file}", env!("CARGO_MANIFEST_DIR"));
     std::fs::write(path, serde_json::to_string_pretty(&out).unwrap() + "\n").unwrap();
     assert!(fails.is_empty(), "A14 fails: {fails:?}");
+}
+
+/// R107, refined mode: where two minima of Φ_λ coexist (the TFOpt fixture's 1-D front has two branches near
+/// λ̂ ≈ 10-15), every path point holds the one of lower Φ at its λ: a solve warm-started from either neighbour's Θ
+/// finds nothing lower (beyond SELECT_REL). Fails when the bisection warm-starts from one side only (the standard
+/// path keeps the upper branch on λ̂ ∈ (10, 15)).
+#[test]
+fn refined_path_points_hold_the_lower_minimum() {
+    let mode = "weight_time_numerics = \"refined\"\n";
+    let (fit, cfg) = tfopt_variant(mode, BASE, "lm");
+    let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    let best = sol.selected();
+    let mut so =
+        SmoothObjective::new(fit.objective.clone(), &fit.geometry, &cfg.weight_time).unwrap();
+    let s = FrontSettings::tfopt(&cfg);
+    let f = front(&mut so, &best.x, best.kkt.passed, &s, None);
+    let pts = &f.points;
+    let mut worse = Vec::new();
+    for i in 1..pts.len() - 1 {
+        let p = &pts[i];
+        if p.source != Source::Path {
+            continue;
+        }
+        let lam = (p.lambda_alpha, p.lambda_beta);
+        let phi = p.selected().unwrap().value.phi;
+        for j in [i - 1, i + 1] {
+            let r = solve_phi(
+                &so,
+                &pts[j].theta,
+                lam,
+                s.max_iter,
+                None,
+                &mut so.workspace(),
+            );
+            if r.phi < phi - SELECT_REL * phi.abs() {
+                worse.push((p.lambda_hat_alpha, j, (phi - r.phi) / phi.abs()));
+            }
+        }
+    }
+    assert!(
+        worse.is_empty(),
+        "path points not at the lower minimum (λ̂, from, relative Φ gap): {worse:?}"
+    );
 }

@@ -83,15 +83,22 @@ pub fn tfopt_case(extra: &str) -> Case {
 /// The fixture cases of gates A7 and A9: both presets, both `weight_time_vary`, both metrics, TFOpt's default loss 5
 /// (L1 prox) and the example's loss 0, KinOpt's default (weighted) and base losses.
 pub fn gate_cases() -> Vec<Case> {
+    gate_cases_in("")
+}
+
+/// `gate_cases` with `mode` (settings lines) before each case's own settings.
+pub fn gate_cases_in(mode: &str) -> Vec<Case> {
     vec![
-        kinopt_case(""),
-        kinopt_case("weight_time_vary = \"alpha_beta\""),
-        kinopt_case("loss_type = \"base\"\nweight_time_metric = \"linear\""),
-        tfopt_case(""),
-        tfopt_case("weight_time_vary = \"alpha_beta\""),
-        tfopt_case(
-            "loss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\"",
-        ),
+        kinopt_case(mode),
+        kinopt_case(&format!("{mode}weight_time_vary = \"alpha_beta\"")),
+        kinopt_case(&format!(
+            "{mode}loss_type = \"base\"\nweight_time_metric = \"linear\""
+        )),
+        tfopt_case(mode),
+        tfopt_case(&format!("{mode}weight_time_vary = \"alpha_beta\"")),
+        tfopt_case(&format!(
+            "{mode}loss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\""
+        )),
     ]
 }
 
@@ -114,12 +121,33 @@ fn write(name: &str, v: &serde_json::Value) {
 /// Gates A7 and A9 on the fixtures (one run of each front serves both).
 #[test]
 fn gates_a7_a9() {
+    run_a7_a9("", "");
+}
+
+/// A7 and A9 with `weight_time_numerics = "refined"` (R107), their own result files. A7's static solution is then
+/// the polished one the front starts from (`refine_static`).
+#[test]
+fn gates_a7_a9_refined() {
+    run_a7_a9("weight_time_numerics = \"refined\"\n", "_refined");
+}
+
+fn run_a7_a9(mode: &str, suffix: &str) {
     let (mut a7, mut a9) = (Vec::new(), Vec::new());
     let (mut a7_fail, mut a9_fail) = (Vec::new(), Vec::new());
-    for mut c in gate_cases() {
+    for mut c in gate_cases_in(mode) {
         let clock = std::time::Instant::now();
         let f = front(&mut c.so, &c.theta, c.kkt, &c.settings, None);
         let front_s = clock.elapsed().as_secs_f64();
+        if c.settings.refined {
+            let (xt, _) = ptmweight_core::smooth::shift::refine_static(
+                &c.so,
+                &c.so.tile(&c.theta),
+                &mut c.so.workspace(),
+            );
+            c.theta = (0..c.theta.len())
+                .map(|p| xt[c.so.index_at(p, 0)])
+                .collect();
+        }
         // A7: the λ = ∞ point is the static solution tiled, bit for bit, with F_α = F_β = 0 and F_fit = F_static
         let p0 = &f.points[0];
         let tiled = c.so.tile(&c.theta);
@@ -207,17 +235,17 @@ fn gates_a7_a9() {
     }
     let hw = cpu();
     write(
-        "a7_smooth.json",
+        &format!("a7_smooth{suffix}.json"),
         &serde_json::json!({
-            "gate": "A7", "status": if a7_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
+            "gate": "A7", "numerics": if mode.is_empty() { "standard" } else { "refined" }, "status": if a7_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
             "rule": "the lambda = inf point equals the static solution tiled over t bit for bit; F_alpha = F_beta = 0",
             "cases": a7, "failures": a7_fail,
         }),
     );
     write(
-        "a9_smooth_kkt.json",
+        &format!("a9_smooth_kkt{suffix}.json"),
         &serde_json::json!({
-            "gate": "A9", "status": if a9_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
+            "gate": "A9", "numerics": if mode.is_empty() { "standard" } else { "refined" }, "status": if a9_fail.is_empty() { "pass" } else { "fail" }, "cpu": hw,
             "rule": "every finite front point: ||P(theta - grad Phi) - theta||_inf <= max(SPG_PG_TOL, PG_FLOOR), \
                      SPG_PG_TOL = 1e-9 max(S, ||grad Phi||_inf), PG_FLOOR = eps_mach ||theta||_inf (lambda_alpha \
                      ||H_alpha||_inf + lambda_beta ||H_beta||_inf) (amendments 5, 6); polished points: each \

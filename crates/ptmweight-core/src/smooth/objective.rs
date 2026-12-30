@@ -70,6 +70,8 @@ pub struct SmoothObjective {
     n_beta: usize,
     domain: Domain,
     scales: Option<crate::smooth::scale::Scales>,
+    /// The static problem's sum groups and bounds (the refined static solve, R107).
+    geometry: Geometry,
 }
 
 /// A feasible set of sum-to-1 blocks with bounds and an L1 weight per entry (Θ's: `SmoothObjective::domain`).
@@ -183,6 +185,7 @@ impl SmoothObjective {
             n_beta,
             domain: Domain::default(),
             scales: None,
+            geometry: geometry.clone(),
             obj,
         };
         let n = s.n_vars();
@@ -252,6 +255,11 @@ impl SmoothObjective {
     /// Whether entry i of Θ is a β shared over t (vary = alpha).
     pub fn is_shared(&self, i: usize) -> bool {
         self.vary == Vary::Alpha && i >= self.n_alpha * self.n_times()
+    }
+
+    /// The static problem's sum groups and bounds.
+    pub fn geometry(&self) -> &Geometry {
+        &self.geometry
     }
 
     pub fn objective(&self) -> &Objective {

@@ -11,7 +11,7 @@
 //! of up to `SHIFT_CHUNK` iterations; repeat until full SPG stops or `max_iter` iterations of both are spent. The
 //! result is the last full SPG run's, so its pg and tol are the A9 test at the returned point.
 use crate::smooth::objective::{Block, Coord, Domain, SmoothObjective, SmoothWorkspace, Vary};
-use crate::smooth::spg::{spg, spg_tol, Fns, Merit, SpgResult, SpgStatus, Stop};
+use crate::smooth::spg::{spg_tol, Fns, Merit, SpgResult, SpgStatus, Stop};
 
 /// Iterations of one full SPG run, and at most of one shift run, between switches (ruling R36).
 pub const SHIFT_CHUNK: usize = 2000;
@@ -72,6 +72,7 @@ fn shift_step<M: Merit>(
     x: &[f64],
     merit: &mut M,
     max_iter: usize,
+    stop: Stop,
     sw: &mut SmoothWorkspace,
 ) -> (Vec<f64>, usize) {
     let t = so.n_times();
@@ -106,7 +107,7 @@ fn shift_step<M: Merit>(
     let (mut xs, mut gx) = (x.to_vec(), vec![0.0; x.len()]);
     let (mut xd, mut dx) = (x.to_vec(), vec![0.0; x.len()]);
     let merit = std::cell::RefCell::new(merit);
-    let r = spg(
+    let r = spg_tol(
         &dom,
         &z0,
         Fns(
@@ -133,6 +134,7 @@ fn shift_step<M: Merit>(
             },
         ),
         max_iter,
+        stop,
         sw,
     );
     let mut out = x.to_vec();
@@ -163,7 +165,14 @@ pub fn smooth_solve<M: Merit>(
             r.iterations = total;
             return r;
         }
-        let (xs, k) = shift_step(so, &r.x, &mut merit, SHIFT_CHUNK.min(max_iter - total), sw);
+        let (xs, k) = shift_step(
+            so,
+            &r.x,
+            &mut merit,
+            SHIFT_CHUNK.min(max_iter - total),
+            None,
+            sw,
+        );
         total += k.max(1);
         x = xs;
         if total >= max_iter {
@@ -185,7 +194,38 @@ pub fn shift_run(
     lam: (f64, f64),
     sw: &mut SmoothWorkspace,
 ) -> (Vec<f64>, usize) {
-    shift_step(so, x, &mut so.merit(lam), SHIFT_CHUNK, sw)
+    shift_step(so, x, &mut so.merit(lam), SHIFT_CHUNK, None, sw)
+}
+
+/// Iterations of the refined static solve, and its stop: pg ≤ 1e-14·‖∇F(θ_static)‖∞ (scale-free).
+pub const REFINE_STATIC_MAXITER: usize = 20_000;
+pub const REFINE_STATIC_REL: f64 = 1e-14;
+
+/// R107 (`weight_time_numerics = "refined"`): the static solution polished to the limit of its projected gradient.
+/// From x, the static solution tiled over t, SPG on the common shift of every row at λ = 0 minimises the static
+/// objective itself (a shift of a tiled row keeps it tiled; the shared β are their own entries), until pg ≤
+/// `REFINE_STATIC_REL`·‖∇F(x)‖∞, the line search fails, or `REFINE_STATIC_MAXITER` iterations: SLSQP's stop is on F, which resolves θ only to
+/// about √ε, so two scalings of the same problem stop apart (A14 data ×10). Returns the polished Θ (tiled) and the
+/// iterations.
+pub fn refine_static(
+    so: &SmoothObjective,
+    x: &[f64],
+    sw: &mut SmoothWorkspace,
+) -> (Vec<f64>, usize) {
+    // the scale of the stop: ‖∇F‖∞ at the start, fixed (S4's S of the static problem)
+    let mut g = vec![0.0; x.len()];
+    so.eval(x, (0.0, 0.0), Some(&mut g), sw);
+    let s = g.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let tol = REFINE_STATIC_REL * s;
+    let stop: &dyn Fn(&[f64]) -> f64 = &|_| tol;
+    shift_step(
+        so,
+        x,
+        &mut so.merit((0.0, 0.0)),
+        REFINE_STATIC_MAXITER,
+        Some(stop),
+        sw,
+    )
 }
 
 /// The smooth solve of Φ_λ (`smooth_solve`), then the projected Newton refinement where it reached the iteration

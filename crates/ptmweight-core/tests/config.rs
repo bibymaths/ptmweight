@@ -226,6 +226,16 @@ fn smooth_settings_and_refusals() {
     assert!(kin("weight_time_lambda_range = [0.0, 1.0]").is_err());
     assert!(kin("weight_time_front_tol = 0").is_err());
     assert!(kin("weight_time_max_points = 2").is_err());
+    // R107: weight_time_numerics, default standard
+    assert_eq!(c.weight_time.numerics, "standard");
+    assert_eq!(
+        kin("weight_time_numerics = 'refined'")
+            .unwrap()
+            .weight_time
+            .numerics,
+        "refined"
+    );
+    assert!(kin("weight_time_numerics = 'fast'").is_err());
     assert_eq!(tf("weight_time_mode = 'smooth'\nloss_type = 1").unwrap_err(),
                "weight_time_mode = 'smooth' is refused with loss_type 1 (MAE): it is nonsmooth in the residual");
     assert_eq!(

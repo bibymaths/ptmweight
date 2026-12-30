@@ -169,6 +169,40 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R107 (issue #1 fix 4 and the tighter static solve, owner's go-ahead 2026-12-29 "under a different mode", to be
+  confirmed with the owner): `weight_time_numerics = "standard" | "refined"` (spec §6 S7), default standard, whose
+  path is unchanged (A14 rerun, every case identical to the committed result). What A14's four failures were, and
+  what refined does about each:
+  (1) TFOpt data ×10: SLSQP stops on F, so θ_static of the two runs differ by 1.9e-6 (default loss) and 4.4e-6
+  (loss 0). Refined polishes θ_static by SPG on the common shift at λ = 0 to pg ≤ 1e-14·‖∇F‖∞ (`refine_static`):
+  4.5e-12 and 6.2e-14 apart (test `the_refined_static_solutions_of_the_tfopt_variants_agree`, failing when the
+  polish returns its start). The static tables keep SLSQP's θ.
+  (2) Time ×3 cannot be made bit-identical: TFOpt's PCHIP (slopes dy/h) puts the TF series 1 ulp apart when t is
+  scaled by 3 (3h is exact, dy/(3h) is not (dy/h)/3), and that arithmetic is TFOpt's (rule 4). Refined does not
+  need it.
+  (3) Two minima: the TFOpt fixture's 1-D front has two branches of Φ_λ that coexist near λ̂ 10-15 (u 0.90 and
+  0.79). A solve warm-started from one side stays on its branch, so where the path jumps depends on how it got
+  there (base run λ̂ 10.006, time ×3 run 10.18): the 1-D time ×3 failure, and in 2-D the split decisions, hence
+  different point sets. On that stretch the standard front reports points that are not the lower minimum at their λ
+  (up to 1.3 % in Φ). Refined warm-starts each new point also from the points around it, and exchanges warm starts
+  between neighbours (re-solve from each neighbour's Θ, keep a Φ lower by more than SELECT_REL, again over the
+  neighbours of what changed); in 1-D then refines again, in 2-D after each batch of corners, before the next
+  split. Test `refined_path_points_hold_the_lower_minimum` (5 points fail with one-sided warm starts, 2 with a
+  post-build exchange in fixed rounds, 0 now). An exchange only after the 2-D build was measured and is not enough
+  (2-D time ×3: 580 points over tolerance, different point sets).
+  (4) Small curvature: with (3), 2-D time ×3 had the same 2500 points but 37 over tolerance (Δv_β up to 6.9e-6,
+  all at λ̂_β 2e-5-2e-4, curvature uncertified in both runs, Θ 1e-4 apart). These minima are isolated: solved
+  further, both runs' copies meet (Θ 1e-12 apart by SPG after 2e5 iterations, by projected Newton in 13-87
+  iterations, 0.02-0.12 s a point). Refined ends with that Newton pass over every point, kept when pg falls and Φ
+  does not rise beyond 1e-14 relative.
+  Fix 4 as written in the issue is not what A14 needed: its second half (pseudo-arclength steps) is not
+  implemented (rule 12: the distance rule already places points by the front's geometry); its first half
+  (bisection before ε-fills) is not implemented either, pending the owner: none of A14's failures came from a
+  fill, and A9 passes on the fixtures and Pinto2023 with the augmented-Lagrangian fills. Cost, measured on erekose (AMD EPYC 7451): the 2-D
+  TFOpt front 696 s for the base and time ×3 pair against 191 s standard; 1-D within seconds. Refined A7, A9:
+  pass, every finite point `kkt` (`gates/results/a7_smooth_refined.json`, `a9_smooth_kkt_refined.json`). Refined
+  A14: pass, 12 of 12 variants and (iv), max |Δλ̂| 0, |Δu| 4.5e-10, |Δv| 7.5e-9, 33 min
+  (`gates/results/a14_scale_free_refined.json`). The default gate A14 stays fail.
 - R106 (issue #1, owner's go-ahead 2026-12-29, "under a different mode", to be confirmed with the owner once it
   works): fix 3 done (ACCEPTANCE amendment 9, `KktStatus` with the 4-ulp probe; A9 and A14 read it, the solver's
   decisions keep `kkt_passed`, so a run's results are unchanged). The issue's diagnostic, then, before fix 1: at the

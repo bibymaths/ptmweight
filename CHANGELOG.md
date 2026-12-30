@@ -21,4 +21,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Front ends: the `ptmweight` CLI (`kinopt`, `tfopt`, `check-bundle`), the Python wheel (`ptmweight.KinOpt`,
   `ptmweight.TFOpt`, abi3, Python ≥ 3.11) and the wasm module with `worker-pool.js`. One progress stream (stages,
   starts, front points) for all three.
+- `weight_time_numerics = "refined"` (opt-in, default `standard`): the front starts from a polished static
+  solution, takes the lower of coexisting minima at each point (warm starts from, and exchange with, the points
+  around it) and ends with a projected Newton pass. A14 passes in this mode (12 of 12); the default path is
+  unchanged.
 - Gates A0-A14 with their commands and results (`GATES.md`). A8 (synthetic recovery) passes on the R104 layer and fails on the R97 one; A14 fails; see there.

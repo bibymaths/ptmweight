@@ -305,6 +305,21 @@ the fixed and trend gap triggers (R45) and the 1-minute reference of `log1p`.
 - **S6, structural pre-check.** Before any solve, count the directions that can vary over t: Σ (size − 1) over the
   time-varying blocks, less the coordinates fixed by their bounds (lo = hi). If there are none, or C_fit = 0 or
   C_α = 0, the front is the static point alone, with a Warning in the manifest saying why; no solve is run.
+- **S7, refined numerics (opt-in, R107; owner's go-ahead 2026-12-29, "under a different mode", default unchanged
+  until the owner confirms it).** `weight_time_numerics = "standard"` (default) or `"refined"`. Refined adds four
+  steps to the front, none to the static tables (those keep SLSQP's θ):
+  (1) the front starts from θ_static polished by SPG on the common shift at λ = 0 until pg ≤ 1e-14·‖∇F(θ_static)‖∞
+  (SLSQP stops on F, which leaves θ uncertain to about √ε; the front, its scales and A7's λ = ∞ point use the
+  polished θ);
+  (2) a new path point is warm-started from each point around it, not only the nearest (1-D: both ends of the
+  bisected pair; 2-D: the four nearest corners), so that where two minima of Φ_λ coexist it takes the one of
+  lower Φ;
+  (3) after each batch of new points (1-D: after refinement, then refinement again; 2-D: after each batch of corners,
+  before the next split decision), every affected point is re-solved from each neighbour's Θ and keeps the lowest
+  Φ when it is lower by more than SELECT_REL, repeated over the neighbours of the points that changed;
+  (4) a last pass refines every point by projected Newton at its λ until its line search fails, kept when pg falls
+  and Φ does not rise beyond 1e-14 relative (minima of small curvature, which SPG's stop resolves to tol/curvature).
+  The default path is bit-identical to the standard mode's (A14 rerun).
 
 `weight_time_lambda_grid` and `weight_time_gap` are withdrawn: a config that sets them is refused with a message
 naming their replacements (`weight_time_lambda_range`, `weight_time_front_tol`).

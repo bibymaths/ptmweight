@@ -113,7 +113,9 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
      Σ_rows Σₘ wₘ|xₘ₊₁ − xₘ| by accelerated Chambolle–Pock, on generated problems (2-5 entries per block, 1-3 rows
      per block, 4-8 times, bounds [0, 1] and [0.1, 2], L1 weights 0 and 0.3, variation weights from 1e-3 to 10):
      (i) with every w = 0 it equals the block prox-projection to 1e-12 (∞-norm); (ii) with w large enough that every
-     row is constant it equals the block prox of the time mean with a/T, to 1e-12; (iii) otherwise it agrees with an
+     row is constant it equals the block prox of the time mean with a (corrected 2026-12-30 from "a/T": with
+     xₘ = y the objective is T(½‖y − v̄‖² + a·g(y)) + const; on the test's bounds both give the same point, and the
+     test checks both), to 1e-12; (iii) otherwise it agrees with an
      independent solve, projected gradient ascent on the same dual (step 1/‖K‖², 2·10⁵ iterations, from u = 0), to
      1e-9; (iv) its reported duality gap is ≥ 0 and its x feasible (sums to 1e-12, bounds exactly).
    - **A7-L1.** Both presets, both `vary`: every front point with λ̂ ≥ 1 is the static solution tiled, bit for bit,

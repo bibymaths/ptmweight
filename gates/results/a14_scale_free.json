@@ -1,5 +1,6 @@
 {
   "gate": "A14",
+  "numerics": "standard",
   "status": "fail",
   "cpu": "AMD EPYC 7451 24-Core Processor",
   "rule": "amendments 7, 8: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within max(1e-6, tol(run 1) + tol(run 2)) at every point passing A9 in both runs (others reported), tol the point's first-order tolerance of amendment 8 (rho ||w_c||_1, w_c = H^-1 P_N grad F_c, rho = max(SPG_PG_TOL, PG_FLOOR); 0 where the curvature is not certified); the selected point's alpha(t), beta(t) within 1e-6 absolute: not run until selection (task 9d); a layer with no time-varying direction gives the static point alone with its Warning",
@@ -26,7 +27,7 @@
       "preset": "kinopt",
       "settings": "",
       "variant": "minutes to hours",
-      "wall_s_info": 1.701226709
+      "wall_s_info": 1.8338325580000001
     },
     {
       "points": [
@@ -49,7 +50,7 @@
       "preset": "kinopt",
       "settings": "",
       "variant": "time design x3",
-      "wall_s_info": 0.822574327
+      "wall_s_info": 0.841551605
     },
     {
       "points": [
@@ -72,7 +73,7 @@
       "preset": "kinopt",
       "settings": "\nloss_type = \"base\"",
       "variant": "data x10",
-      "wall_s_info": 0.398683049
+      "wall_s_info": 0.407923883
     },
     {
       "points": [
@@ -95,7 +96,7 @@
       "preset": "kinopt",
       "settings": "weight_time_vary = \"alpha_beta\"",
       "variant": "minutes to hours",
-      "wall_s_info": 65.180208628
+      "wall_s_info": 56.430400532
     },
     {
       "points": [
@@ -118,7 +119,7 @@
       "preset": "kinopt",
       "settings": "weight_time_vary = \"alpha_beta\"",
       "variant": "time design x3",
-      "wall_s_info": 37.92991095
+      "wall_s_info": 28.968593929
     },
     {
       "points": [
@@ -141,7 +142,7 @@
       "preset": "kinopt",
       "settings": "weight_time_vary = \"alpha_beta\"\nloss_type = \"base\"",
       "variant": "data x10",
-      "wall_s_info": 97.436459937
+      "wall_s_info": 65.300919847
     },
     {
       "points": [
@@ -164,7 +165,7 @@
       "preset": "tfopt",
       "settings": "",
       "variant": "minutes to hours",
-      "wall_s_info": 3.493954825
+      "wall_s_info": 4.432130481
     },
     {
       "points": [
@@ -262,7 +263,7 @@
       "preset": "tfopt",
       "settings": "",
       "variant": "time design x3",
-      "wall_s_info": 1.891689086
+      "wall_s_info": 14.140857101
     },
     {
       "points": [
@@ -3209,7 +3210,7 @@
       "preset": "tfopt",
       "settings": "\nloss_type = 0\nprediction_transform = \"none\"",
       "variant": "data x10",
-      "wall_s_info": 5.031915274
+      "wall_s_info": 18.4134337
     },
     {
       "points": [
@@ -3232,7 +3233,7 @@
       "preset": "tfopt",
       "settings": "weight_time_vary = \"alpha_beta\"",
       "variant": "minutes to hours",
-      "wall_s_info": 391.612825851
+      "wall_s_info": 414.077197334
     },
     {
       "points": [
@@ -4885,7 +4886,7 @@
       "preset": "tfopt",
       "settings": "weight_time_vary = \"alpha_beta\"",
       "variant": "time design x3",
-      "wall_s_info": 190.916586374
+      "wall_s_info": 519.226826352
     },
     {
       "points": [
@@ -4908,7 +4909,7 @@
       "preset": "tfopt",
       "settings": "weight_time_vary = \"alpha_beta\"\nloss_type = 0\nprediction_transform = \"none\"",
       "variant": "data x10",
-      "wall_s_info": 303.123810758
+      "wall_s_info": 503.821548924
     },
     {
       "preset": "kinopt",

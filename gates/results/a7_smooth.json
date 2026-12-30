@@ -1,5 +1,6 @@
 {
   "gate": "A7",
+  "numerics": "standard",
   "status": "pass",
   "cpu": "AMD EPYC 7451 24-Core Processor",
   "rule": "the lambda = inf point equals the static solution tiled over t bit for bit; F_alpha = F_beta = 0",

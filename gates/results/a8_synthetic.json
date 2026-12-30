@@ -36,7 +36,7 @@
       "n_points": 113,
       "cv_refits_not_kkt": 0,
       "static_kkt_passed": true,
-      "wall_s": 46.418771603
+      "wall_s": 53.409615244
     },
     {
       "preset": "tfopt",
@@ -72,7 +72,7 @@
       "n_points": 111,
       "cv_refits_not_kkt": 0,
       "static_kkt_passed": true,
-      "wall_s": 36.780279098
+      "wall_s": 56.387918277
     }
   ],
   "command": "cargo test -p ptmweight-core --release --test a8"

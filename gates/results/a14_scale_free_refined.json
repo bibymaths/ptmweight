@@ -27,7 +27,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\n",
       "variant": "minutes to hours",
-      "wall_s_info": 0.850908598
+      "wall_s_info": 0.846242199
     },
     {
       "points": [
@@ -50,7 +50,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\n",
       "variant": "time design x3",
-      "wall_s_info": 0.392764042
+      "wall_s_info": 1.8122552349999999
     },
     {
       "points": [
@@ -73,7 +73,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\n\nloss_type = \"base\"",
       "variant": "data x10",
-      "wall_s_info": 0.959487361
+      "wall_s_info": 0.972636052
     },
     {
       "points": [
@@ -96,7 +96,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"",
       "variant": "minutes to hours",
-      "wall_s_info": 62.888480621
+      "wall_s_info": 85.374434486
     },
     {
       "points": [
@@ -119,7 +119,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"",
       "variant": "time design x3",
-      "wall_s_info": 31.181936199
+      "wall_s_info": 52.080209882
     },
     {
       "points": [
@@ -142,7 +142,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"\nloss_type = \"base\"",
       "variant": "data x10",
-      "wall_s_info": 83.795804291
+      "wall_s_info": 243.965299981
     },
     {
       "points": [
@@ -165,7 +165,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\n",
       "variant": "minutes to hours",
-      "wall_s_info": 7.896455104
+      "wall_s_info": 7.677245251
     },
     {
       "points": [
@@ -188,7 +188,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\n",
       "variant": "time design x3",
-      "wall_s_info": 4.260793098
+      "wall_s_info": 4.11580768
     },
     {
       "points": [
@@ -211,7 +211,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\n\nloss_type = 0\nprediction_transform = \"none\"",
       "variant": "data x10",
-      "wall_s_info": 8.45553833
+      "wall_s_info": 12.4369844
     },
     {
       "points": [
@@ -234,7 +234,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"",
       "variant": "minutes to hours",
-      "wall_s_info": 930.369680178
+      "wall_s_info": 1356.197049712
     },
     {
       "points": [
@@ -257,7 +257,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"",
       "variant": "time design x3",
-      "wall_s_info": 362.235799656
+      "wall_s_info": 351.661457225
     },
     {
       "points": [
@@ -280,7 +280,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"\nloss_type = 0\nprediction_transform = \"none\"",
       "variant": "data x10",
-      "wall_s_info": 485.25236837
+      "wall_s_info": 513.143810352
     },
     {
       "preset": "kinopt",

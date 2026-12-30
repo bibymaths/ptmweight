@@ -242,3 +242,42 @@ fn l1_tfopt_front_solves_do_not_repeat_a_run_that_cannot_move() {
         .collect();
     assert!(spun.is_empty(), "starts spun to the limit: {spun:?}");
 }
+
+/// TFOpt fixture, L1, λ̂_α = 1e-3 (the front's low end), from the polished static point: SPG alone took 23 220
+/// iterations (a first-order method on the total variation near its fused structure). The fused-group Newton step
+/// (`smooth::fused`) converges in a small fraction of that, to the same KKT test.
+#[test]
+fn l1_solve_at_the_low_end_converges_by_the_fused_newton_step() {
+    use ptmweight_core::config::TfoptConfig;
+    use ptmweight_core::inputs::tfopt;
+    use ptmweight_core::presets::tfopt_fit;
+    use ptmweight_core::smooth::scale::scales;
+    use ptmweight_core::smooth::shift::refine_static;
+    use ptmweight_core::smooth::spg::SpgStatus;
+    use ptmweight_core::solve::solve_static;
+    let dir = fixtures().join("tfopt/smooth_files");
+    let text = "input1 = \"input1.csv\"\ninput3 = \"input3.csv\"\nnetwork = \"network\"\ntime_unit = \"min\"\n\
+                value_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n\
+                weight_time_variation = \"l1\"\n";
+    let cfg = TfoptConfig::from_toml_table(&text.parse().unwrap())
+        .unwrap()
+        .0;
+    let inputs = tfopt::read_files(&cfg, &dir).unwrap();
+    let fit = tfopt_fit(&cfg, inputs.layer).unwrap();
+    let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    let mut so =
+        SmoothObjective::new(fit.objective.clone(), &fit.geometry, &cfg.weight_time).unwrap();
+    let mut sw = so.workspace();
+    let (xt, _) = refine_static(&so, &so.tile(&sol.selected().x), &mut sw);
+    let th: Vec<f64> = (0..sol.selected().x.len())
+        .map(|p| xt[so.index_at(p, 0)])
+        .collect();
+    let sc = scales(&so, &th);
+    so.set_scales(sc);
+    let lam = sc.lambda((1e-3, 0.0));
+    let r = so.solve(&xt, lam, &mut sw);
+    assert_eq!(r.status, SpgStatus::Converged);
+    assert!(r.iterations <= 2000, "{} iterations", r.iterations);
+    let (pg, tol) = so.kkt(&r.x, lam, &mut sw);
+    assert!(pg <= tol, "{pg:e} > {tol:e}");
+}

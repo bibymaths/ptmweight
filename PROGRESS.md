@@ -169,6 +169,20 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R110 (L1 speed, owner's decisions 2026-12-30 in a question round: the fused-group Newton step; gates rerun once
+  after it): SPG alone crawled near the L1 solution. A point took up to 38 000 iterations, and the TFOpt 2-D front
+  did not finish in hours, because a first-order method is slow on the nonsmooth variation. `smooth::fused`
+  identifies fixed entries, fused pairs and block sums, then takes a Newton step on the smooth problem they leave
+  (docs/l1-variation.md, phase 3). `solve_l1` alternates SPG runs of L1_SPG_CHUNK = 20 iterations with Newton calls
+  of ≤ 50 iterations. A call ends when an iteration fails to halve pg. The verdict is always SPG's KKT test.
+  Measured (AMD EPYC 7451): KinOpt 2-D, 60 points, 127 s → 1.8 s; TFOpt 1-D 89 s → 12.4 s; same points, 0 KKT
+  fails. Rejected after measuring: a prox accuracy following pg and a self-tuning step bound. They added KKT fails
+  (up to 44 points) and saved little. Cost if wrong: a Newton point on a wrong structure. The Armijo arc on Φ and
+  SPG's final test keep it from being reported as converged.
+- R109 (L1 solve stall, f4c778e): a point whose pg sat at the inexact prox's noise (≈4e-10 against 2e-10) failed
+  SPG's first line search. The shift step returned the same θ, and the pair repeated to max_iter: 10⁵ iterations,
+  2 191 s in the regression test, and A14-L1 stuck for hours. `smooth_solve` now stops when neither run moves θ, on
+  SPG's verdict. Same θ and status; only iterations and time change. Cost if wrong: none to the results.
 - R108 (owner's decisions 2026-12-30): refined numerics (R107) stays opt-in, default `standard`; the default gate
   A14 stays fail, refined A14 pass. Fix 5 (L1 variation) is to be built exactly, with a primal-dual method for the
   proximal step, not by smoothing; spec and ACCEPTANCE amendment first, for the owner.

@@ -242,7 +242,7 @@ pub fn refine_static(
 /// The smooth solve of Φ_λ (`smooth_solve`), then the projected Newton refinement where it reached the iteration
 /// limit (spec §6, R65). `iterations` counts SPG and shift iterations, `newton_iterations` Newton's. Only Φ solves
 /// are refined, not the augmented Lagrangian's inner solves of fills, and only at the iteration limit, not after a
-/// failed line search (ruling R81). In L1 there is no Newton refinement (Φ is nonsmooth; phase 3 if A9 needs it).
+/// failed line search (ruling R81). In L1 (`solve_l1`): SPG alternated with the fused-group Newton step (phase 3).
 pub fn solve_phi(
     so: &SmoothObjective,
     x0: &[f64],
@@ -252,6 +252,9 @@ pub fn solve_phi(
     sw: &mut SmoothWorkspace,
 ) -> SpgResult {
     let dom = so.domain_for(lam);
+    if dom.tv().is_some() {
+        return solve_l1(so, &dom, x0, lam, max_iter, stop, sw);
+    }
     let r = smooth_solve(so, &dom, x0, so.merit(lam), max_iter, stop, sw);
     if r.status != SpgStatus::MaxIter || so.variation_kind() == Variation::L1 {
         return r;
@@ -261,6 +264,65 @@ pub fn solve_phi(
         iterations: r.iterations,
         evaluations: r.evaluations + nr.evaluations,
         ..nr
+    }
+}
+
+/// L1 variation: SPG runs of L1_SPG_CHUNK iterations (with the shift step, `smooth_solve`) alternated with the
+/// fused-group Newton step (`smooth::fused`) until SPG's KKT test passes or `max_iter` iterations of all are spent.
+/// The verdict is always SPG's test, at the last point. Measured on the TFOpt 2-D fixture's points (AMD EPYC 7451):
+/// runs of 200 → 2.6-11 s a point, 50 → 1.0-6.9 s, 20 → 1.1-3.4 s (SPG identifies the structure in a few
+/// iterations; each costs a prox).
+pub const L1_SPG_CHUNK: usize = 20;
+
+fn solve_l1(
+    so: &SmoothObjective,
+    dom: &crate::smooth::objective::Domain,
+    x0: &[f64],
+    lam: (f64, f64),
+    max_iter: usize,
+    stop: Stop,
+    sw: &mut SmoothWorkspace,
+) -> SpgResult {
+    let mut x = x0.to_vec();
+    let (mut total, mut newton, mut evaluations) = (0, 0, 0);
+    loop {
+        let budget = L1_SPG_CHUNK.min(max_iter - total);
+        let mut r = smooth_solve(so, dom, &x, so.merit(lam), budget, stop, sw);
+        total += r.iterations;
+        evaluations += r.evaluations;
+        if r.status == SpgStatus::Converged || total >= max_iter {
+            if r.status != SpgStatus::Converged && total >= max_iter {
+                r.status = SpgStatus::MaxIter;
+            }
+            r.iterations = total;
+            r.evaluations = evaluations;
+            r.newton_iterations = newton;
+            return r;
+        }
+        let f = crate::smooth::fused::fused_newton(
+            so,
+            dom,
+            &r.x,
+            lam,
+            crate::smooth::fused::NF_MAXITER,
+            stop,
+            sw,
+        );
+        newton += f.iterations;
+        total += f.iterations.max(1);
+        evaluations += f.evaluations;
+        x = f.x;
+        if f.converged || total >= max_iter {
+            // the verdict at x: SPG's test (no iteration)
+            let mut r = smooth_solve(so, dom, &x, so.merit(lam), 0, stop, sw);
+            if r.status != SpgStatus::Converged {
+                r.status = SpgStatus::MaxIter;
+            }
+            r.iterations = total;
+            r.evaluations += evaluations;
+            r.newton_iterations = newton;
+            return r;
+        }
     }
 }
 

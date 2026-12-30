@@ -409,7 +409,7 @@ fn project_null(so: &SmoothObjective, inset: &[bool], v: &mut [f64]) {
 
 /// H·v = ∇²F_fit·v (central differences of the analytic gradient) + λ_α∇²F_α·v + λ_β∇²F_β·v (exact).
 #[allow(clippy::too_many_arguments)]
-fn hess_vec(
+pub(crate) fn hess_vec(
     so: &SmoothObjective,
     x: &[f64],
     v: &[f64],

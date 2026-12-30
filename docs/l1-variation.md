@@ -1,6 +1,6 @@
 # L1 variation (issue #1 fix 5): design for the owner
 
-Status: approved by the owner 2026-12-30 (R108); phase 1 in progress. ACCEPTANCE amendment 10 fixes the gates. The spec (§6) and ACCEPTANCE change only
+Status: approved by the owner 2026-12-30 (R108); phases 1 and 2 done, phase 3's fused-group Newton step done (owner, 2026-12-30, R110); the L1 gates to be run. ACCEPTANCE amendment 10 fixes the gates. The spec (§6) and ACCEPTANCE change only
 once the owner accepts this; the tolerances below are proposed, fixed before any measurement.
 
 ## Setting
@@ -39,11 +39,40 @@ warm-started across SPG iterations. Hand-rolled (it is a projection, like the ex
 | λ scale (S1) | λ̂ = λ·C/C_fit | λ̂ = λ/λ_max, per component; λ_max by bisection on the exact test "θ_static = prox(θ_static − σ∇F)" (the set of λ passing it is [λ_max, ∞): KKT condition convex and growing in λ) |
 | front | λ̂ ∈ [1e-6, 1e6], λ = ∞ point | λ̂ ∈ [lo, 1]; every λ̂ ≥ 1 is exactly the static point |
 | KKT test (A9) | ‖P(θ − ∇Φ) − θ‖∞ ≤ tol | ‖prox(θ − ∇F) − θ‖∞ ≤ tol, same tol (S4) |
-| Newton refinement | at SPG's iteration limit | not in phase 1 (TV is piecewise linear; a Newton step on the fused segments is phase 3 if A9 needs it) |
+| Newton refinement | at SPG's iteration limit | the fused-group Newton step, alternated with SPG runs of 20 iterations (phase 3, below) |
 | gap fills | ε-constraint, augmented Lagrangian | bisection on λ only (issue fix 4a), down to λ ratio 1 + 1e-9; a pair still apart is a jump, reported as unresolved (the AL merit of a nonsmooth F_α¹ is not prox-friendly) |
 | SLSQP polish | ε form | not run (F_α¹ is nonsmooth); A9's multiplier part does not apply |
 | refined numerics (R107) | as today | the same four steps |
 | selection, bands, outputs | — | unchanged; the bundle's manifest records `variation = "l1"` |
+
+## Phase 3: the fused-group Newton step (owner, 2026-12-30)
+
+Measured on the fixtures (AMD EPYC 7451): SPG alone identified the structure of an L1 solution early and then
+crawled. A first-order method on a nonsmooth term needed up to 38 000 iterations for one point. The TFOpt 2-D
+front did not finish in hours. The cost was SPG's iteration count, not the prox. Two other changes were measured and
+rejected: a prox accuracy that follows the pg, and a step bound that tunes itself from the prox's cost. Both added
+KKT fails and saved little.
+
+On the identified structure Φ is smooth, so Newton converges there (`smooth::fused`):
+- **Structure.** Fixed entries are those within ε of lo, hi or the kink at 0 that the unit prox-gradient point puts
+  there. Fused pairs are neighbours in a variation row within ε. Each block keeps its sum. ε = min(1e-3, pg).
+- **Step.** The model ½dᵀ∇²F_fit d + ∇Φᵀd is minimised on these equalities. ∇Φ carries the variation of the
+  pairs that are not fused, with their sign fixed. The least-norm particular solution comes from one Cholesky
+  solve of AAᵀ per group of tied entries. Conjugate gradients then run in the null space.
+- **Arc.** A projected Armijo arc on Φ, variation included.
+- **Guards.** A call ends when an iteration leaves pg above half its previous value, since slow progress means the
+  structure is wrong. The verdict is always SPG's KKT test at the last point. The step only proposes points.
+
+The solve alternates SPG runs of 20 iterations (with the shift step) and Newton calls (≤ 50 iterations). Measured
+fronts, same points, unresolved pairs and pairs over tolerance:
+
+| front | SPG alone | with the step |
+|---|---|---|
+| KinOpt 2-D, 60 points | 127 s | 1.8 s |
+| TFOpt 1-D, 128 points | 89 s | 12.4 s |
+
+Both have 0 KKT fails before and after. TFOpt 2-D points now converge in about 1 700 iterations, about 10 s a
+start: the prox, about 1 000 Chambolle–Pock iterations a call, is now the cost there.
 
 ## Proposed gates (ACCEPTANCE amendment 10, fixed before measuring)
 

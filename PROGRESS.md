@@ -200,8 +200,10 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   does not rise beyond 1e-14 relative.
   Fix 4 as written in the issue is not what A14 needed: its second half (pseudo-arclength steps) is not
   implemented (rule 12: the distance rule already places points by the front's geometry); its first half
-  (bisection before ε-fills) is not implemented either, pending the owner: none of A14's failures came from a
-  fill, and A9 passes on the fixtures and Pinto2023 with the augmented-Lagrangian fills. Cost, measured on erekose (AMD EPYC 7451): the 2-D
+  (bisection before ε-fills) is not implemented either: none of A14's failures came from a fill, and A9 passes on
+  the fixtures and Pinto2023 with the augmented-Lagrangian fills. Owner's decision 2026-12-30: both halves closed
+  as not needed (L2 keeps its AL fills; the L1 front bisects only, R108); issue #1 gets a summary comment once
+  fix 5 is merged and is left open for the owner. Cost, measured on erekose (AMD EPYC 7451): the 2-D
   TFOpt front 696 s for the base and time ×3 pair against 191 s standard; 1-D within seconds. Refined A7, A9:
   pass, every finite point `kkt` (`gates/results/a7_smooth_refined.json`, `a9_smooth_kkt_refined.json`). Refined
   A14: pass, 12 of 12 variants and (iv), max |Δλ̂| 0, |Δu| 4.5e-10, |Δv| 7.5e-9, 33 min

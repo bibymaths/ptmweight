@@ -190,6 +190,10 @@ Setting `weight_time_mode = "static" | "smooth"` (default `static`), plus:
   first, rule S5 below; `linear`: τ = t);
 - `weight_time_vary = "alpha" | "alpha_beta"` (default `alpha`: β is shared over t);
 - `weight_time_select = "cv" | "knee"` (default `cv`).
+- `weight_time_variation = "l2" | "l1"` (default `l2`; owner decision R108, `docs/l1-variation.md`): `l1` measures
+  variation by F_α¹ = Σ |αₖⱼ(tₘ₊₁) − αₖⱼ(tₘ)|/Δτₘ (b included) and F_β¹ likewise, its proximal step computed by
+  accelerated Chambolle–Pock (ACCEPTANCE amendment 10). Built in phases: until phase 2 a smooth run with `l1` is
+  refused with a message saying so.
 
 Refused with a reason for:
 

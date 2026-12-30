@@ -1,6 +1,6 @@
 # L1 variation (issue #1 fix 5): design for the owner
 
-Status: draft for the owner's approval (R108). Nothing here is implemented. The spec (§6) and ACCEPTANCE change only
+Status: approved by the owner 2026-12-30 (R108); phase 1 in progress. ACCEPTANCE amendment 10 fixes the gates. The spec (§6) and ACCEPTANCE change only
 once the owner accepts this; the tolerances below are proposed, fixed before any measurement.
 
 ## Setting
@@ -51,9 +51,8 @@ warm-started across SPG iterations. Hand-rolled (it is a projection, like the ex
   bit, with F_α¹ = F_β¹ = 0; at λ̂ = 1 − 1e-3 the solution differs from static (λ_max is tight).
 - **A9-L1:** every finite front point passes the prox-gradient KKT test above; no SLSQP part.
 - **A14-L1:** A14's twelve variants and rule (amendments 7, 8, with tol = 1e-6 where curvature is not certified).
-- **Prox unit test:** on small random blocks the Chambolle–Pock prox equals a dense quadratic programme's solution
-  (an independent active-set solve in the test) to 1e-10, and its output satisfies the prox's optimality
-  conditions.
+- **Prox unit test:** ACCEPTANCE amendment 10 (closed-form cases to 1e-12, an independent dual projected-gradient
+  solve to 1e-9, feasibility).
 - **A8-L1 (report only):** the R104 layer in L1 mode, α RMSE and ranks reported, no pass rule (the layer was
   designed for the L2 penalty, R105).
 

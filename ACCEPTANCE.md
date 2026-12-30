@@ -106,3 +106,21 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    `kkt_status` is not `fail`; the multiplier rule and its residual bound are unchanged. Measured before the
    amendment (develop at 19094b6): A9 pass on the fixtures and Pinto2023 (worst residual 1.000 of its bound, β
    multiplier rel_err 8.9e-5 against 1e-4); A14 8 of 12 variants pass, as in amendment 8's last line.
+
+10. 2026-12-30, L1 variation (owner approval of `docs/l1-variation.md`, issue #1 fix 5; written before anything was
+   measured). Gates of `weight_time_variation = "l1"` (spec §6), beside, not in place of, the L2 gates:
+   - **Prox (unit test, phase 1).** The proximal step prox(v) = argmin ½‖x − v‖² + a·(c|x| + I_C)(x) +
+     Σ_rows Σₘ wₘ|xₘ₊₁ − xₘ| by accelerated Chambolle–Pock, on generated problems (2-5 entries per block, 1-3 rows
+     per block, 4-8 times, bounds [0, 1] and [0.1, 2], L1 weights 0 and 0.3, variation weights from 1e-3 to 10):
+     (i) with every w = 0 it equals the block prox-projection to 1e-12 (∞-norm); (ii) with w large enough that every
+     row is constant it equals the block prox of the time mean with a/T, to 1e-12; (iii) otherwise it agrees with an
+     independent solve, projected gradient ascent on the same dual (step 1/‖K‖², 2·10⁵ iterations, from u = 0), to
+     1e-9; (iv) its reported duality gap is ≥ 0 and its x feasible (sums to 1e-12, bounds exactly).
+   - **A7-L1.** Both presets, both `vary`: every front point with λ̂ ≥ 1 is the static solution tiled, bit for bit,
+     with F_α¹ = F_β¹ = 0; at λ̂ = 1 − 1e-3 the solution is not static (λ_max is tight).
+   - **A9-L1.** Every finite front point: ‖prox(θ − ∇F) − θ‖∞ ≤ max(SPG_PG_TOL, PG_FLOOR) with SPG_PG_TOL as S4
+     (no multiplier or SLSQP part: F_α¹ is nonsmooth).
+   - **A14-L1.** A14's twelve variants under amendments 7 and 8 (tolerance 1e-6 where curvature is not certified).
+   - **A8-L1.** Reported, no pass rule (the R104 layer was designed for the L2 penalty, R105).
+   The design's "dense active-set QP" check of the prox is replaced by (iii) above (same purpose, an independent
+   method on the same problem).

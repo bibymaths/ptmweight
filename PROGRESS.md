@@ -169,6 +169,9 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R108 (owner's decisions 2026-12-30): refined numerics (R107) stays opt-in, default `standard`; the default gate
+  A14 stays fail, refined A14 pass. Fix 5 (L1 variation) is to be built exactly, with a primal-dual method for the
+  proximal step, not by smoothing; spec and ACCEPTANCE amendment first, for the owner.
 - R107 (issue #1 fix 4 and the tighter static solve, owner's go-ahead 2026-12-29 "under a different mode", to be
   confirmed with the owner): `weight_time_numerics = "standard" | "refined"` (spec §6 S7), default standard, whose
   path is unchanged (A14 rerun, every case identical to the committed result). What A14's four failures were, and

@@ -202,6 +202,32 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R111 (L1 endgame, owner 2026-12-31: "all three", options 1 → 2 → 3, the prox solver replaced included): the
+  A9-L1 fails and the 5 h 53 min TFOpt 2-D front had one cause, starts that reach their minimum and cannot
+  certify it. Profiled (callgrind, timing probe; AMD EPYC 7451): 99% of a solve is the prox. Replayed start
+  (λ̂ (0.001, 1.0), start 4, captured from the front): pg 3.8e-10 against 1.1e-10 after 270 iterations, then
+  100 000. SPG's predicted decrease δ = g·p + h(x+p) − h(x) came out +1e-14 at its capped step σ = 2.1e4 (its two
+  terms ±7.3e-10 cancel below the prox's rounding at that step: the prox's tolerance, 10⁷ Chambolle-Pock
+  iterations and a cold start all give the same pg); the Newton step's Armijo test rejected a full step that takes
+  pg to 1.8e-12 with Φ higher by 3e-12 relative (CG also meets negative curvature, −7e-6, there). Ruled out by
+  measurement: prox accuracy, an LM shift in CG, a negative-curvature step, shrinking σ. Ruling: the full Newton
+  step is also accepted when it at least halves pg and raises Φ by at most SELECT_REL·|Φ| (R85's resolution of one
+  minimum; no tolerance changed, the verdict stays SPG's test). That start converges in 13 s; its Φ is that of the
+  run that stalled to 5e-13 relative, 3% below the start the gate run selected there. Commit fa0f6bb. Cost if
+  wrong: a point reached by an uphill step of at most 1e-8·|Φ|, inside what the front treats as one minimum.
+- R112 (L1 no-move stop): a start (λ (7.05e-3, 8.0e-3), start 3) sat at pg 9.447e-11 against 9.444e-11 where no
+  round moved x by a bit. Ruling: an L1 solve ends after L1_STILL_ROUNDS = 10 rounds in a row that leave x the
+  same to the bit, with SPG's verdict (a failed line search; the start does not pass). Only a fixed point is
+  stopped: a looser "little progress" stop was not made, since starts in the gate run converged after 20 000+
+  iterations. Commit 200343a. Cost if wrong: none for the verdict (later rounds repeat); a start the prox's warm
+  state would have moved after 10 still rounds.
+- R113 (the L1 prox by groups): no block or variation row ties one group of entries to another, so `Domain::prox`
+  solves each alone: blocks off the rows or of one weight by the projection; two rows whose blocks are {p_m, q_m}
+  (c = 0) exactly (y_q = 1 − y_p: a weighted 1-D variation, `tv1d`, Johnson's dynamic program, weights capped at
+  2nR, then the box); the rest by Chambolle-Pock on their rows alone. Tested by tv1d's optimality conditions and
+  against the joint prox run to 1e-13 (worst 1.0e-13 relative). Five TFOpt 2-D points: 54.2 s → 20.3 s. Commit
+  bdbe1d1. Deferred minor: a solve whose Newton test passes where SPG's verdict at that x does not returns MaxIter
+  before its budget (seen once, pg 1e-5 relative above the tolerance, in the R112 run; not reproduced after R113).
 - R110 (L1 speed, owner's decisions 2026-12-30 in a question round: the fused-group Newton step; gates rerun once
   after it): SPG alone crawled near the L1 solution. A point took up to 38 000 iterations, and the TFOpt 2-D front
   did not finish in hours, because a first-order method is slow on the nonsmooth variation. `smooth::fused`

@@ -24,7 +24,7 @@ use crate::kernels::ops;
 use crate::objective::{Objective, Terms, Workspace};
 use crate::smooth::project::{check_block, prox_project_with, prox_shift, Scratch};
 use crate::smooth::spg::SPG_PG_TOL;
-use crate::smooth::tv::{prox_tv, tv_value, TvRows, TvState};
+use crate::smooth::tv::{prox_tv, tv1d, tv_value, TvRows, TvState};
 use crate::solve::Geometry;
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -110,6 +110,146 @@ pub struct Domain {
     l1: Vec<f64>,
     /// The L1 variation at one λ (`SmoothObjective::domain_for`): the rows' factors are their λ.
     tv: Option<TvRows>,
+    /// The L1 prox's groups (R113), with `tv`.
+    split: Option<TvSplit>,
+}
+
+/// The entries of an L1 domain in groups no block or variation row ties to another (R113), each solved on its own in
+/// `Domain::prox`: blocks of no row, or of one weight (Σ = 1 pins it at 1, so the rows through it vary by 0), by
+/// the block projection; two rows p, q whose blocks are {p_m, q_m} (c = 0, one box) exactly, as y_q = 1 − y_p
+/// reduces the prox to ½Σ(y − u)² + Σ ½(w_p + w_q)|Δy| on y_p ∈ [max(lo, 1 − hi), min(hi, 1 − lo)] with
+/// u = ½(v_p − v_q + 1): `tv1d`, then the box (the prox of a 1-D variation plus one box on every entry is the box
+/// after the variation's prox); the rest by Chambolle–Pock on their rows and blocks.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct TvSplit {
+    free: Vec<usize>,
+    pairs: Vec<TvPair>,
+    /// The rows and blocks left to Chambolle–Pock (None: none).
+    hard: Option<(TvRows, Vec<usize>)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct TvPair {
+    /// First index and factor of each row.
+    p: (usize, f64),
+    q: (usize, f64),
+    /// The box of y_p.
+    lo: f64,
+    hi: f64,
+    /// The block at each time.
+    blocks: Vec<usize>,
+}
+
+impl TvSplit {
+    fn new(blocks: &[Block], tv: &TvRows, n: usize) -> TvSplit {
+        let mut parent: Vec<usize> = (0..n).collect();
+        fn find(p: &mut [usize], mut i: usize) -> usize {
+            while p[i] != i {
+                p[i] = p[p[i]];
+                i = p[i];
+            }
+            i
+        }
+        let mut join = |a: usize, b: usize| {
+            let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
+            if ra != rb {
+                parent[ra] = rb;
+            }
+        };
+        for b in blocks {
+            for w in b.idx.windows(2) {
+                join(w[0], w[1]);
+            }
+        }
+        for &(i, _) in &tv.rows {
+            for m in 1..tv.t {
+                join(i, i + m);
+            }
+        }
+        // per group (by its root, in order of first appearance): its rows and blocks
+        let mut groups: Vec<(usize, Vec<usize>, Vec<usize>)> = Vec::new();
+        let mut slot = std::collections::HashMap::new();
+        let mut group = |root: usize, groups: &mut Vec<(usize, Vec<usize>, Vec<usize>)>| {
+            *slot.entry(root).or_insert_with(|| {
+                groups.push((root, Vec::new(), Vec::new()));
+                groups.len() - 1
+            })
+        };
+        for (k, b) in blocks.iter().enumerate() {
+            let g = group(find(&mut parent, b.idx[0]), &mut groups);
+            groups[g].2.push(k);
+        }
+        for (r, &(i, _)) in tv.rows.iter().enumerate() {
+            let g = group(find(&mut parent, i), &mut groups);
+            groups[g].1.push(r);
+        }
+        let mut split = TvSplit::default();
+        let (mut hard_rows, mut hard_blocks) = (Vec::new(), Vec::new());
+        for (_, rows, bl) in groups {
+            let pinned = bl
+                .iter()
+                .all(|&k| blocks[k].idx.len() == 1 && blocks[k].coord.is_none());
+            if rows.is_empty() || pinned {
+                split.free.extend(bl);
+            } else if let Some(pair) = TvPair::of(blocks, tv, &rows, &bl) {
+                split.pairs.push(pair);
+            } else {
+                hard_rows.extend(rows.iter().map(|&r| tv.rows[r]));
+                hard_blocks.extend(bl);
+            }
+        }
+        if !hard_rows.is_empty() {
+            let rows = TvRows {
+                t: tv.t,
+                inv_dtau: tv.inv_dtau.clone(),
+                rows: hard_rows,
+            };
+            split.hard = Some((rows, hard_blocks));
+        }
+        split
+    }
+}
+
+impl TvPair {
+    /// The pair of `rows` if their blocks `bl` are {p_m, q_m}, one at each time, with c = 0 and one box.
+    fn of(blocks: &[Block], tv: &TvRows, rows: &[usize], bl: &[usize]) -> Option<TvPair> {
+        let ([rp, rq], t) = (rows, tv.t) else {
+            return None;
+        };
+        let (p, q) = (tv.rows[*rp], tv.rows[*rq]);
+        let b0 = &blocks[*bl.first()?];
+        let mut at = vec![usize::MAX; t];
+        for &k in bl {
+            let b = &blocks[k];
+            if b.coord.is_some() || b.c != 0.0 || b.idx.len() != 2 || b.lo != b0.lo || b.hi != b0.hi
+            {
+                return None;
+            }
+            let m = b
+                .idx
+                .iter()
+                .map(|&i| i.wrapping_sub(p.0))
+                .find(|&m| m < t)?;
+            let mut want = [p.0 + m, q.0 + m];
+            let mut have = [b.idx[0], b.idx[1]];
+            want.sort_unstable();
+            have.sort_unstable();
+            if want != have || at[m] != usize::MAX {
+                return None;
+            }
+            at[m] = k;
+        }
+        if at.contains(&usize::MAX) {
+            return None;
+        }
+        Some(TvPair {
+            p,
+            q,
+            lo: b0.lo.max(1.0 - b0.hi),
+            hi: b0.hi.min(1.0 - b0.lo),
+            blocks: at,
+        })
+    }
 }
 
 /// Scratch space of one evaluation; one per thread.
@@ -272,6 +412,7 @@ impl SmoothObjective {
             upper,
             l1,
             tv: None,
+            split: None,
         };
         Ok(s)
     }
@@ -397,11 +538,13 @@ impl SmoothObjective {
             return Cow::Borrowed(&self.domain);
         }
         let mut d = self.domain.clone();
-        d.tv = Some(TvRows {
+        let tv = TvRows {
             t,
             inv_dtau: self.dtau.iter().map(|v| 1.0 / v).collect(),
             rows,
-        });
+        };
+        d.split = Some(TvSplit::new(&d.blocks, &tv, d.lower.len()));
+        d.tv = Some(tv);
         Cow::Owned(d)
     }
 
@@ -873,6 +1016,7 @@ impl Domain {
             upper,
             l1,
             tv: None,
+            split: None,
         }
     }
 
@@ -951,53 +1095,110 @@ impl Domain {
     }
 
     /// out = argmin ½‖y − v‖² + step·h(y) over the blocks (the projection when h = 0). With the L1 variation and
-    /// step > 0, by `tv::prox_tv` around the block prox, warm-started from `ws.tv_state`.
+    /// step > 0, by groups (`TvSplit`, R113): the free blocks projected, the pairs by `tv1d`, the rest by
+    /// `tv::prox_tv` around their blocks' prox, warm-started from `ws.tv_state`.
     pub fn prox(&self, v: &[f64], step: f64, out: &mut [f64], ws: &mut SmoothWorkspace) {
-        let Some(tv) = self.tv.as_ref().filter(|_| step > 0.0) else {
+        let (Some(tv), Some(split)) =
+            (self.tv.as_ref().filter(|_| step > 0.0), self.split.as_ref())
+        else {
             return self.prox_blocks(v, step, out, ws);
         };
+        for &k in &split.free {
+            self.prox_block(&self.blocks[k], v, step, out, ws);
+        }
+        let t = tv.t;
+        let (mut u, mut w, mut y) = (vec![0.0; t], vec![0.0; t - 1], vec![0.0; t]);
+        for pr in &split.pairs {
+            let (p, q) = (pr.p.0, pr.q.0);
+            for m in 0..t {
+                u[m] = 0.5 * (v[p + m] - v[q + m] + 1.0);
+            }
+            for m in 0..t - 1 {
+                w[m] = 0.5 * step * (pr.p.1 + pr.q.1) * tv.inv_dtau[m];
+            }
+            tv1d(&u, &w, &mut y);
+            for m in 0..t {
+                // (y_p, 1 − y_p) through the block's projection: its sum to the ulp, as at every block
+                let b = &self.blocks[pr.blocks[m]];
+                let yp = y[m].clamp(pr.lo, pr.hi);
+                ws.vbuf.clear();
+                ws.vbuf.extend(
+                    b.idx
+                        .iter()
+                        .map(|&i| if i == p + m { yp } else { 1.0 - yp }),
+                );
+                ws.xbuf.clear();
+                ws.xbuf.resize(2, 0.0);
+                prox_project_with(&ws.vbuf, b.lo, b.hi, 0.0, &mut ws.xbuf, &mut ws.scratch);
+                for (&i, &x) in b.idx.iter().zip(&ws.xbuf) {
+                    out[i] = x;
+                }
+            }
+        }
+        let Some((rows, hard)) = &split.hard else {
+            return;
+        };
         let mut state = std::mem::take(&mut ws.tv_state);
-        if state.u.len() != tv.rows.len() * (tv.t - 1) {
+        if state.u.len() != rows.rows.len() * (t - 1) {
             state.u.clear();
         }
+        let mut xu = out.to_vec();
         let cell = RefCell::new(&mut *ws);
         prox_tv(
             v,
             step,
-            tv,
+            rows,
             step,
-            &|z, s, y| self.prox_blocks(z, s, y, &mut cell.borrow_mut()),
+            &|z, s, y| {
+                for &k in hard {
+                    self.prox_block(&self.blocks[k], z, s, y, &mut cell.borrow_mut());
+                }
+            },
             &|x| self.h_l1(x),
             TV_TOL_REL * SPG_PG_TOL * self.scale.max(1.0),
             TV_MAXITER,
             &mut state,
-            out,
+            &mut xu,
         );
         ws.tv_state = state;
+        for &k in hard {
+            for &i in &self.blocks[k].idx {
+                out[i] = xu[i];
+            }
+        }
     }
 
     /// The prox of the blocks alone: argmin ½‖y − v‖² + step·Σ cᵢ |yᵢ| over the blocks.
     fn prox_blocks(&self, v: &[f64], step: f64, out: &mut [f64], ws: &mut SmoothWorkspace) {
         for b in &self.blocks {
-            ws.vbuf.clear();
-            ws.vbuf.extend(b.idx.iter().map(|&i| v[i]));
-            ws.xbuf.clear();
-            ws.xbuf.resize(b.idx.len(), 0.0);
-            if let Some(cd) = &b.coord {
-                prox_shift(
-                    &ws.vbuf,
-                    &cd.lo,
-                    &cd.hi,
-                    cd.sum,
-                    &cd.kinks,
-                    step * b.c,
-                    &mut ws.xbuf,
-                );
-                for (&i, &y) in b.idx.iter().zip(&ws.xbuf) {
-                    out[i] = y;
-                }
-                continue;
-            }
+            self.prox_block(b, v, step, out, ws);
+        }
+    }
+
+    /// `prox_blocks` for one block: its entries of `out` from those of `v`.
+    fn prox_block(
+        &self,
+        b: &Block,
+        v: &[f64],
+        step: f64,
+        out: &mut [f64],
+        ws: &mut SmoothWorkspace,
+    ) {
+        ws.vbuf.clear();
+        ws.vbuf.extend(b.idx.iter().map(|&i| v[i]));
+        ws.xbuf.clear();
+        ws.xbuf.resize(b.idx.len(), 0.0);
+        if let Some(cd) = &b.coord {
+            prox_shift(
+                &ws.vbuf,
+                &cd.lo,
+                &cd.hi,
+                cd.sum,
+                &cd.kinks,
+                step * b.c,
+                &mut ws.xbuf,
+            );
+        } else {
             prox_project_with(
                 &ws.vbuf,
                 b.lo,
@@ -1006,9 +1207,9 @@ impl Domain {
                 &mut ws.xbuf,
                 &mut ws.scratch,
             );
-            for (&i, &y) in b.idx.iter().zip(&ws.xbuf) {
-                out[i] = y;
-            }
+        }
+        for (&i, &y) in b.idx.iter().zip(&ws.xbuf) {
+            out[i] = y;
         }
     }
 }

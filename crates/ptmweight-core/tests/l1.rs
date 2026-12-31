@@ -370,3 +370,72 @@ fn l1_solve_ends_when_no_round_moves_x() {
         r.iterations
     );
 }
+
+/// R113: the prox of the L1 domain by groups (blocks pinned or uncoupled, pairs exactly by `tv1d`, the rest by
+/// Chambolle–Pock) equals the joint Chambolle–Pock prox over all rows, run to 1e-13, on the TFOpt 2-D fixture's
+/// domain (one pinned row, three β pairs, two α triples with c|θ|), at steps from 1e-3 to 2e4.
+#[test]
+fn l1_prox_by_groups_equals_the_joint_prox() {
+    use ptmweight_core::rng::SplitMix;
+    use ptmweight_core::smooth::project::{prox_project_with, Scratch};
+    use ptmweight_core::smooth::tv::{prox_tv, TvState};
+    let (so, mut sw, lam, x0) = tfopt_2d_l1_start("tfopt/l1_stall_start.txt");
+    let mut worst = 0.0f64;
+    for (case, lam) in [lam, (7.05e-3, 8.0e-3), (1e-4, 1e-1)]
+        .into_iter()
+        .enumerate()
+    {
+        let dom = so.domain_for(lam);
+        let tv = dom.tv().unwrap().clone();
+        let primal = |z: &[f64], s: f64, y: &mut [f64]| {
+            let mut scratch = Scratch::default();
+            for b in dom.blocks() {
+                let v: Vec<f64> = b.idx.iter().map(|&i| z[i]).collect();
+                let mut x = vec![0.0; v.len()];
+                prox_project_with(&v, b.lo, b.hi, s * b.c, &mut x, &mut scratch);
+                for (&i, &xi) in b.idx.iter().zip(&x) {
+                    y[i] = xi;
+                }
+            }
+        };
+        let hval = |x: &[f64]| {
+            dom.blocks()
+                .iter()
+                .map(|b| b.c * b.idx.iter().map(|&i| x[i].abs()).sum::<f64>())
+                .sum::<f64>()
+        };
+        for k in 0..12u64 {
+            let mut r = SplitMix::new(k, [12, case as u64, 0, 0]);
+            let step = 10f64.powf(r.range(-3.0, 4.3));
+            let v: Vec<f64> = x0
+                .iter()
+                .map(|&x| x + step * 1e-3 * r.range(-1.0, 1.0))
+                .collect();
+            let mut got = vec![0.0; v.len()];
+            dom.prox(&v, step, &mut got, &mut sw);
+            let mut want = vec![0.0; v.len()];
+            prox_tv(
+                &v,
+                step,
+                &tv,
+                step,
+                &primal,
+                &hval,
+                1e-13,
+                2_000_000,
+                &mut TvState::default(),
+                &mut want,
+            );
+            let err = got
+                .iter()
+                .zip(&want)
+                .fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+            worst = worst.max(err / step.max(1.0));
+            assert!(
+                err <= 1e-9 * step.max(1.0),
+                "λ {lam:?}, step {step:e}: {err:e}"
+            );
+        }
+    }
+    println!("worst |Δ|/max(1, step): {worst:e}");
+}

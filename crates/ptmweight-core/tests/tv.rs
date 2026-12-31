@@ -232,3 +232,77 @@ fn tv_value_is_the_weighted_variation() {
         assert!((got - want).abs() <= 1e-12 * want.max(1.0), "{got} {want}");
     }
 }
+
+/// R113: `tv1d`, the exact prox of a weighted 1-D total variation, argmin ½Σ(yₘ − uₘ)² + Σ wₘ|yₘ₊₁ − yₘ|, checked
+/// by its optimality conditions: zₘ = Σ_{i≤m}(uᵢ − yᵢ) satisfies |zₘ| ≤ wₘ, zₘ = −wₘ·sign(yₘ₊₁ − yₘ) where y jumps,
+/// and Σ(u − y) = 0. Rows of 1 to 30 times, weights with zeros, ties in u.
+#[test]
+fn tv1d_meets_its_optimality_conditions() {
+    use ptmweight_core::smooth::tv::tv1d;
+    for seed in 0..2000u64 {
+        let mut r = SplitMix::new(seed, [11, 0, 0, 0]);
+        let n = pick(&mut r, 1, 30);
+        let scale = 10f64.powf(r.range(-3.0, 3.0));
+        let u: Vec<f64> = (0..n)
+            .map(|_| {
+                if r.uniform() < 0.2 {
+                    scale
+                } else {
+                    scale * r.range(-2.0, 2.0)
+                }
+            })
+            .collect();
+        let w: Vec<f64> = (0..n.saturating_sub(1))
+            .map(|_| {
+                if r.uniform() < 0.15 {
+                    0.0
+                } else {
+                    scale * r.range(0.0, 1.5)
+                }
+            })
+            .collect();
+        let mut y = vec![0.0; n];
+        tv1d(&u, &w, &mut y);
+        let tol = 1e-12 * scale * n as f64;
+        let mut z = 0.0;
+        for m in 0..n {
+            z += u[m] - y[m];
+            if m + 1 == n {
+                assert!(z.abs() <= tol, "seed {seed}: Σ(u − y) = {z:e}");
+                break;
+            }
+            assert!(
+                z.abs() <= w[m] + tol,
+                "seed {seed}, m {m}: |z| {z:e} > w {:e}",
+                w[m]
+            );
+            let dy = y[m + 1] - y[m];
+            if dy.abs() > tol {
+                assert!(
+                    (z + w[m] * dy.signum()).abs() <= tol,
+                    "seed {seed}, m {m}: jump {dy:e} with z {z:e}, w {:e}",
+                    w[m]
+                );
+            }
+        }
+    }
+}
+
+/// R113: weights far above the data (the λ_max bisection's 1e10) fuse every difference: y is the mean of u to the
+/// rounding of u, not of w.
+#[test]
+fn tv1d_with_huge_weights_is_the_mean() {
+    use ptmweight_core::smooth::tv::tv1d;
+    for seed in 0..200u64 {
+        let mut r = SplitMix::new(seed, [13, 0, 0, 0]);
+        let n = pick(&mut r, 2, 20);
+        let u: Vec<f64> = (0..n).map(|_| r.range(-1.0, 1.0)).collect();
+        let w: Vec<f64> = (0..n - 1).map(|_| 1e10 * r.range(0.5, 2.0)).collect();
+        let mut y = vec![0.0; n];
+        tv1d(&u, &w, &mut y);
+        let mean = u.iter().sum::<f64>() / n as f64;
+        for &v in &y {
+            assert!((v - mean).abs() <= 1e-14, "seed {seed}: {v} vs mean {mean}");
+        }
+    }
+}

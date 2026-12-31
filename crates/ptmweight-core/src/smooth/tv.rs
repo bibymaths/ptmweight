@@ -201,3 +201,75 @@ pub fn tv_value(x: &[f64], tv: &TvRows) -> f64 {
         })
         .sum()
 }
+
+/// The exact prox of a weighted 1-D total variation: y = argmin ½Σ(yₘ − uₘ)² + Σ wₘ|yₘ₊₁ − yₘ| (w ≥ 0, one entry
+/// fewer than u), into `y` (R113). Dynamic programming (Johnson 2013, with a weight per difference): with
+/// Dₘ(b) = b − uₘ + Cₘ₋₁(b) the derivative of the cost of y₀..yₘ at yₘ = b (C₋₁ = 0), Cₘ = clip(Dₘ, −wₘ, wₘ) is
+/// that of the message to yₘ₊₁; Dₘ is piecewise linear with slope ≥ 1, Cₘ is kept as its knots and values. Back:
+/// yₙ₋₁ solves Dₙ₋₁ = 0 and yₘ = clip(yₘ₊₁, bₘ⁻, bₘ⁺), Dₘ(bₘ±) = ±wₘ. O(n²) for the few times of a series.
+pub fn tv1d(u: &[f64], w: &[f64], y: &mut [f64]) {
+    let n = u.len();
+    debug_assert!(w.len() + 1 == n.max(1) && y.len() == n);
+    if n == 0 {
+        return;
+    }
+    // b with D(b) = b − ui + C(b) = c; C flat left of its first knot and right of its last (D's slope is 1 there)
+    fn root(k: &[f64], v: &[f64], ui: f64, c: f64) -> f64 {
+        if k.is_empty() {
+            return ui + c;
+        }
+        let d = |j: usize| k[j] - ui + v[j];
+        let last = k.len() - 1;
+        if c <= d(0) {
+            return k[0] + (c - d(0));
+        }
+        if c >= d(last) {
+            return k[last] + (c - d(last));
+        }
+        let mut j = 0;
+        while d(j + 1) < c {
+            j += 1;
+        }
+        let (d0, d1) = (d(j), d(j + 1));
+        if d1 == d0 {
+            k[j]
+        } else {
+            (k[j] + (c - d0) * (k[j + 1] - k[j]) / (d1 - d0)).clamp(k[j], k[j + 1])
+        }
+    }
+    // y stays in [min u, max u], so |Σ_{i≤m}(uᵢ − yᵢ)| ≤ n·R (R = max u − min u): a weight above 2nR has its bound
+    // inactive, and capping it there changes no optimality condition while keeping every value of the size of u
+    // (weights of 1e10 lost the solution to the rounding of w)
+    let (umin, umax) = u
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &x| {
+            (a.min(x), b.max(x))
+        });
+    let cap = 2.0 * n as f64 * (umax - umin);
+    let w: Vec<f64> = w.iter().map(|&x| x.min(cap)).collect();
+    let (mut lo, mut hi) = (vec![0.0; n - 1], vec![0.0; n - 1]);
+    let (mut k, mut v, mut nk, mut nv): (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for m in 0..n - 1 {
+        let (bm, bp) = (root(&k, &v, u[m], -w[m]), root(&k, &v, u[m], w[m]));
+        (lo[m], hi[m]) = (bm, bp.max(bm));
+        nk.clear();
+        nv.clear();
+        nk.push(bm);
+        nv.push(-w[m]);
+        for (&kj, &vj) in k.iter().zip(&v) {
+            if kj > bm && kj < bp {
+                nk.push(kj);
+                nv.push((kj - u[m] + vj).clamp(-w[m], w[m]));
+            }
+        }
+        nk.push(bp.max(bm));
+        nv.push(w[m]);
+        core::mem::swap(&mut k, &mut nk);
+        core::mem::swap(&mut v, &mut nv);
+    }
+    y[n - 1] = root(&k, &v, u[n - 1], 0.0);
+    for m in (0..n - 1).rev() {
+        y[m] = y[m + 1].clamp(lo[m], hi[m]);
+    }
+}

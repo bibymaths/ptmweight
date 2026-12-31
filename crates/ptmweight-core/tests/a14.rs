@@ -395,6 +395,15 @@ fn gate_a14_l1() {
     run_a14("weight_time_variation = \"l1\"\n", "a14_scale_free_l1.json");
 }
 
+/// A14-L1 with `weight_time_numerics = "refined"` (R107, R114), its own result file.
+#[test]
+fn gate_a14_refined_l1() {
+    run_a14(
+        "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\n",
+        "a14_scale_free_refined_l1.json",
+    );
+}
+
 fn run_a14(mode: &str, file: &str) {
     let mut rows = Vec::new();
     let mut fails = Vec::new();

@@ -202,6 +202,16 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R114 (A14-L1's TFOpt 1-D data ×10 fail, investigated 2026-12-31): not static-solve accuracy, as in L2 (Δu 1.5e-6),
+  but two local minima of Φ_λ, as in R107 (3). Both paths solve λ̂ = 0.96033 exactly; run 1 lands at u = 0.9725,
+  run 2 (data ×10) at u = 0.768, Φ 2.3% lower. The jump makes run 2's path bisect there, so from that point the
+  two point lists pair different λ̂ (121 points over tolerance). At the four λ̂ both runs hold, Φ differs by 1.8-4.3%,
+  three times lower in run 2 and once in run 1: the standard path keeps whichever branch its warm start finds. The
+  same variant under `weight_time_numerics = "refined"` (which keeps the lower minimum, R107) passes: 0 points
+  over tolerance, |Δu| 1.4e-8, |Δv| 2.4e-8 (probe, not a gate run). Ruling: recorded, no change; standard stays as
+  R108 decided (default, A14 standard fail). Refined A14-L1 not yet run as a gate (its two TFOpt 2-D loss-0 fronts
+  took 3 h 41 min in the standard run). Cost if wrong: standard L1 fronts can report a point 2-4% above the lower
+  minimum at the same λ.
 - R111 (L1 endgame, owner 2026-12-31: "all three", options 1 → 2 → 3, the prox solver replaced included): the
   A9-L1 fails and the 5 h 53 min TFOpt 2-D front had one cause, starts that reach their minimum and cannot
   certify it. Profiled (callgrind, timing probe; AMD EPYC 7451): 99% of a solve is the prox. Replayed start

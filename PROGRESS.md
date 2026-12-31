@@ -212,6 +212,11 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   R108 decided (default, A14 standard fail). Refined A14-L1 not yet run as a gate (its two TFOpt 2-D loss-0 fronts
   took 3 h 41 min in the standard run). Cost if wrong: standard L1 fronts can report a point 2-4% above the lower
   minimum at the same λ.
+- 2026-12-31 19:35 CET, owner: refined A14-L1 and A8-L1 stopped. Refined A14-L1 was at 11 of 12 variants (the
+  tfopt 2-D data ×10, loss 0 variant unfinished): 10 pass, tfopt 2-D time ×3 has 18 of 2498 points over tolerance
+  (|Δv| 1.9e-3, not investigated). A8-L1 had run 8 h 38 min without printing. Both `not run` in GATES; to finish,
+  rerun their commands (GATES), and look at the 18 points first. The tfopt 2-D loss-0 fronts (about 1 h 50 min
+  each) are the slow part of both and have not been profiled (R111-R113 profiled the default loss).
 - R111 (L1 endgame, owner 2026-12-31: "all three", options 1 → 2 → 3, the prox solver replaced included): the
   A9-L1 fails and the 5 h 53 min TFOpt 2-D front had one cause, starts that reach their minimum and cannot
   certify it. Profiled (callgrind, timing probe; AMD EPYC 7451): 99% of a solve is the prox. Replayed start

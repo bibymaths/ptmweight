@@ -268,11 +268,15 @@ pub fn solve_phi(
 }
 
 /// L1 variation: SPG runs of L1_SPG_CHUNK iterations (with the shift step, `smooth_solve`) alternated with the
-/// fused-group Newton step (`smooth::fused`) until SPG's KKT test passes or `max_iter` iterations of all are spent.
+/// fused-group Newton step (`smooth::fused`) until SPG's KKT test passes, `max_iter` iterations of all are spent, or
+/// `L1_STILL_ROUNDS` rounds in a row leave x unchanged.
 /// The verdict is always SPG's test, at the last point. Measured on the TFOpt 2-D fixture's points (AMD EPYC 7451):
 /// runs of 200 → 2.6-11 s a point, 50 → 1.0-6.9 s, 20 → 1.1-3.4 s (SPG identifies the structure in a few
 /// iterations; each costs a prox).
 pub const L1_SPG_CHUNK: usize = 20;
+/// In L1, the solve ends after this many rounds in a row (an SPG run and a Newton step each) that leave x the same
+/// to the bit: later rounds repeat them (R112).
+pub const L1_STILL_ROUNDS: usize = 10;
 
 fn solve_l1(
     so: &SmoothObjective,
@@ -284,7 +288,7 @@ fn solve_l1(
     sw: &mut SmoothWorkspace,
 ) -> SpgResult {
     let mut x = x0.to_vec();
-    let (mut total, mut newton, mut evaluations) = (0, 0, 0);
+    let (mut total, mut newton, mut evaluations, mut still) = (0, 0, 0, 0);
     loop {
         let budget = L1_SPG_CHUNK.min(max_iter - total);
         let mut r = smooth_solve(so, dom, &x, so.merit(lam), budget, stop, sw);
@@ -311,12 +315,18 @@ fn solve_l1(
         newton += f.iterations;
         total += f.iterations.max(1);
         evaluations += f.evaluations;
+        let same = f.x.iter().zip(&x).all(|(a, b)| a.to_bits() == b.to_bits());
+        still = if same { still + 1 } else { 0 };
         x = f.x;
-        if f.converged || total >= max_iter {
-            // the verdict at x: SPG's test (no iteration)
+        if f.converged || total >= max_iter || still >= L1_STILL_ROUNDS {
+            // the verdict at x: SPG's test (no iteration); rounds that no longer move x end as a failed line search
             let mut r = smooth_solve(so, dom, &x, so.merit(lam), 0, stop, sw);
             if r.status != SpgStatus::Converged {
-                r.status = SpgStatus::MaxIter;
+                r.status = if still >= L1_STILL_ROUNDS {
+                    SpgStatus::LineSearch
+                } else {
+                    SpgStatus::MaxIter
+                };
             }
             r.iterations = total;
             r.evaluations += evaluations;

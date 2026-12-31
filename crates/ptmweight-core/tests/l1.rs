@@ -282,20 +282,20 @@ fn l1_solve_at_the_low_end_converges_by_the_fused_newton_step() {
     assert!(pg <= tol, "{pg:e} > {tol:e}");
 }
 
-/// R111: a start of the TFOpt 2-D L1 front (λ̂ = (0.001, 1.0), start 4) whose SPG run reaches pg 3.8e-10 against
-/// 1.1e-10 in about 270 iterations and then cannot move: SPG's predicted decrease (about 1e-14) is below the rounding
-/// of its prox at that step, and the fused Newton step's Armijo test cannot see a decrease of that size either. The
-/// full Newton step reaches pg ≈ 1e-12 with Φ higher by 3e-12 relative. Before R111 the start ran to SPG_MAXITER
-/// (100 000 iterations, about an hour); with the step accepted on its pg (Φ within `SELECT_REL`) it converges.
-#[test]
-fn l1_stalled_start_converges_by_the_newton_step_on_its_pg() {
+/// The TFOpt 2-D L1 fixture with the front's scales, and a start captured from its front (λ and x₀ as bits).
+fn tfopt_2d_l1_start(
+    file: &str,
+) -> (
+    SmoothObjective,
+    ptmweight_core::smooth::objective::SmoothWorkspace,
+    (f64, f64),
+    Vec<f64>,
+) {
     use ptmweight_core::config::TfoptConfig;
     use ptmweight_core::inputs::tfopt;
     use ptmweight_core::presets::tfopt_fit;
-    use ptmweight_core::smooth::front::SELECT_REL;
     use ptmweight_core::smooth::scale::scales;
-    use ptmweight_core::smooth::shift::{refine_static, solve_phi};
-    use ptmweight_core::smooth::spg::SpgStatus;
+    use ptmweight_core::smooth::shift::refine_static;
     use ptmweight_core::solve::solve_static;
     let text = "input1 = \"input1.csv\"\ninput3 = \"input3.csv\"\nnetwork = \"network\"\ntime_unit = \"min\"\n\
                 value_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n\
@@ -315,12 +315,25 @@ fn l1_stalled_start_converges_by_the_newton_step_on_its_pg() {
         .map(|p| xt[so.index_at(p, 0)])
         .collect();
     so.set_scales(scales(&so, &th));
-    let text = std::fs::read_to_string(fixtures().join("tfopt/l1_stall_start.txt")).unwrap();
+    let text = std::fs::read_to_string(fixtures().join(file)).unwrap();
     let mut lines = text.lines().filter(|l| !l.starts_with('#'));
     let bits = |s: &str| f64::from_bits(u64::from_str_radix(s, 16).unwrap());
     let lam: Vec<f64> = lines.next().unwrap().split(' ').map(bits).collect();
-    let lam = (lam[0], lam[1]);
     let x0: Vec<f64> = lines.next().unwrap().split(',').map(bits).collect();
+    (so, sw, (lam[0], lam[1]), x0)
+}
+
+/// R111: a start of the TFOpt 2-D L1 front (λ̂ = (0.001, 1.0), start 4) whose SPG run reaches pg 3.8e-10 against
+/// 1.1e-10 in about 270 iterations and then cannot move: SPG's predicted decrease (about 1e-14) is below the rounding
+/// of its prox at that step, and the fused Newton step's Armijo test cannot see a decrease of that size either. The
+/// full Newton step reaches pg ≈ 1e-12 with Φ higher by 3e-12 relative. Before R111 the start ran to SPG_MAXITER
+/// (100 000 iterations, about an hour); with the step accepted on its pg (Φ within `SELECT_REL`) it converges.
+#[test]
+fn l1_stalled_start_converges_by_the_newton_step_on_its_pg() {
+    use ptmweight_core::smooth::front::SELECT_REL;
+    use ptmweight_core::smooth::shift::solve_phi;
+    use ptmweight_core::smooth::spg::SpgStatus;
+    let (so, mut sw, lam, x0) = tfopt_2d_l1_start("tfopt/l1_stall_start.txt");
     let r = solve_phi(&so, &x0, lam, 3000, None, &mut sw);
     assert_eq!(
         r.status,
@@ -336,5 +349,24 @@ fn l1_stalled_start_converges_by_the_newton_step_on_its_pg() {
     assert!(
         (phi - 0.201_738_730_833_56).abs() <= SELECT_REL * phi,
         "Φ {phi}"
+    );
+}
+
+/// R112: a start of the same front (λ = (7.05e-3, 8.0e-3), start 3) where, from about its 20th round, neither the
+/// SPG run nor the Newton step moves x by a bit (pg 9.447e-11 against 9.444e-11): every later round repeats it. It
+/// ran to SPG_MAXITER; the solve now ends after `L1_STILL_ROUNDS` such rounds with SPG's verdict at x.
+#[test]
+fn l1_solve_ends_when_no_round_moves_x() {
+    use ptmweight_core::smooth::shift::{solve_phi, L1_SPG_CHUNK, L1_STILL_ROUNDS};
+    use ptmweight_core::smooth::spg::SpgStatus;
+    let (so, mut sw, lam, x0) = tfopt_2d_l1_start("tfopt/l1_still_start.txt");
+    let r = solve_phi(&so, &x0, lam, 3000, None, &mut sw);
+    let (pg, tol) = so.kkt(&r.x, lam, &mut sw);
+    assert!(pg > tol, "converged: {pg:e} <= {tol:e}");
+    assert_ne!(r.status, SpgStatus::Converged);
+    assert!(
+        r.iterations <= 40 * (L1_SPG_CHUNK + 1) + L1_STILL_ROUNDS * (L1_SPG_CHUNK + 1),
+        "{} iterations",
+        r.iterations
     );
 }

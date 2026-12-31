@@ -14,8 +14,12 @@
 //! the least-norm solution, z ∈ null(A) by conjugate gradients on P∇²F_fit P (P = I − Aᵀ(AAᵀ)⁻¹A, one Cholesky per
 //! group of entries tied by the equalities; rows dependent on others dropped). Negative curvature: z = −P∇Φ. The arc
 //! x(s) = P_C(x + s·d), s = 1, ½, …, is accepted at the Armijo decrease of Φ (`delta`, the variation included).
+//! Near the end that decrease (about pg·|d|) falls below what Φ resolves, and Armijo rejects good steps: so the full
+//! step is also accepted when it at least halves pg (`NF_PROGRESS`) with Φ at most `SELECT_REL`·|Φ| above its value
+//! at x, i.e. a point of the same minimum to the resolution starts are compared at (R85, R111).
 //!
 //! The step only proposes points: the solve's verdict stays SPG's KKT test (`pg_test`), at the prox's accuracy.
+use crate::smooth::front::SELECT_REL;
 use crate::smooth::newton::{hess_vec, PN_ARMIJO, PN_EPS, PN_MAX_HALVING};
 use crate::smooth::objective::{Domain, SmoothObjective, SmoothWorkspace};
 use crate::smooth::spg::{pg_test, Stop};
@@ -237,10 +241,11 @@ pub fn fused_newton(
     let (lo, hi, c) = (dom.lower(), dom.upper(), dom.l1_weights());
     let mut x = x0.to_vec();
     let mut g = vec![0.0; n];
-    so.eval(&x, lam, Some(&mut g), sw);
+    let mut phi = so.eval(&x, lam, Some(&mut g), sw).phi;
     let mut evaluations = 1;
     let (mut buf, mut px) = (vec![0.0; n], vec![0.0; n]);
     let (mut xp, mut gp, mut gm) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+    let (mut gs, mut bs, mut ps) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
     let mut it = 0;
     let mut pg_prev = f64::INFINITY;
     loop {
@@ -367,7 +372,7 @@ pub fn fused_newton(
         }
         let d: Vec<f64> = (0..n).map(|i| d0[i] + z[i]).collect();
         // the projected Armijo arc on Φ (the variation included)
-        let (mut s, mut accepted) = (1.0, false);
+        let (mut s, mut accepted, mut accepted_on_pg) = (1.0, false, false);
         let (mut xs, mut step) = (vec![0.0; n], vec![0.0; n]);
         for _ in 0..PN_MAX_HALVING {
             for i in 0..n {
@@ -385,9 +390,26 @@ pub fn fused_newton(
                 accepted = true;
                 break;
             }
+            // the full step on its pg (R111): Φ within SELECT_REL, pg at least halved
+            if s == 1.0 && dv <= SELECT_REL * phi.abs() {
+                so.eval(&xs, lam, Some(&mut gs), sw);
+                evaluations += 1;
+                let (pg_s, _) = pg_test(dom, &xs, &gs, &mut bs, &mut ps, sw);
+                if pg_s <= NF_PROGRESS * pg {
+                    accepted_on_pg = true;
+                    break;
+                }
+            }
             s *= 0.5;
         }
         it += 1;
+        if accepted_on_pg {
+            x.copy_from_slice(&xs);
+            g.copy_from_slice(&gs);
+            phi = so.eval(&x, lam, None, sw).phi;
+            evaluations += 1;
+            continue;
+        }
         if !accepted {
             return FusedResult {
                 x,
@@ -397,7 +419,7 @@ pub fn fused_newton(
             };
         }
         x.copy_from_slice(&xs);
-        so.eval(&x, lam, Some(&mut g), sw);
+        phi = so.eval(&x, lam, Some(&mut g), sw).phi;
         evaluations += 1;
     }
 }

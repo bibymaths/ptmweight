@@ -281,3 +281,60 @@ fn l1_solve_at_the_low_end_converges_by_the_fused_newton_step() {
     let (pg, tol) = so.kkt(&r.x, lam, &mut sw);
     assert!(pg <= tol, "{pg:e} > {tol:e}");
 }
+
+/// R111: a start of the TFOpt 2-D L1 front (λ̂ = (0.001, 1.0), start 4) whose SPG run reaches pg 3.8e-10 against
+/// 1.1e-10 in about 270 iterations and then cannot move: SPG's predicted decrease (about 1e-14) is below the rounding
+/// of its prox at that step, and the fused Newton step's Armijo test cannot see a decrease of that size either. The
+/// full Newton step reaches pg ≈ 1e-12 with Φ higher by 3e-12 relative. Before R111 the start ran to SPG_MAXITER
+/// (100 000 iterations, about an hour); with the step accepted on its pg (Φ within `SELECT_REL`) it converges.
+#[test]
+fn l1_stalled_start_converges_by_the_newton_step_on_its_pg() {
+    use ptmweight_core::config::TfoptConfig;
+    use ptmweight_core::inputs::tfopt;
+    use ptmweight_core::presets::tfopt_fit;
+    use ptmweight_core::smooth::front::SELECT_REL;
+    use ptmweight_core::smooth::scale::scales;
+    use ptmweight_core::smooth::shift::{refine_static, solve_phi};
+    use ptmweight_core::smooth::spg::SpgStatus;
+    use ptmweight_core::solve::solve_static;
+    let text = "input1 = \"input1.csv\"\ninput3 = \"input3.csv\"\nnetwork = \"network\"\ntime_unit = \"min\"\n\
+                value_type = \"linear_fc\"\nn_starts = 8\nweight_time_mode = \"smooth\"\n\
+                weight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"\n";
+    let cfg = TfoptConfig::from_toml_table(&text.parse().unwrap())
+        .unwrap()
+        .0;
+    let inputs = tfopt::read_files(&cfg, &fixtures().join("tfopt/smooth_files")).unwrap();
+    let fit = tfopt_fit(&cfg, inputs.layer).unwrap();
+    let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    let mut so =
+        SmoothObjective::new(fit.objective.clone(), &fit.geometry, &cfg.weight_time).unwrap();
+    let mut sw = so.workspace();
+    // the front's scales: from the static point polished by refine_static
+    let (xt, _) = refine_static(&so, &so.tile(&sol.selected().x), &mut sw);
+    let th: Vec<f64> = (0..sol.selected().x.len())
+        .map(|p| xt[so.index_at(p, 0)])
+        .collect();
+    so.set_scales(scales(&so, &th));
+    let text = std::fs::read_to_string(fixtures().join("tfopt/l1_stall_start.txt")).unwrap();
+    let mut lines = text.lines().filter(|l| !l.starts_with('#'));
+    let bits = |s: &str| f64::from_bits(u64::from_str_radix(s, 16).unwrap());
+    let lam: Vec<f64> = lines.next().unwrap().split(' ').map(bits).collect();
+    let lam = (lam[0], lam[1]);
+    let x0: Vec<f64> = lines.next().unwrap().split(',').map(bits).collect();
+    let r = solve_phi(&so, &x0, lam, 3000, None, &mut sw);
+    assert_eq!(
+        r.status,
+        SpgStatus::Converged,
+        "{} iterations, pg {:e}",
+        r.iterations,
+        r.pg
+    );
+    let (pg, tol) = so.kkt(&r.x, lam, &mut sw);
+    assert!(pg <= tol, "{pg:e} > {tol:e}");
+    // the minimum the stalled run sat at (Φ = 0.20173873083356), to within SELECT_REL
+    let phi = so.eval(&r.x, lam, None, &mut sw).phi;
+    assert!(
+        (phi - 0.201_738_730_833_56).abs() <= SELECT_REL * phi,
+        "Φ {phi}"
+    );
+}

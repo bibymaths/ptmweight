@@ -3,6 +3,11 @@
 ## Handoff (2026-12-30 ~22:00 IST; pick up Saturday 2027-01-02, 20:30 IST)
 State: `develop` at the commit after bb73a54 (pushed). Fix 5 (L1 variation) built in full: phases 1-2, the
 no-move stop (R109) and the fused-group Newton step (R110). Open:
+0. **Gate results so far (finished 2026-12-31 07:24 IST):** A7-L1 **pass** (6/6). A9-L1 **fail**: 3 of
+   2499 points of the TFOpt 2-D front. All their starts hit SPG_MAXITER = 100 000, with pg 1.05-5.3× the tolerance.
+   Every other case and point passes. The TFOpt 2-D front took 5 h 53 min (KinOpt 2-D 29 min). GATES rows written;
+   no tolerance touched. Next: reproduce one of the three points alone (λ̂ (0.0, 0.649) is closest) and find
+   why SPG + fused Newton stalls just above the tolerance; the slowness of TFOpt 2-D is the same problem (item 3).
 1. **L1 gates, left running at handoff** on erekose (AMD EPYC 7451), started 19:42 IST on bb73a54 with
    `--nocapture`: `cargo test -p ptmweight-core --release --test smooth gates_a7_a9_l1 -- --exact`, `--test a8
    report_a8_l1`, `--test a14 gate_a14_l1` (PIDs 3027417, 3027356, 3025607). Live logs (scratch, gone after a

@@ -1,0 +1,185 @@
+{
+  "gate": "A7",
+  "numerics": "standard",
+  "variation": "l1",
+  "status": "pass",
+  "cpu": "AMD EPYC 7451 24-Core Processor",
+  "rule": "amendment 10, A7-L1: the lambda = inf point and every point with lambda_hat >= 1 equal the static solution (polished, refine_static) tiled over t bit for bit, F_alpha = F_beta = 0; at lambda_hat = 1 - 1e-3 the solution is not static",
+  "cases": [
+    {
+      "case": "kinopt weight_time_variation = \"l1\"\n",
+      "n_vars": 32,
+      "times": 6,
+      "theta_bits_equal_static_tiled": true,
+      "lambda": "inf",
+      "F_alpha": 0.0,
+      "F_beta": 0.0,
+      "F_fit": 4.640680957736051,
+      "F_static": 4.640680957736051,
+      "F_fit_bits_equal_F_static": true,
+      "static_kkt_passed": true,
+      "l1": {
+        "lambda_max": [
+          0.02651121143053756,
+          0.0
+        ],
+        "points_lambda_hat_ge_1": 2,
+        "of_these_not_static": 0,
+        "at_1_minus_1e-3": {
+          "pg_at_static": 0.00003591673816072394,
+          "tol": 1.3846152525703482e-9,
+          "max_abs_theta_move": 0.00014216736853245922,
+          "F_alpha": 0.0007703897375391378,
+          "F_beta": 0.0
+        }
+      },
+      "pass": true
+    },
+    {
+      "case": "kinopt weight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"",
+      "n_vars": 42,
+      "times": 6,
+      "theta_bits_equal_static_tiled": true,
+      "lambda": "inf",
+      "F_alpha": 0.0,
+      "F_beta": 0.0,
+      "F_fit": 4.640680957736051,
+      "F_static": 4.640680957736051,
+      "F_fit_bits_equal_F_static": true,
+      "static_kkt_passed": true,
+      "l1": {
+        "lambda_max": [
+          0.02651121131843714,
+          0.2153031395062079
+        ],
+        "points_lambda_hat_ge_1": 2,
+        "of_these_not_static": 0,
+        "at_1_minus_1e-3": {
+          "pg_at_static": 0.00032924824862834434,
+          "tol": 1.5364846647592464e-9,
+          "max_abs_theta_move": 0.0002642117672820854,
+          "F_alpha": 0.0,
+          "F_beta": 0.0013860045475437368
+        }
+      },
+      "pass": true
+    },
+    {
+      "case": "kinopt weight_time_variation = \"l1\"\nloss_type = \"base\"\nweight_time_metric = \"linear\"",
+      "n_vars": 32,
+      "times": 6,
+      "theta_bits_equal_static_tiled": true,
+      "lambda": "inf",
+      "F_alpha": 0.0,
+      "F_beta": 0.0,
+      "F_fit": 6.788015119549929,
+      "F_static": 6.788015119549929,
+      "F_fit_bits_equal_F_static": true,
+      "static_kkt_passed": true,
+      "l1": {
+        "lambda_max": [
+          0.12706097006157585,
+          0.0
+        ],
+        "points_lambda_hat_ge_1": 2,
+        "of_these_not_static": 0,
+        "at_1_minus_1e-3": {
+          "pg_at_static": 6.3541714537818095e-6,
+          "tol": 1.1229523600404337e-9,
+          "max_abs_theta_move": 0.000019890840713017108,
+          "F_alpha": 1.9890840712991602e-6,
+          "F_beta": 0.0
+        }
+      },
+      "pass": true
+    },
+    {
+      "case": "tfopt weight_time_variation = \"l1\"\n",
+      "n_vars": 69,
+      "times": 9,
+      "theta_bits_equal_static_tiled": true,
+      "lambda": "inf",
+      "F_alpha": 0.0,
+      "F_beta": 0.0,
+      "F_fit": 0.3152726672521849,
+      "F_static": 0.3152726672521849,
+      "F_fit_bits_equal_F_static": true,
+      "static_kkt_passed": true,
+      "l1": {
+        "lambda_max": [
+          0.007053899624947202,
+          0.0
+        ],
+        "points_lambda_hat_ge_1": 2,
+        "of_these_not_static": 0,
+        "at_1_minus_1e-3": {
+          "pg_at_static": 4.201837435879874e-6,
+          "tol": 2.0494926129823972e-10,
+          "max_abs_theta_move": 0.00031195749119330984,
+          "F_alpha": 0.0018223657085113085,
+          "F_beta": 0.0
+        }
+      },
+      "pass": true
+    },
+    {
+      "case": "tfopt weight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"",
+      "n_vars": 117,
+      "times": 9,
+      "theta_bits_equal_static_tiled": true,
+      "lambda": "inf",
+      "F_alpha": 0.0,
+      "F_beta": 0.0,
+      "F_fit": 0.3152726672521849,
+      "F_static": 0.3152726672521849,
+      "F_fit_bits_equal_F_static": true,
+      "static_kkt_passed": true,
+      "l1": {
+        "lambda_max": [
+          0.00705389981045302,
+          0.012316123089922235
+        ],
+        "points_lambda_hat_ge_1": 2,
+        "of_these_not_static": 0,
+        "at_1_minus_1e-3": {
+          "pg_at_static": 7.336153304948745e-6,
+          "tol": 9.444444977234808e-11,
+          "max_abs_theta_move": 0.0005426058241313966,
+          "F_alpha": 0.00182234189329211,
+          "F_beta": 0.0032593465900452754
+        }
+      },
+      "pass": true
+    },
+    {
+      "case": "tfopt weight_time_variation = \"l1\"\nloss_type = 0\nprediction_transform = \"none\"\nweight_time_metric = \"linear\"",
+      "n_vars": 69,
+      "times": 9,
+      "theta_bits_equal_static_tiled": true,
+      "lambda": "inf",
+      "F_alpha": 0.0,
+      "F_beta": 0.0,
+      "F_fit": 0.31526995592132195,
+      "F_static": 0.31526995592132195,
+      "F_fit_bits_equal_F_static": true,
+      "static_kkt_passed": true,
+      "l1": {
+        "lambda_max": [
+          0.844425838341128,
+          0.0
+        ],
+        "points_lambda_hat_ge_1": 2,
+        "of_these_not_static": 0,
+        "at_1_minus_1e-3": {
+          "pg_at_static": 7.0370869331704e-6,
+          "tol": 2.0495007668818283e-10,
+          "max_abs_theta_move": 0.0009008975603554958,
+          "F_alpha": 0.000019491305863872146,
+          "F_beta": 0.0
+        }
+      },
+      "pass": true
+    }
+  ],
+  "failures": []
+}

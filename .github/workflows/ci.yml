@@ -90,8 +90,6 @@ jobs:
       # The suite five times: an intermittent abort at interpreter exit (after every test passed) was seen here and
       # not on other hosts; a core dump is kept for the next step.
       - run: |
-          sudo sysctl -w kernel.core_pattern="$PWD/core.%p"
-          ulimit -c unlimited
           for i in 1 2 3 4 5; do pytest python/tests; done
       - if: failure()
         run: |

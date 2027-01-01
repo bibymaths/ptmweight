@@ -2,9 +2,14 @@
 name = "ptmweight-core"
 version.workspace = true
 edition.workspace = true
+description = "KinOpt and TFOpt in Rust: kinase-phosphosite and TF-mRNA weights, static and time-resolved"
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["tests/", "benches/"]
 
 [features]
 default = ["std", "native"]

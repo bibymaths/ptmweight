@@ -9,6 +9,9 @@ edition = "2021"
 license = "BSD-3-Clause"
 repository = "https://github.com/bibymaths/ptmweight"
 rust-version = "1.90"
+readme = "README.md"
+keywords = ["phosphoproteomics", "kinase", "transcription-factor", "optimization", "systems-biology"]
+categories = ["science", "mathematics"]
 
 [profile.release]
 opt-level = 3

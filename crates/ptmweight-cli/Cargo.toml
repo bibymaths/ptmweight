@@ -2,14 +2,18 @@
 name = "ptmweight-cli"
 version.workspace = true
 edition.workspace = true
+description = "The ptmweight command line: KinOpt and TFOpt runs (static and time-resolved)"
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories = ["science", "command-line-utilities"]
 [[bin]]
 name = "ptmweight"
 path = "src/main.rs"
 [dependencies]
-ptmweight-core = { path = "../ptmweight-core", features = ["plots"] }
+ptmweight-core = { version = "0.1.0", path = "../ptmweight-core", features = ["plots"] }
 clap = { version = "4", features = ["derive"] }
 indicatif = "0.18"
 rayon = "1"

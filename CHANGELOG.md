@@ -5,6 +5,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-01
+
 ### Added
 
 - L1 time variation (`weight_time_variation = "l1"`): a total-variation penalty on α(t), β(t) (piecewise-constant
@@ -31,3 +33,17 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
   H·v (R116); on 2d388e8 it fails at one flat-minimum point of 2499 (|Δv_α| 1.059e-6 against 1e-6). The default path is
   unchanged.
 - Gates A0-A14 with their commands and results (`GATES.md`). A8 (synthetic recovery) passes on the R104 layer and fails on the R97 one; A14 fails; see there.
+
+### Known limitations
+
+Recorded in `GATES.md`; no tolerance was changed to pass them.
+
+- A14 (scale-free smooth mode) fails on three TFOpt variants (1-D data ×10 from TFOpt's static solve accuracy,
+  2-D time ×3 from different local minima, 2-D data ×10 from a different point count at the cap). All kinopt
+  variants pass.
+- Refined A14 fails at one point of 2499 (TFOpt 2-D data ×10, loss 0): a flat minimum, equal fit, α variation
+  1.059e-6 apart against a 1e-6 floor.
+- A14-L1 fails on the TFOpt variants where two runs reach different local minima.
+- The TFOpt 2-D loss-0 fronts are slow (about 1 h 50 min on an AMD EPYC 7451): starts at the β corner crawl along
+  flat directions.
+- NEON (A4) ran under qemu-aarch64 only; no aarch64 hardware was available.

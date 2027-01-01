@@ -195,7 +195,7 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   iterations, pg 1.5e-8, Φ 2.073529216e-1; Δ also kept between calls, 21 450, pg 2.7e-9, Φ 2.073529356e-1. SPG with
   the current step: pg 8.0e-10, Φ 2.073529163e-1. None reaches the tolerance; the current step stays. The valley
   is curved at a scale far below the step sizes that would cross it in few steps, so a second-order step alone
-  does not help; left for after the release (owner).
+  does not help. What next is the owner's call.
 - R116 (owner 2027-01-01: "exact Hessian-vector product"): ∇²F_fit·v is exact (`SmoothObjective::hess_fit_vec`,
   forward over reverse through the layer; ρ″ and g″ in closed form; the penalties' affine gradient as G(v) − G(0)),
   replacing the central difference (and PN_HV_STEP) in every Newton step and in A9/A14's sensitivity. Test

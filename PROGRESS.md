@@ -1,37 +1,20 @@
 # PROGRESS
 
-## Handoff (2026-12-30 ~22:00 IST; pick up Saturday 2027-01-02, 20:30 IST)
-State: `develop` at the commit after bb73a54 (pushed). Fix 5 (L1 variation) built in full: phases 1-2, the
-no-move stop (R109) and the fused-group Newton step (R110). Open:
-0. **Gate results so far (finished 2026-12-31 07:24 IST):** A7-L1 **pass** (6/6). A9-L1 **fail**: 3 of
-   2499 points of the TFOpt 2-D front. All their starts hit SPG_MAXITER = 100 000, with pg 1.05-5.3× the tolerance.
-   Every other case and point passes. The TFOpt 2-D front took 5 h 53 min (KinOpt 2-D 29 min). GATES rows written;
-   no tolerance touched. Next: reproduce one of the three points alone (λ̂ (0.0, 0.649) is closest) and find
-   why SPG + fused Newton stalls just above the tolerance; the slowness of TFOpt 2-D is the same problem (item 3).
-1. **L1 gates, left running at handoff** on erekose (AMD EPYC 7451), started 19:42 IST on bb73a54 with
-   `--nocapture`: `cargo test -p ptmweight-core --release --test smooth gates_a7_a9_l1 -- --exact`, `--test a8
-   report_a8_l1`, `--test a14 gate_a14_l1` (PIDs 3027417, 3027356, 3025607). Live logs (scratch, gone after a
-   reboot): `/tmp/claude-1009/s/194232162319/scratchpad/g_{a7a9,a8,a14}_l1.log`, each ending in `exit N`. They
-   write `gates/results/a7_smooth_l1.json`, `a9_smooth_kkt_l1.json`, `a8_synthetic_l1.json` and
-   `a14_scale_free_l1.json` (not yet committed). At 2 h 19 min, A14-L1 had 8 of 12 variants, all with 0 over
-   tolerance and 0 failing A9: KinOpt 1-D and 2-D all three; TFOpt 1-D minutes and time ×3. TFOpt 1-D data ×10
-   and TFOpt 2-D were left. A7/A9-L1 and A8-L1 print at the end. If the processes are gone and the files are
-   missing, rerun the three commands, `--nocapture` included.
-2. With the results: check each JSON and log, investigate any fail (rule 5: no tolerance changes). Then add the
-   GATES rows A7-L1, A9-L1, A14-L1 (pass/fail) and A8-L1 (report), with command, result file and wall time.
-   Write R111 with the measured numbers, set the docs/l1-variation.md status, and add the CHANGELOG gate line.
-   Commit, then push only when the owner asks.
-3. If the TFOpt 2-D L1 fronts are too slow, replace the prox solver, per the owner's "measure first" (R110). The
-   evidence so far: TFOpt 2-D starts converge in about 1 700 iterations, about 10 s each; the Chambolle–Pock prox
-   needs about 1 000 iterations a call. Candidate: splitting with the exact chain-TV prox (Condat). The adaptive
-   prox accuracy and the self-tuning step bound were measured and rejected (R110).
-4. Issue #1: once fix 5's gates are in, post a summary comment covering fixes 1-5 and the gate results, and leave
-   the issue open (owner).
-5. Release, the owner's decisions: A14 standard is still `fail` while refined passes (R108); NEON was emulated
-   only (try marvin or arthur); then the version bump, tag and publish, only on the owner's ask.
-6. Proposed to PhosKinTime (via the phoskintime-core session, 2026-12-30), not built: `time_index` in
-   `edge_weights_t` and `regulator_weights_t`, plus `t1`, `time_unit` and an `interpolation` note in
-   manifest.smooth. Built only if the owner decides so here; PhosKinTime falls back without them.
+## Handoff (2027-01-01)
+State: `develop` pushed at 7104061 plus this commit. Fix 5 (L1) built; R111-R113 made the TFOpt 2-D default-loss
+front 24× faster (5 h 53 min → 14.7 min; AMD EPYC 7451). Gates: A7-L1, A9-L1 pass; A14-L1 fail (R114); refined
+A14-L1 and A8-L1 stopped by the owner, `not run`. Open:
+1. Refined A14-L1's 18 over-tolerance points (TFOpt 2-D time ×3), investigated (R115): 17 flat minima, 1 second
+   minimum. Owner's decision on the rule at uncertified points before the rerun.
+2. The TFOpt 2-D loss-0 fronts (about 1 h 50 min each, the slow part of refined A14-L1 and A8-L1): starts at the β
+   corner crawl to SPG_MAXITER along flat directions (R115). A relative zero-curvature stop in CG was measured and
+   does not help. Next: the owner's choice of approach (R115).
+3. Reruns: refined A14-L1, A8-L1 (commands in GATES), after 1 and 2.
+4. Issue #1 summary comment once fix 5's gates are in (owner: leave open).
+5. Release, the owner's: A14 and A14-L1 standard `fail`; NEON on real hardware (marvin or arthur); version, tag,
+   publish.
+6. Proposed to PhosKinTime (2026-12-30), not built: `time_index` in `edge_weights_t` and `regulator_weights_t`,
+   `t1`, `time_unit` and an `interpolation` note in manifest.smooth; built only if the owner decides so.
 
 ## Now
 Task 1 (model and config): `config` (both `RunConfig`s, smooth settings, §0 refusals) and `problem` (padded rows,
@@ -202,6 +185,18 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R115 (investigated 2027-01-01, probes not committed). (a) Refined A14-L1's 18 over-tolerance points (TFOpt 2-D
+  time ×3, the fronts rebuilt in a probe: base 1 068 s, ×3 1 356 s; AMD EPYC 7451): 17 reach the same Φ in both runs to 1e-11 to
+  1e-16 relative with θ 1e-5 to 8e-4 apart, none with certified curvature, so amendment 8 allows no more than 1e-6
+  (their Δv 1e-6 to 3e-5): flat minima, the minimizer not unique. One (λ̂ (0.0087, 0.0045)) is a second minimum,
+  run 2's Φ 1.25e-6 higher (beyond SELECT_REL), another start selected. Not solver failures; the rule at such
+  points is the owner's (rule 5: no change). (b) The loss-0 TFOpt 2-D front: a start at λ (7.05e-9, 1.23e-2),
+  replayed, keeps lowering Φ (2.0735296e-1 at 300 iterations, 2.07352916e-1 at 30 000) with pg 7e-10 against
+  1.1e-10, and hits SPG_MAXITER (about 10 min). Every fused Newton call's CG meets curvature of −1e-10 to −1e-7
+  against a largest 8e-2, the finite-difference H·v's noise: the reduced Hessian is singular to that noise; the
+  steps (|d| up to 31) are accepted at 2⁻⁷ to 2⁻¹⁰ and pg rises 10-100×. Stopping CG at curvature below 1e-9,
+  1e-7 or 1e-5 of the largest: still MaxIter at 20 000 (pg 4.0e-9, 8.9e-9, 1.2e-9; unstopped 2.0e-8), not
+  adopted. A probe of the whole front (first 376 starts): 9 at SPG_MAXITER.
 - R114 (A14-L1's TFOpt 1-D data ×10 fail, investigated 2026-12-31): not static-solve accuracy, as in L2 (Δu 1.5e-6),
   but two local minima of Φ_λ, as in R107 (3). Both paths solve λ̂ = 0.96033 exactly; run 1 lands at u = 0.9725,
   run 2 (data ×10) at u = 0.768, Φ 2.3% lower. The jump makes run 2's path bisect there, so from that point the

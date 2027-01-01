@@ -1,6 +1,6 @@
 # L1 variation (issue #1 fix 5): design for the owner
 
-Status: approved by the owner 2026-12-30 (R108); phases 1 and 2 done, phase 3's fused-group Newton step done (owner, 2026-12-30, R110); the L1 gates to be run. ACCEPTANCE amendment 10 fixes the gates. The spec (§6) and ACCEPTANCE change only
+Status: approved by the owner 2026-12-30 (R108); phases 1 and 2 done, phase 3's fused-group Newton step done (owner, 2026-12-30, R110); the endgame, the no-move stop and the prox by groups done (R111-R113). Gates (GATES.md): A7-L1 and A9-L1 pass; A14-L1 fails on the three TFOpt variants that fail standard A14 (R114); refined A14-L1 and A8-L1 not run to the end. ACCEPTANCE amendment 10 fixes the gates. The spec (§6) and ACCEPTANCE change only
 once the owner accepts this; the tolerances below are proposed, fixed before any measurement.
 
 ## Setting

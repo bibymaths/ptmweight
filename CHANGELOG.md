@@ -9,7 +9,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - L1 time variation (`weight_time_variation = "l1"`): a total-variation penalty on α(t), β(t) (piecewise-constant
   solutions). The prox is exact (accelerated Chambolle–Pock). The λ scale runs to the static point's λ_max. The
-  solve alternates SPG with a Newton step on the fused structure. The L1 gates are being run.
+  solve alternates SPG with a Newton step on the fused structure; the prox is solved by independent groups, pairs
+  exactly. A7-L1 and A9-L1 pass; A14-L1 fails on the TFOpt variants that fail A14; see `GATES.md`.
 - Static mode with the behaviour of KinOpt 0.14.0 and TFOpt 0.4.0: inputs (study folders, separate files, the
   tools' legacy defaults), the objective and its analytic gradient, multistart SLSQP with the tools' starts,
   acceptance and selection, TFOpt's polish, and every table, sheet, analysis and figure of the tools, in their row

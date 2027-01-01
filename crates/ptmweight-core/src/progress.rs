@@ -7,26 +7,44 @@ pub enum ProgressEvent {
     /// A stage begins.
     Stage(Stage),
     /// `done` of `total` multistart starts have finished (in any order: starts run in parallel).
-    Start { done: usize, total: usize },
+    Start {
+        /// How many have finished.
+        done: usize,
+        /// How many there are.
+        total: usize,
+    },
     /// `done` of `total` points of the smooth mode's front have finished.
-    FrontPoint { done: usize, total: usize },
+    FrontPoint {
+        /// How many have finished.
+        done: usize,
+        /// How many there are.
+        total: usize,
+    },
 }
 
 /// The stages of a static run, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
+    /// Reading and preparing the inputs.
     Inputs,
+    /// Fitting the multistart's starts.
     Fit,
+    /// Polishing the best start (TFOpt).
     Polish,
     /// The smooth mode's front and its chosen point (spec §6).
     Front,
+    /// Writing the results (workbook, tables).
     Results,
+    /// Drawing the plots.
     Plots,
+    /// Writing the network exports.
     Exports,
+    /// Writing the run bundle.
     Bundle,
 }
 
 impl Stage {
+    /// The stage as the progress line shows it.
     pub fn as_str(self) -> &'static str {
         match self {
             Stage::Inputs => "reading the inputs",

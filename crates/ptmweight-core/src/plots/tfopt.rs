@@ -168,13 +168,16 @@ fn start_rows(t: &Table) -> Vec<StartRow> {
 /// A series sheet (Residuals, Observed, Estimated): mRNA rows, time columns.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Series {
+    /// The mRNA of each row.
     pub rows: Vec<String>,
+    /// The time columns' names.
     pub times: Vec<String>,
     /// Row-major, `rows × times`.
     pub values: Vec<Vec<f64>>,
 }
 
 impl Series {
+    /// The series sheet `t`.
     pub fn of(t: &Table) -> Series {
         let rows = strs(t, "mRNA");
         let times: Vec<String> = t.columns.iter().skip(1).map(|(n, _)| n.clone()).collect();
@@ -193,8 +196,11 @@ impl Series {
 /// Beta Values after `plot_beta_barplots`' cleaning (which `plot_boxplot_beta` and `plot_cdf_beta` then read): a
 /// missing PSite is the TF, a missing value of such a row is 0, and the PSite equal to the TF is `β0`.
 pub struct BetaRows {
+    /// The TF of each row.
     pub tf: Vec<String>,
+    /// The PSite of each row, after the cleaning.
     pub psite: Vec<String>,
+    /// β of each row, after the cleaning.
     pub value: Vec<f64>,
 }
 
@@ -202,6 +208,7 @@ pub struct BetaRows {
 pub const BETA0: &str = "β0";
 
 impl BetaRows {
+    /// The Beta Values sheet `t`, cleaned.
     pub fn of(t: &Table) -> BetaRows {
         let tf = strs(t, "TF");
         let psite: Vec<Option<String>> = match t.get("PSite") {

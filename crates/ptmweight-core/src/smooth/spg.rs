@@ -19,7 +19,9 @@ use crate::smooth::objective::{Domain, SmoothWorkspace};
 
 /// Φ (with ∇f) and ΔΦ(x, d) = Φ(x + d) − Φ(x) by per-term differences (S3).
 pub trait Merit {
+    /// Φ at x, and ∇f into `g` when given.
     fn value(&mut self, x: &[f64], g: Option<&mut [f64]>, sw: &mut SmoothWorkspace) -> f64;
+    /// Φ(x + d) − Φ(x), by per-term differences.
     fn delta(&mut self, x: &[f64], d: &[f64], sw: &mut SmoothWorkspace) -> f64;
 }
 
@@ -64,6 +66,7 @@ const SIGMA2: f64 = 0.9;
 /// Backtracking steps of one line search before it is reported as failed.
 const MAX_BACKTRACK: usize = 100;
 
+/// How an SPG run ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpgStatus {
     /// The stop test passed (the A9 test, or the λ-relative stop where it is tighter).
@@ -75,6 +78,7 @@ pub enum SpgStatus {
 }
 
 impl SpgStatus {
+    /// The status as the reports write it.
     pub fn as_str(self) -> &'static str {
         match self {
             SpgStatus::Converged => "converged",
@@ -84,8 +88,10 @@ impl SpgStatus {
     }
 }
 
+/// The result of one SPG run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpgResult {
+    /// The point reached.
     pub x: Vec<f64>,
     /// Φ at x.
     pub phi: f64,
@@ -95,10 +101,13 @@ pub struct SpgResult {
     pub tol: f64,
     /// The stop SPG used at x: tol, or less at polished points (λ-relative stop, R34).
     pub stop_tol: f64,
+    /// SPG iterations.
     pub iterations: usize,
+    /// Objective evaluations.
     pub evaluations: usize,
     /// Iterations of the projected Newton refinement after SPG (R65; 0 when it did not run).
     pub newton_iterations: usize,
+    /// How it ended.
     pub status: SpgStatus,
 }
 

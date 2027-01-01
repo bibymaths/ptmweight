@@ -51,6 +51,7 @@
 //!
 //! Every change the library makes to its input is a [`warning::Warning`], listed in the run's manifest.
 #![forbid(unsafe_op_in_unsafe_fn)]
+#![warn(missing_docs)]
 
 /// basin's SLSQP accuracy (Kraft's `acc`, SciPy's `ftol`) of the `kinopt` preset: KinOpt 0.14.0 `SLSQP_FTOL`.
 /// basin's default (1e-6) stops short of a KKT point on KinOpt-shaped problems (tests/basin_slsqp.rs).

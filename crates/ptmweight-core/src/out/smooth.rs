@@ -14,7 +14,9 @@ use crate::smooth::objective::Vary;
 
 /// The bundle's tables and the workbook's sheets, by name.
 pub struct SmoothTables {
+    /// The bundle's 1.3 tables, by name.
     pub tables: Vec<(&'static str, Table)>,
+    /// The workbook's smooth sheets, by name.
     pub sheets: Vec<(String, Table)>,
 }
 
@@ -49,11 +51,17 @@ fn ids(t: &Table, names: &[&str], rows: &[usize]) -> Table {
 /// Where the identifier, `conditional` and `beta_status` columns come from: the 1.2 `edge_weights` and
 /// `regulator_weights` tables (bundle) or the Alpha Values and Beta Values sheets (workbook).
 pub struct Source<'a> {
+    /// The α rows' table (`edge_weights` or Alpha Values).
     pub ew: &'a Table,
+    /// Its identifier columns, copied to the α rows of the 1.3 tables.
     pub ew_ids: &'a [&'a str],
+    /// Its column of the conditional flag.
     pub conditional: &'a str,
+    /// The β rows' table (`regulator_weights` or Beta Values).
     pub rw: &'a Table,
+    /// Its identifier columns, copied to the β rows of the 1.3 tables.
     pub rw_ids: &'a [&'a str],
+    /// Its column of the β status.
     pub beta_status: &'a str,
 }
 

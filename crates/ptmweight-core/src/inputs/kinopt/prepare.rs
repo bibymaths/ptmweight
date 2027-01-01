@@ -28,21 +28,32 @@ pub struct Series {
 /// A kinase–site pair that `kinase_data_fallback` removed (`DROPPED_COLUMNS`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DroppedEdge {
+    /// The kinase.
     pub kinase: String,
+    /// The site's protein (UniProt accession).
     pub protein: String,
+    /// The site (`S_15`).
     pub psite: String,
+    /// The kinase has a series.
     pub kinase_has_data: bool,
+    /// The site is fitted.
     pub site_fitted: bool,
+    /// The site's kinases that remain, `;`-joined; None when none remain.
     pub remaining_kinases: Option<String>,
 }
 
 /// An enzyme->site edge that is not fitted (`excluded_edges`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExcludedEdge {
+    /// The enzyme (kinase).
     pub source_id: String,
+    /// The target (site).
     pub target_id: String,
+    /// The network's sign of the edge.
     pub sign: f64,
+    /// The database the edge came from.
     pub source_db: String,
+    /// Why it is not fitted.
     pub reason: String,
 }
 

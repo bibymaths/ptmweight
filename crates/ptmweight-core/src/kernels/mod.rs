@@ -12,13 +12,18 @@ mod simd128;
 /// A kernel implementation (`--kernel`, recorded in the manifest).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kernel {
+    /// The scalar reference.
     Scalar,
+    /// AVX2 (x86_64, detected at run time).
     Avx2,
+    /// NEON (aarch64).
     Neon,
+    /// simd128 (wasm32).
     Simd128,
 }
 
 impl Kernel {
+    /// The kernel's name (`--kernel`, the manifest).
     pub fn as_str(self) -> &'static str {
         match self {
             Kernel::Scalar => "scalar",
@@ -43,6 +48,7 @@ impl Kernel {
         }
     }
 
+    /// The kernels that run here, in the order scalar, avx2, neon, simd128.
     pub fn available() -> Vec<Kernel> {
         [Kernel::Scalar, Kernel::Avx2, Kernel::Neon, Kernel::Simd128]
             .into_iter()
@@ -224,6 +230,7 @@ impl Rho {
         }
     }
 
+    /// (ρ(d), ρ′(d)).
     #[inline]
     pub fn eval(self, d: f64) -> (f64, f64) {
         let d2 = d * d;

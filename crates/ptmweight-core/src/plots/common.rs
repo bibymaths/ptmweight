@@ -6,10 +6,15 @@ use super::{finish_chart, finish_no_data, ChartonResult, PlotFormat, PlotSet, Re
 
 /// One row of multistart_summary.csv.
 pub struct StartRow {
+    /// The start's `rank` in the summary.
     pub rank: i64,
+    /// The final objective.
     pub fun: f64,
+    /// Wall time of the start, in seconds.
     pub runtime_s: f64,
+    /// The preset's success.
     pub success: bool,
+    /// The constraint violation.
     pub constr_violation: f64,
 }
 

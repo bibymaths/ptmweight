@@ -24,6 +24,7 @@ pub struct TvRows {
 /// The dual iterate, kept between calls as a warm start (rows.len()·(t − 1) entries; empty: start from 0).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TvState {
+    /// The dual iterate.
     pub u: Vec<f64>,
     /// The `scale` of the call that left `u` (0: none). u* scales with it (|u| ≤ w ∝ scale), so a warm start from a
     /// call with another scale is rescaled.
@@ -35,6 +36,7 @@ pub struct TvState {
 pub struct TvResult {
     /// Duality gap at the returned x (≥ 0; ‖x − x*‖₂ ≤ √(2·gap) by strong convexity).
     pub gap: f64,
+    /// Iterations.
     pub iterations: usize,
 }
 

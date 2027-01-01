@@ -35,11 +35,14 @@ pub const BAND_REL: f64 = 1e-6;
 /// `weight_time_select`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelectRule {
+    /// Leave-one-time-out cross-validation over the interior times.
     Cv,
+    /// The knee of the front.
     Knee,
 }
 
 impl SelectRule {
+    /// The rule from its config name: `knee`, else `cv`.
     pub fn parse(s: &str) -> SelectRule {
         if s == "knee" {
             SelectRule::Knee
@@ -48,6 +51,7 @@ impl SelectRule {
         }
     }
 
+    /// The rule's config name.
     pub fn as_str(self) -> &'static str {
         match self {
             SelectRule::Cv => "cv",
@@ -70,6 +74,7 @@ pub struct CvScore {
 /// The chosen point and its band.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Selection {
+    /// The rule used.
     pub rule: SelectRule,
     /// Index into `Front::points`.
     pub index: usize,
@@ -77,6 +82,7 @@ pub struct Selection {
     pub cv: Vec<CvScore>,
     /// Θ of the accepted starts of the chosen point (the band), the point's own Θ last.
     pub band: Vec<Vec<f64>>,
+    /// What the selection reported.
     pub warnings: Vec<Warning>,
 }
 

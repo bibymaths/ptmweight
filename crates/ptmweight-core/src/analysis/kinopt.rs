@@ -21,10 +21,13 @@ const SQRT2: f64 = std::f64::consts::SQRT_2;
 
 /// What `analysis_tables` reads (`RunData`).
 pub struct Run<'a> {
-    /// The workbook's Alpha Values, Beta Values, Observed and Estimated sheets.
+    /// The workbook's sheets: Alpha Values.
     pub alpha: &'a Table,
+    /// Beta Values.
     pub beta: &'a Table,
+    /// Observed.
     pub observed: &'a Table,
+    /// Estimated.
     pub estimated: &'a Table,
     /// The series the fit used (`fitted_series.csv`) of each Beta Values row; None: the row has none.
     pub series: &'a [Option<Vec<f64>>],

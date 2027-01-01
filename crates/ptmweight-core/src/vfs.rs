@@ -35,6 +35,7 @@ pub fn normalize(p: &Path) -> PathBuf {
 }
 
 impl MemFs {
+    /// An empty tree.
     pub fn new() -> Self {
         Self::default()
     }
@@ -44,6 +45,7 @@ impl MemFs {
         self.files.insert(normalize(path.as_ref()), bytes);
     }
 
+    /// The bytes of the file at `path`, if present.
     pub fn get(&self, path: impl AsRef<Path>) -> Option<&[u8]> {
         self.files.get(&normalize(path.as_ref())).map(Vec::as_slice)
     }
@@ -120,6 +122,7 @@ fn not_found(p: &Path) -> io::Error {
     )
 }
 
+/// Read a file (the tree, or the disk).
 pub fn read(p: impl AsRef<Path>) -> io::Result<Vec<u8>> {
     let p = p.as_ref();
     match mem(|m| m.files.get(&normalize(p)).cloned()) {
@@ -129,6 +132,7 @@ pub fn read(p: impl AsRef<Path>) -> io::Result<Vec<u8>> {
     }
 }
 
+/// Read a UTF-8 file (the tree, or the disk).
 pub fn read_to_string(p: impl AsRef<Path>) -> io::Result<String> {
     let p = p.as_ref();
     match mem(|m| m.files.get(&normalize(p)).cloned()) {
@@ -140,6 +144,7 @@ pub fn read_to_string(p: impl AsRef<Path>) -> io::Result<String> {
     }
 }
 
+/// Write a file (the tree, or the disk).
 pub fn write(p: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> io::Result<()> {
     let p = p.as_ref();
     let bytes = bytes.as_ref();
@@ -149,6 +154,7 @@ pub fn write(p: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> io::Result<()> {
     }
 }
 
+/// Make a directory and its ancestors (the tree, or the disk).
 pub fn create_dir_all(p: impl AsRef<Path>) -> io::Result<()> {
     let p = p.as_ref();
     let done = mem(|m| {
@@ -166,14 +172,17 @@ pub fn create_dir_all(p: impl AsRef<Path>) -> io::Result<()> {
     }
 }
 
+/// Whether `p` is a file (the tree, or the disk).
 pub fn is_file(p: &Path) -> bool {
     mem(|m| m.files.contains_key(&normalize(p))).unwrap_or_else(|| p.is_file())
 }
 
+/// Whether `p` is a directory (the tree, or the disk).
 pub fn is_dir(p: &Path) -> bool {
     mem(|m| m.is_dir(&normalize(p))).unwrap_or_else(|| p.is_dir())
 }
 
+/// Whether `p` exists (the tree, or the disk).
 pub fn exists(p: &Path) -> bool {
     mem(|m| {
         let n = normalize(p);

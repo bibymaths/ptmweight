@@ -26,20 +26,27 @@ over the TFs";
 const SCALE_RULE: &str =
     "penalty_scale: the mean over the targets of the variance over time of the observed mRNA";
 
+/// Everything a TFOpt run reports, before it is written.
 pub struct TfoptReport {
     /// The workbook's sheets, in TFOpt's order.
     pub sheets: Vec<(String, Table)>,
+    /// `run_config.json`.
     pub run_config: Value,
+    /// `diagnostics.json`.
     pub diagnostics: Value,
     /// Every start (the polish run not among them), ranked by TFOpt's sort key.
     pub multistart_summary: Table,
+    /// `multistart.npz`: every start's parameters.
     pub multistart_npz: Vec<u8>,
+    /// `unresolved_entities.csv`.
     pub unresolved: Table,
     /// `X` of the npz per start, in the summary's order: the fit's vector, or with `baseline_share` the reported one.
     pub params: Vec<Vec<f64>>,
+    /// The start id of each row of `params`.
     pub start_ids: Vec<i64>,
     /// The bundle's labels of `X` (`_parameter_labels`) and its rows of `multistart_parameters`.
     pub param_labels: Vec<String>,
+    /// The rows of `multistart_parameters`.
     pub param_rows: Vec<ParamRow>,
     /// TFOpt's labels of its fitted vector (KKT Multipliers).
     pub kkt_labels: Vec<String>,
@@ -48,10 +55,15 @@ pub struct TfoptReport {
 /// A row of `multistart_parameters` (per start): the index into `X`, `alpha` or `beta`, the mRNA, TF, component.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParamRow {
+    /// The index into `X`.
     pub index: usize,
+    /// `alpha` or `beta`.
     pub kind: &'static str,
+    /// The mRNA (target) of an α; None for a β.
     pub mrna: Option<String>,
+    /// The TF.
     pub tf: String,
+    /// The TF's component of a β; None for an α.
     pub component: Option<String>,
 }
 
@@ -364,6 +376,7 @@ fn f64_or_null(x: f64) -> Option<f64> {
     (!x.is_nan()).then_some(x)
 }
 
+/// TFOpt's report of a solved fit: the workbook sheets, run_config.json, diagnostics.json and the multistart record, in TFOpt's order.
 pub fn tfopt_report(
     cfg: &TfoptConfig,
     inputs: &TfoptInputs,

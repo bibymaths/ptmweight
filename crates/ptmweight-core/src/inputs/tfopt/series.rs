@@ -12,8 +12,10 @@ use crate::warning::Warning;
 
 /// `TF_LEVEL`: sources of a TF-level series; any other source is the label of a TF's first site.
 const TF_LEVEL: [&str; 3] = ["protein", "mrna", "first_site"];
+/// The `has_data` rule of the `tf_data` record: when a TF counts as having data.
 pub const HAS_DATA: &str =
     "the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series";
+/// The `conditional_weights` note of the record: what α mean after a TF without data is dropped.
 pub const CONDITIONAL_WEIGHTS: &str = "the alpha of a target that lost a TF without data are conditional on the \
     drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not \
     compare them with weights fitted to all TFs";
@@ -103,11 +105,17 @@ pub fn align_to_rna(rows: &[Vec<f64>], ms: &[f64], rna: &[f64]) -> Result<Vec<Ve
 /// `TFSeries`: per TF its base series X (at the RNA times), its sites S and their labels, its source.
 #[derive(Debug, Clone, Default)]
 pub struct TfSeries {
+    /// The TFs, in order.
     pub tf_ids: Vec<String>,
+    /// Per TF: its base series X (protein, else mRNA) at the RNA times.
     pub protein: HashMap<String, Vec<f64>>,
+    /// Per TF: its phosphosite series at the RNA times.
     pub sites: HashMap<String, Vec<Vec<f64>>>,
+    /// Per TF: its phosphosites' labels.
     pub labels: HashMap<String, Vec<String>>,
+    /// Per TF: the source of its base series (`protein`, `mrna`, …).
     pub sources: HashMap<String, String>,
+    /// Per TF left out: the reason.
     pub excluded: HashMap<String, String>,
 }
 
@@ -388,13 +396,19 @@ pub fn gap_notes(
 /// What `load_and_filter_data` and `prepare_data` return, in the Python tool's order.
 #[derive(Debug, Clone)]
 pub struct Filtered {
+    /// The fitted genes (targets), in order.
     pub gene_ids: Vec<String>,
+    /// Their mRNA series.
     pub expr: Vec<Vec<f64>>,
+    /// The TFs with data, in order.
     pub tf_ids: Vec<String>,
+    /// The TFs' series.
     pub series: TfSeries,
     /// Per fitted gene its TFs, in network order.
     pub reg: Vec<Vec<String>>,
+    /// The `tf_data` record: which TFs had data and what was dropped (goes to `run_config.json`).
     pub tf_data: Value,
+    /// The changes made to the input.
     pub warnings: Vec<Warning>,
 }
 

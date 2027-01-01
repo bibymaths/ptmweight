@@ -2,12 +2,14 @@
 // The explicit lane loops fix the reduction order (lane l = t mod 4).
 #![allow(clippy::needless_range_loop)]
 
+/// dst = a·x.
 pub fn mul(dst: &mut [f64], a: f64, x: &[f64]) {
     for (d, &v) in dst.iter_mut().zip(x) {
         *d = a * v;
     }
 }
 
+/// dst += a·x (a product then a sum: no FMA).
 pub fn axpy(dst: &mut [f64], a: f64, x: &[f64]) {
     for (d, &v) in dst.iter_mut().zip(x) {
         *d += a * v;

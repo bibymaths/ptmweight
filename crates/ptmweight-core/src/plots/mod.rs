@@ -28,12 +28,16 @@ use resvg::usvg;
 /// An output format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PlotFormat {
+    /// PDF.
     Pdf,
+    /// SVG.
     Svg,
+    /// PNG (at `PNG_SCALE`).
     Png,
 }
 
 impl PlotFormat {
+    /// The file extension: `pdf`, `svg`, `png`.
     pub fn ext(self) -> &'static str {
         match self {
             PlotFormat::Pdf => "pdf",
@@ -46,22 +50,26 @@ impl PlotFormat {
 /// The files of one or more plots: `(relative path, bytes)`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlotSet {
+    /// The files, in the order drawn.
     pub files: Vec<(String, Vec<u8>)>,
 }
 
 impl PlotSet {
+    /// Append another set's files.
     pub fn extend(&mut self, other: PlotSet) {
         self.files.extend(other.files);
     }
 }
 
+/// The result of a plotting call; the error is its message.
 pub type Result<T> = std::result::Result<T, String>;
 
 /// PNG pixels per SVG unit (96 dpi): 2 gives 192 dpi.
 pub const PNG_SCALE: f32 = 2.0;
 
-/// Default chart size (SVG units).
+/// Default chart width (SVG units).
 pub const WIDTH: u32 = 720;
+/// Default chart height (SVG units).
 pub const HEIGHT: u32 = 440;
 
 const FONT: &[u8] = include_bytes!("../../assets/fonts/Inter-Regular-subset.ttf");
@@ -256,6 +264,7 @@ fn esc(s: &str) -> String {
 
 /// `Result` adapter for charton calls.
 pub trait ChartonResult<T> {
+    /// The result, or the charton error as a message.
     fn plot(self) -> Result<T>;
 }
 

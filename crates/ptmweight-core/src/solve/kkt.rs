@@ -9,9 +9,13 @@
 
 /// `DEFAULT_TOLERANCES` of both tools; stationarity is relative to max(1, ‖∇f‖∞).
 pub const STATIONARITY_TOL: f64 = 1e-5;
+/// Primal feasibility tolerance (equality residuals and bound violations).
 pub const PRIMAL_TOL: f64 = 1e-10;
+/// Dual feasibility tolerance (μ ≥ −tol).
 pub const DUAL_TOL: f64 = 1e-10;
+/// Complementary slackness tolerance.
 pub const COMPLEMENTARY_TOL: f64 = 1e-8;
+/// A bound is active when x is within this of it.
 pub const ACTIVE_TOL: f64 = 1e-10;
 
 /// Where λ comes from.
@@ -25,18 +29,25 @@ pub enum Multipliers<'a> {
     SolverThenEstimated(&'a [f64]),
 }
 
+/// The KKT residuals at a point and the verdict.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct KktReport {
+    /// The stationarity residual, relative to max(1, ‖∇f‖∞).
     pub stationarity: f64,
+    /// The largest equality residual or bound violation.
     pub primal: f64,
+    /// The largest violation of μ ≥ 0: the maximum of −μ over the bound multipliers (0 when every μ ≥ 0).
     pub dual: f64,
+    /// The largest |μ · (distance to its bound)|.
     pub complementary: f64,
+    /// Every residual is within its tolerance.
     pub passed: bool,
     /// λ came from the solver.
     pub solver: bool,
 }
 
 impl KktReport {
+    /// A report for a point whose KKT check did not run: NaN residuals, not passed.
     pub fn not_run() -> Self {
         KktReport {
             stationarity: f64::NAN,
@@ -52,13 +63,17 @@ impl KktReport {
 /// A verdict with the multipliers behind it (KinOpt's and TFOpt's `KKTReport.multipliers`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct KktDetail {
+    /// The verdict.
     pub report: KktReport,
     /// One per group, basin's sign (∇f + Aᵀλ − μ_l + μ_u = 0).
     pub lambda: Vec<f64>,
     /// Per parameter; 0 where the bound is not active.
     pub mu_lower: Vec<f64>,
+    /// Per parameter; 0 where the bound is not active.
     pub mu_upper: Vec<f64>,
+    /// The parameters at their lower bound.
     pub active_lower: Vec<usize>,
+    /// The parameters at their upper bound.
     pub active_upper: Vec<usize>,
 }
 

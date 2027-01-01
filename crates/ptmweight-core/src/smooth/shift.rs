@@ -208,8 +208,9 @@ pub fn shift_run(
     shift_step(so, x, &mut so.merit(lam), SHIFT_CHUNK, None, sw)
 }
 
-/// Iterations of the refined static solve, and its stop: pg ≤ 1e-14·‖∇F(θ_static)‖∞ (scale-free).
+/// Iteration cap of the refined static solve.
 pub const REFINE_STATIC_MAXITER: usize = 20_000;
+/// The refined static solve's stop: pg ≤ this·‖∇F(θ_static)‖∞ (scale-free).
 pub const REFINE_STATIC_REL: f64 = 1e-14;
 
 /// R107 (`weight_time_numerics = "refined"`): the static solution polished to the limit of its projected gradient.

@@ -27,36 +27,52 @@ const PATH: &str = "#7f7f7f";
 /// What the smooth figures draw, in the Python tool's row order.
 #[derive(Debug, Clone)]
 pub struct SmoothPlotData {
+    /// The times, in minutes.
     pub times: Vec<f64>,
     /// Per edge: its target (index into `target_label`), its regulator, α at each time and its static α.
     pub edge_target: Vec<usize>,
+    /// The regulator of each edge.
     pub edge_regulator: Vec<String>,
+    /// α of each edge at each time (the chosen point).
     pub alpha_t: Vec<Vec<f64>>,
+    /// The static α of each edge.
     pub alpha_static: Vec<f64>,
     /// Per target: its label (the start of its figures' names) and its observed, static and smooth estimates.
     pub target_label: Vec<String>,
+    /// The observed series of each target.
     pub observed: Vec<Vec<f64>>,
+    /// The static estimate of each target.
     pub static_est: Vec<Vec<f64>>,
+    /// The smooth estimate of each target (the chosen point).
     pub smooth_est: Vec<Vec<f64>>,
     /// Per front point: Θ and log₁₀ λ̂_α (NaN at λ = ∞).
     pub front_theta: Vec<Vec<f64>>,
+    /// log₁₀ λ̂_α of each front point (NaN at λ = ∞).
     pub front_log_lambda: Vec<f64>,
+    /// The index of the chosen point in `front_theta`.
     pub front_selected: usize,
     /// The front is 2-D (vary = alpha_beta): its points have no single order.
     pub two_d: bool,
+    /// The embeddings' seed (0).
     pub seed: u64,
 }
 
+/// An embedding method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
+    /// Principal component analysis (raso-pca).
     Pca,
+    /// t-SNE (raso-tsne).
     Tsne,
+    /// UMAP (raso-umap).
     Umap,
 }
 
+/// The three methods, in the order their figures are drawn.
 pub const METHODS: [Method; 3] = [Method::Pca, Method::Tsne, Method::Umap];
 
 impl Method {
+    /// The method's name in the figures' file names: `pca`, `tsne`, `umap`.
     pub fn name(self) -> &'static str {
         match self {
             Method::Pca => "pca",

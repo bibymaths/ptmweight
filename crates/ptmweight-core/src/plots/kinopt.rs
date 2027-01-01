@@ -43,20 +43,33 @@ const BOTTOM: [&str; 5] = [SKY, "#f0e442", "#000000", "#882255", "#44aa99"];
 
 /// The workbook sheets the figures read.
 pub struct Sheets {
+    /// The times, in minutes.
     pub times: Vec<f64>,
+    /// Observed/Estimated: the gene of each row.
     pub gene: Vec<String>,
+    /// Observed/Estimated: the phosphosite of each row.
     pub psite: Vec<String>,
+    /// The Observed series, per row.
     pub observed: Vec<Vec<f64>>,
+    /// The Estimated series, per row.
     pub estimated: Vec<Vec<f64>>,
+    /// The Residuals series, per row.
     pub residuals: Vec<Vec<f64>>,
+    /// Alpha Values: the gene of each edge.
     pub a_gene: Vec<String>,
+    /// Alpha Values: the phosphosite of each edge.
     pub a_psite: Vec<String>,
+    /// Alpha Values: the kinase of each edge.
     pub a_kinase: Vec<String>,
+    /// Alpha Values: α of each edge.
     pub alpha: Vec<f64>,
+    /// Beta Values: the kinase of each row.
     pub b_kinase: Vec<String>,
     /// `None`: the kinase's protein series.
     pub b_psite: Vec<Option<String>>,
+    /// Beta Values: β of each row.
     pub beta: Vec<f64>,
+    /// The multistart's starts (objective, status), for the multistart figures.
     pub starts: Vec<StartRow>,
 }
 
@@ -83,6 +96,7 @@ fn nums(t: &Table, name: &str) -> Vec<f64> {
 }
 
 impl Sheets {
+    /// The sheets of a KinOpt report, at `times`.
     pub fn from_report(report: &KinoptReport, times: &[f64]) -> Result<Sheets> {
         let sheet = |n: &str| {
             report
@@ -177,6 +191,7 @@ pub fn figure_path(cfg: &KinoptConfig, sheets: &Sheets) -> impl Fn(&str) -> Stri
     }
 }
 
+/// KinOpt's figures (the Python tool's set) in the formats `fmts`.
 pub fn kinopt_plots(cfg: &KinoptConfig, sheets: &Sheets, fmts: &[PlotFormat]) -> Result<PlotSet> {
     formats(fmts)?;
     let d = sheets;
@@ -1325,8 +1340,11 @@ fn kld(path_: &str, d: &Sheets, fmts: &[PlotFormat]) -> Result<PlotSet> {
 
 /// One row of `perform_pca`: the parameter label, its component, α or β.
 pub struct PcaRow {
+    /// The parameter's label.
     pub label: String,
+    /// Its value on the component.
     pub value: f64,
+    /// An α (else a β).
     pub alpha: bool,
 }
 

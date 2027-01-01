@@ -6,6 +6,7 @@
 pub struct SplitMix(u64);
 
 impl SplitMix {
+    /// The generator of (seed, key).
     pub fn new(seed: u64, key: [u64; 4]) -> Self {
         let mut s = SplitMix(seed ^ 0x9E37_79B9_7F4A_7C15);
         for k in key {
@@ -15,6 +16,7 @@ impl SplitMix {
         s
     }
 
+    /// The next 64-bit output.
     pub fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;

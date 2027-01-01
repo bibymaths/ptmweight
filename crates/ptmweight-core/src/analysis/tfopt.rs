@@ -13,22 +13,31 @@ use crate::out::table::{Col, Table};
 
 /// One β row of the Beta Values sheet with the series the model used for it.
 pub struct Component {
+    /// The TF.
     pub tf: String,
     /// "" for the TF-level row.
     pub psite: String,
+    /// β.
     pub beta: f64,
+    /// The series the model used, at the times.
     pub series: Vec<f64>,
     /// `workbook_signals`' label ("input1 protein", "input1 phosphosite", "input3 mRNA fallback").
     pub source: String,
+    /// The row's `site_id` in Beta Values (None where the cell is empty).
     pub site_id: Option<String>,
 }
 
 /// One row of the Observed sheet with its Estimated row, baseline share b (0 without) and α edges.
 pub struct Target {
+    /// The mRNA.
     pub mrna: String,
+    /// Its observed series.
     pub observed: Vec<f64>,
+    /// Its estimated series.
     pub estimated: Vec<f64>,
+    /// Its baseline share b (0 without `baseline_share`).
     pub baseline: f64,
+    /// Its edges: (TF, α), in the Alpha Values order.
     pub edges: Vec<(String, f64)>,
 }
 

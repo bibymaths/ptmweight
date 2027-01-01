@@ -16,9 +16,13 @@
 use crate::problem::LayerSpec;
 use crate::rng::SplitMix;
 
+/// The times, in minutes (A8).
 pub const TIMES: [f64; 10] = [0.0, 1.0, 2.0, 4.0, 8.0, 15.0, 30.0, 60.0, 120.0, 240.0];
+/// The number of targets (A8).
 pub const N_TARGETS: usize = 12;
+/// The number of regulators (A8).
 pub const N_REGULATORS: usize = 6;
+/// The noise σ as a fraction of the range of the noiseless y (A8).
 pub const NOISE: f64 = 0.01;
 
 /// The free choices of a synthetic layer.
@@ -29,8 +33,9 @@ pub struct Design {
     /// Per target: its regulators in edge order, the index (in that order) of its switching edge, and the time
     /// indices (s, s + len) its ramp runs between.
     pub edges: Vec<(Vec<usize>, usize, usize, usize)>,
-    /// The switching edge's α before and after its ramp.
+    /// The switching edge's α before its ramp.
     pub lo: f64,
+    /// The switching edge's α after its ramp.
     pub hi: f64,
     /// σ as a fraction of the range of the noiseless y.
     pub noise: f64,
@@ -51,11 +56,13 @@ pub enum Ramp {
 /// A synthetic layer and its truth.
 #[derive(Debug, Clone)]
 pub struct Synthetic {
+    /// The layer, with the noisy observed series.
     pub layer: LayerSpec,
     /// α_kj(tₘ): per target, per edge (the target's regulators in order), per time.
     pub alpha: Vec<Vec<Vec<f64>>>,
     /// The switching edge of each target (its index among the target's edges).
     pub switching: Vec<usize>,
+    /// The noise σ drawn with (`noise` × the range of the noiseless y).
     pub sigma: f64,
 }
 

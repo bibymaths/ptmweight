@@ -26,11 +26,14 @@ pub const CONFIG: &str = "config.toml";
 /// The two tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
+    /// KinOpt.
     Kinopt,
+    /// TFOpt.
     Tfopt,
 }
 
 impl Tool {
+    /// The tool from its name, `kinopt` or `tfopt`.
     pub fn parse(s: &str) -> Result<Tool, RunError> {
         match s {
             "kinopt" => Ok(Tool::Kinopt),
@@ -65,7 +68,9 @@ pub struct Job {
 
 /// What a finished run wrote: every file (by its path relative to `ROOT`, in path order) and the run's outcome.
 pub struct Finished {
+    /// How the run ended.
     pub outcome: RunOutcome,
+    /// Every file written, (path relative to `ROOT`, bytes), in path order.
     pub files: Vec<(String, Vec<u8>)>,
     /// `<run>.<tool>.zip` in the results folder (`bundle = true`).
     pub bundle: Option<Vec<u8>>,
@@ -146,6 +151,7 @@ impl Job {
         Ok(Job { plan, setup, fs })
     }
 
+    /// The number of starts of the fit.
     pub fn n_starts(&self) -> usize {
         self.setup.fit().starts.len()
     }
@@ -260,6 +266,7 @@ fn zip_manifest(z: &[u8]) -> Result<String, String> {
 /// the outcome arrives bit for bit.
 const MAGIC: &[u8; 8] = b"PTMWST01";
 
+/// The bytes of a start's outcome (see `decode_outcome`).
 pub fn encode_outcome(o: &StartOutcome) -> Vec<u8> {
     let mut b = MAGIC.to_vec();
     let u = |b: &mut Vec<u8>, v: u64| b.extend_from_slice(&v.to_le_bytes());
@@ -303,6 +310,7 @@ pub fn encode_outcome(o: &StartOutcome) -> Vec<u8> {
     b
 }
 
+/// A start's outcome from the bytes of `encode_outcome`; refuses bytes that are not one.
 pub fn decode_outcome(bytes: &[u8]) -> Result<StartOutcome, String> {
     struct R<'a>(&'a [u8]);
     impl R<'_> {

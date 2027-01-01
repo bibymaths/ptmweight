@@ -11,16 +11,20 @@ use sha2::{Digest, Sha256};
 use super::ids::{parse_id_repr, read_text_csv};
 use super::py::{repr_str, Val};
 
+/// The network format ptmweight reads (the manifest's `format`).
 pub const FORMAT: &str = "ptmweave-network/1";
 
 /// A table as pandas reads it: column names and rows of cells.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Table {
+    /// The column names, in file order.
     pub columns: Vec<String>,
+    /// The rows, as cells.
     pub rows: Vec<Vec<Val>>,
 }
 
 impl Table {
+    /// The index of the column `name`.
     pub fn col(&self, name: &str) -> Option<usize> {
         self.columns.iter().position(|c| c == name)
     }
@@ -29,8 +33,11 @@ impl Table {
 /// `read_network`'s result.
 #[derive(Debug, Clone)]
 pub struct Network {
+    /// The nodes table.
     pub nodes: Table,
+    /// The edges table.
     pub edges: Table,
+    /// The manifest.
     pub manifest: Value,
     /// File name → path, in the order read (manifest, nodes, edges).
     pub files: Vec<(String, PathBuf)>,
@@ -39,11 +46,15 @@ pub struct Network {
 /// One TF → gene edge: accessions and the network sign (+1, −1; 0 unknown or sources that disagree).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TfEdge {
+    /// The TF's accession.
     pub source: String,
+    /// The gene's accession.
     pub target: String,
+    /// The network sign: +1, −1, or 0 (unknown or sources that disagree).
     pub sign: i64,
 }
 
+/// The SHA-256 of a file, as lowercase hex.
 pub fn sha256(path: &Path) -> Result<String, String> {
     let bytes = crate::vfs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(Sha256::digest(&bytes)

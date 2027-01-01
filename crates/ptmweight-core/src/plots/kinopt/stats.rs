@@ -98,6 +98,7 @@ pub fn norm_ppf(p: f64) -> f64 {
     }
 }
 
+/// The arithmetic mean.
 pub fn mean(x: &[f64]) -> f64 {
     x.iter().sum::<f64>() / x.len() as f64
 }
@@ -135,14 +136,21 @@ pub fn percentile(sorted: &[f64], q: f64) -> f64 {
 
 /// `matplotlib.cbook.boxplot_stats(x)` (whis 1.5): (whislo, q1, med, q3, whishi, fliers).
 pub struct BoxStats {
+    /// The lower whisker: the smallest value ≥ q1 − 1.5 IQR (at most q1: never inside the box).
     pub whislo: f64,
+    /// The first quartile.
     pub q1: f64,
+    /// The median.
     pub med: f64,
+    /// The third quartile.
     pub q3: f64,
+    /// The upper whisker: the largest value ≤ q3 + 1.5 IQR (at least q3: never inside the box).
     pub whishi: f64,
+    /// The values beyond the whiskers.
     pub fliers: Vec<f64>,
 }
 
+/// The box statistics of `x`, as matplotlib computes them.
 pub fn box_stats(x: &[f64]) -> BoxStats {
     let mut s: Vec<f64> = x.to_vec();
     s.sort_by(f64::total_cmp);

@@ -16,32 +16,44 @@ use crate::solve::kkt::{
 };
 use crate::solve::{Solution, StartOutcome};
 
+/// The label of the constant series (the baseline) among the regulators.
 pub const BASELINE: &str = "(baseline)";
+/// A baseline share above this is flagged as high.
 pub const HIGH_BASELINE: f64 = 0.95;
 const NOTHING_LEFT: f64 = 1e-13;
+/// What the baseline share means (the record's note).
 pub const BASELINE_MEANING: &str =
     "prediction = b + (1 - b) * sum(alpha * activity), 0 <= b <= 1: b is the part of \
 the site that stays at its reference level; alpha are the kinases' shares of the rest and sum to 1";
+/// What α means and its sign (the manifest's `weight_signs`).
 pub const WEIGHT_SIGN_ALPHA: &str =
     "share of a site's signal assigned to a kinase: 0 <= alpha <= 1, sum 1 per site; never negative";
+/// What β means and its sign (the manifest's `weight_signs`).
 pub const WEIGHT_SIGN_BETA: &str = "weight of a kinase's own series (protein or site) in its activity: between the \
 configured bounds, sum 1 per kinase. A negative beta is kept: it means the component counts against the kinase's \
 activity (it falls when the activity rises). It is a fitted coefficient, not evidence of inhibition, and is never clipped";
 
 /// What a run adds to the record of its inputs.
 pub struct RunMeta {
+    /// The run's time, `YYYY-MM-DDTHH:MM:SSZ`.
     pub created_utc: String,
+    /// The results folder, as recorded.
     pub results_dir: Option<String>,
 }
 
+/// Everything a KinOpt run reports, before it is written.
 pub struct KinoptReport {
     /// The workbook's sheets, in KinOpt's order.
     pub sheets: Vec<(String, Table)>,
+    /// `run_config.json`.
     pub run_config: Value,
+    /// The multistart summary (one row per start).
     pub multistart_summary: Table,
+    /// `multistart.npz`: every start's parameters.
     pub multistart_npz: Vec<u8>,
     /// Every start's parameters in the reported layout (Alpha Values rows, then Beta Values rows), and its id.
     pub params: Vec<Vec<f64>>,
+    /// The start id of each row of `params`.
     pub start_ids: Vec<i64>,
     /// The bundle's labels of the reported parameters ("alpha G P K", "beta K P").
     pub param_labels: Vec<String>,
@@ -355,6 +367,7 @@ pub(crate) fn nan_null(x: f64) -> Value {
     }
 }
 
+/// KinOpt's report of a solved fit: the workbook sheets, run_config.json and the multistart record, in KinOpt's order.
 pub fn kinopt_report(
     cfg: &KinoptConfig,
     inputs: &KinoptInputs,

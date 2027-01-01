@@ -46,6 +46,7 @@ impl From<String> for InputError {
 /// What each weight's sign means (`api.WEIGHT_SIGNS`). The network sign is kept with the edge, never fitted.
 pub const WEIGHT_SIGNS_ALPHA: &str =
     "alpha >= 0: the share of a TF in its target (sums to 1 per mRNA); it has no sign";
+/// What β means and its sign (`api.WEIGHT_SIGNS`).
 pub const WEIGHT_SIGNS_BETA: &str = "beta may be negative: the component (the TF-level term or a phosphosite) lowers \
     the TF activity; betas sum to 1 per TF. Kept as fitted; not a mode of regulation. The sign of a network edge is \
     recorded with the edge (network_sign) and is not used by the fit";
@@ -55,6 +56,7 @@ pub const WEIGHT_SIGNS_BETA: &str = "beta may be negative: the component (the TF
 pub struct TargetInfo {
     /// `mRNA` (= `target_id`, the accession).
     pub mrna: String,
+    /// `Target Gene`: the gene symbol.
     pub target_gene: Option<String>,
     /// It lost a TF without data: its α are conditional (`Conditional` of Alpha Values).
     pub conditional: bool,
@@ -63,7 +65,9 @@ pub struct TargetInfo {
 /// One α (a row of Alpha Values), in the sheet's order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EdgeInfo {
+    /// `mRNA`: the target.
     pub mrna: String,
+    /// `TF`: the regulator.
     pub tf: String,
     /// The network's sign (+1, −1, 0 unknown); recorded, never used by the fit.
     pub network_sign: i64,
@@ -74,6 +78,7 @@ pub struct EdgeInfo {
 pub struct TfInfo {
     /// `TF` (= `source_id`, the accession).
     pub tf: String,
+    /// `TF Gene`: the gene symbol.
     pub tf_gene: Option<String>,
     /// `PSite` of each component: "" for the TF-level series, else the site (`S_15`).
     pub psites: Vec<String>,
@@ -88,9 +93,13 @@ pub struct TfInfo {
 /// The inputs of a TFOpt fit.
 #[derive(Debug, Clone)]
 pub struct TfoptInputs {
+    /// The layer: targets = mRNAs in the Observed order, regulators = TFs, edges per mRNA in the Alpha Values order.
     pub layer: LayerSpec,
+    /// The fitted mRNAs, in the Observed order.
     pub targets: Vec<TargetInfo>,
+    /// The α rows, in the Alpha Values order.
     pub edges: Vec<EdgeInfo>,
+    /// The TFs, in the regulators' order.
     pub tfs: Vec<TfInfo>,
     /// The Entities sheet.
     pub entities: Vec<Entity>,
@@ -100,6 +109,7 @@ pub struct TfoptInputs {
     pub excluded_edges: Vec<(String, String)>,
     /// `penalty_scale(expression_matrix, T_use)`.
     pub penalty_scale: f64,
+    /// The changes made to the input.
     pub warnings: Vec<Warning>,
     /// What `run_config.json` records about the inputs.
     pub record: Value,

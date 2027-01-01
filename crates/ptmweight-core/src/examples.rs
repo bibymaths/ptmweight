@@ -41,6 +41,7 @@ fn mix(x: u32, y: u32) -> u32 {
 }
 
 impl SeedSequence {
+    /// The sequence of `entropy`.
     pub fn new(entropy: u32) -> SeedSequence {
         let entropy = [entropy];
         let mut pool = [0u32; POOL_SIZE];
@@ -99,15 +100,18 @@ impl Pcg64 {
         g.step();
         g
     }
+    /// The 128-bit state.
     pub fn state(&self) -> u128 {
         self.state
     }
+    /// The 128-bit increment.
     pub fn inc(&self) -> u128 {
         self.inc
     }
     fn step(&mut self) {
         self.state = self.state.wrapping_mul(PCG_MULT).wrapping_add(self.inc);
     }
+    /// The next 64-bit output.
     pub fn next_u64(&mut self) -> u64 {
         self.step();
         let s = self.state;

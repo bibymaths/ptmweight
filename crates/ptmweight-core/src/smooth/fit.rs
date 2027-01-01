@@ -11,9 +11,13 @@ use crate::warning::Warning;
 /// The smooth result of a run.
 #[derive(Debug, Clone)]
 pub struct SmoothFit {
+    /// The smooth objective.
     pub so: SmoothObjective,
+    /// The time-resolved settings.
     pub wt: WeightTimeConfig,
+    /// The front.
     pub front: Front,
+    /// The chosen point.
     pub selection: Selection,
     /// The chosen point's polish (None at λ = ∞ or above `weight_time_polish_max_vars`).
     pub polish: Option<Polish>,

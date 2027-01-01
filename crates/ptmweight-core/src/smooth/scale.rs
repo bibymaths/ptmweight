@@ -13,7 +13,9 @@
 //! R75). Θ is dimensionless (weights), so the step is too.
 use crate::smooth::objective::{SmoothObjective, Variation, Vary};
 
+/// The power iteration's step cap.
 pub const POWER_STEPS: usize = 50;
+/// The power iteration stops at a relative change ≤ this.
 pub const POWER_TOL: f64 = 1e-6;
 /// Central-difference step of the Hessian-vector products (ruling R75).
 pub const HV_STEP: f64 = 1e-5;
@@ -23,17 +25,21 @@ pub const EPS_MACH: f64 = f64::EPSILON;
 /// The scales of a smooth problem.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Scales {
+    /// C_fit (S1): the largest eigenvalue of ∇²F_fit at the static point.
     pub c_fit: f64,
+    /// C_α (S1).
     pub c_alpha: f64,
     /// 0 with vary = alpha (β shared).
     pub c_beta: f64,
     /// S of S4: ‖∇F_fit(θ_static)‖∞, else F_static, else 1.
     pub s: f64,
-    /// ‖∇²F_α‖∞ and ‖∇²F_β‖∞ (max absolute row sum, for PG_FLOOR).
+    /// ‖∇²F_α‖∞ (max absolute row sum, for PG_FLOOR).
     pub hess_inf_alpha: f64,
+    /// ‖∇²F_β‖∞ (max absolute row sum, for PG_FLOOR).
     pub hess_inf_beta: f64,
     /// Directions that can vary over t (S6).
     pub directions: usize,
+    /// The power iteration steps C_fit took.
     pub power_steps: usize,
     /// L1 variation only: (λ_max,α, λ_max,β), λ̂ = λ/λ_max (S1 in L1; `lambda_max`). None in L2.
     pub lambda_max: Option<[f64; 2]>,

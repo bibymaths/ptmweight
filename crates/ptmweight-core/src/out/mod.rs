@@ -17,6 +17,7 @@ pub struct WriteOptions<'a> {
     pub created_utc: &'a str,
     /// Also draw the figures as PNG (the CLI's `--png`).
     pub png: bool,
+    /// The progress receiver; None: no events.
     pub progress: Option<Progress<'a>>,
 }
 

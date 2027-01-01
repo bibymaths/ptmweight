@@ -15,10 +15,13 @@ use crate::out::table::{contract, TableSpec};
 /// The result of `check_bundle`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BundleCheck {
+    /// The bundle passed: no error.
     pub ok: bool,
     /// `kinopt` or `tfopt`, once the manifest names it.
     pub tool: Option<&'static str>,
+    /// What fails the check.
     pub errors: Vec<String>,
+    /// What the check notes without failing.
     pub warnings: Vec<String>,
 }
 

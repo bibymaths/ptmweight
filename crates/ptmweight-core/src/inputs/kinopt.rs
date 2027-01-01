@@ -68,12 +68,16 @@ pub struct SiteInfo {
 /// How a kinase's β came about (`Status` of Beta Values).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BetaStatus {
+    /// β fitted (the kinase has several series).
     Fitted,
+    /// β = 1, fixed (the kinase has one series).
     FixedSingleSeries,
+    /// The kinase's declared drive series, fixed.
     DeclaredDrive,
 }
 
 impl BetaStatus {
+    /// The `Status` text: `fitted`, `fixed_single_series`, `declared_drive`.
     pub fn as_str(self) -> &'static str {
         match self {
             BetaStatus::Fitted => "fitted",
@@ -86,19 +90,26 @@ impl BetaStatus {
 /// A kinase: its accession, symbol and series (the rows of Beta Values).
 #[derive(Debug, Clone, PartialEq)]
 pub struct KinaseInfo {
+    /// The kinase's UniProt accession.
     pub id: String,
+    /// Its gene symbol.
     pub symbol: Option<String>,
     /// `Psite` of each series as Beta Values prints it: None for the protein (or the declared drive).
     pub components: Vec<Option<String>>,
+    /// How its β came about.
     pub status: BetaStatus,
 }
 
 /// A row of the Dropped Kinase Edges sheet.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DroppedRow {
+    /// The dropped pair.
     pub edge: DroppedEdge,
+    /// The site's Site ID, if the site is fitted.
     pub site_id: Option<String>,
+    /// The site's gene symbol.
     pub gene_symbol: Option<String>,
+    /// The kinase's gene symbol.
     pub kinase_symbol: Option<String>,
 }
 
@@ -111,7 +122,9 @@ pub struct KinoptInputs {
     /// Targets = sites (their Site ID) in the Observed order; times in minutes; observed as fitted; regulators =
     /// kinases sorted; components per kinase in the Beta Values order; edges per site in the Alpha Values order.
     pub layer: LayerSpec,
+    /// The fitted sites, in the Observed order.
     pub sites: Vec<SiteInfo>,
+    /// The kinases, sorted (the regulators' order).
     pub kinases: Vec<KinaseInfo>,
     /// The Dropped Kinase Edges sheet.
     pub dropped_edges: Vec<DroppedRow>,

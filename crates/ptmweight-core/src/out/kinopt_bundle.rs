@@ -162,8 +162,11 @@ pub(crate) fn arrow_name(c: &Col) -> &'static str {
     }
 }
 
+/// A file of the bundle: its path inside the bundle and its bytes.
 pub struct BundleFile {
+    /// The path inside the bundle.
     pub path: String,
+    /// The bytes.
     pub bytes: Vec<u8>,
 }
 

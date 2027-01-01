@@ -216,10 +216,13 @@ fn cholesky_dep(g: Vec<f64>, k: usize) -> (Vec<f64>, Vec<bool>) {
 
 /// What one call did.
 pub struct FusedResult {
+    /// The point reached.
     pub x: Vec<f64>,
+    /// Newton iterations.
     pub iterations: usize,
     /// The last KKT test passed (pg ≤ the stop).
     pub converged: bool,
+    /// Objective evaluations.
     pub evaluations: usize,
 }
 

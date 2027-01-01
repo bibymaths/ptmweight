@@ -10,17 +10,24 @@ use crate::problem::Layer;
 /// The loss of a preset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LossKind {
+    /// KinOpt's loss (`loss_type`).
     Kinopt(KinoptLoss),
+    /// TFOpt's loss (`loss_type`, 0..6).
     Tfopt(TfoptLoss),
 }
 
 /// What the objective needs besides the layer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ObjectiveSettings {
+    /// The preset's loss.
     pub loss: LossKind,
+    /// The output transform g.
     pub transform: Transform,
+    /// Strength of the penalty towards uniform α; None: off.
     pub alpha_uniform: Option<f64>,
+    /// Strength of the penalty towards uniform β; None: off.
     pub beta_uniform: Option<f64>,
+    /// Strength of the derivative penalty; None: off.
     pub derivative: Option<f64>,
     /// kinopt only: (strength, prior mean per edge, NaN where none).
     pub alpha_prior: Option<(f64, Vec<f64>)>,
@@ -61,18 +68,22 @@ pub struct Objective {
     kernel: Kernel,
 }
 
-/// Scratch space for one evaluation; one per thread.
 /// The value of each penalty term in the objective (None: not set).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Terms {
+    /// The uniform-α penalty.
     pub alpha_uniform: Option<f64>,
+    /// The uniform-β penalty.
     pub beta_uniform: Option<f64>,
+    /// The derivative penalty.
     pub derivative: Option<f64>,
+    /// KinOpt's α prior penalty.
     pub alpha_prior: Option<f64>,
     /// TFOpt's regularisation of β (with its constant).
     pub tf_reg: Option<f64>,
 }
 
+/// Scratch space for one evaluation; one per thread.
 #[derive(Debug, Clone)]
 pub struct Workspace {
     pub(crate) terms: Terms,
@@ -95,6 +106,7 @@ fn pvar(v: &[f64]) -> f64 {
 }
 
 impl Objective {
+    /// The objective of a layer: the loss's normaliser, time weights and penalty scale computed from the data; refused where the Python tool refuses (e.g. the `weighted` loss with Σₜ wₜ varₜ ≤ 1e-12).
     pub fn new(layer: Layer, settings: ObjectiveSettings) -> Result<Self, String> {
         let (nt, t, tp) = (layer.n_targets(), layer.t, layer.tp);
         let obs = |k: usize| &layer.y[k * tp..k * tp + t];
@@ -238,14 +250,17 @@ impl Objective {
         self
     }
 
+    /// The kernel the objective runs on.
     pub fn kernel(&self) -> Kernel {
         self.kernel
     }
 
+    /// The layer.
     pub fn layer(&self) -> &Layer {
         &self.layer
     }
 
+    /// The settings.
     pub fn settings(&self) -> &ObjectiveSettings {
         &self.settings
     }
@@ -275,6 +290,7 @@ impl Objective {
         self.scale
     }
 
+    /// A workspace sized for this objective (one per thread).
     pub fn workspace(&self) -> Workspace {
         let l = &self.layer;
         let (nt, nr, nc, tp) = (
@@ -397,6 +413,7 @@ impl Objective {
         &ws.z
     }
 
+    /// The objective at θ.
     pub fn value(&self, theta: &[f64], ws: &mut Workspace) -> f64 {
         self.eval(theta, None, ws)
     }

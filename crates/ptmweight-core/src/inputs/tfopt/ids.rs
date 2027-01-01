@@ -168,9 +168,13 @@ pub fn entity_key(gene: &str, psite: &str) -> String {
 /// One answer of `ptmweave map --key`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct IdRec {
+    /// The canonical id; None when the key has none.
     pub id: Option<String>,
+    /// The gene symbol.
     pub gene: Option<String>,
+    /// ptmweave's status of the answer.
     pub status: String,
+    /// Why there is no id (empty when there is one).
     pub reason: String,
 }
 
@@ -289,11 +293,17 @@ pub fn read_ids(path: &Path) -> Result<HashMap<String, IdRec>, String> {
 /// The canonical id of one input row, or why it has none (`resolve`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Resolved {
+    /// The canonical id; None when the row has none.
     pub id: Option<String>,
+    /// The UniProt accession.
     pub accession: Option<String>,
+    /// The site (`S_15`), as the row gives it.
     pub psite: String,
+    /// The gene symbol.
     pub gene: Option<String>,
+    /// `ok`, or why the row was refused (`isoform`, …).
     pub status: String,
+    /// Why there is no id (empty when there is one).
     pub reason: String,
 }
 

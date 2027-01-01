@@ -5,10 +5,15 @@ use crate::config::py_float;
 /// A cell or setting value as Python holds it (pandas cell, TOML value).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Val {
+    /// `None` (an empty cell).
     None,
+    /// A string.
     Str(String),
+    /// An int.
     Int(i64),
+    /// A float.
     Float(f64),
+    /// A bool.
     Bool(bool),
 }
 
@@ -64,6 +69,7 @@ impl Val {
         }
     }
 
+    /// The value of a TOML setting (an array or table as its TOML text).
     pub fn from_toml(v: &toml::Value) -> Val {
         match v {
             toml::Value::String(s) => Val::Str(s.clone()),

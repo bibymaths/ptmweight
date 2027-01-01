@@ -15,35 +15,48 @@ pub const W: usize = 4;
 pub struct LayerSpec {
     /// The used times, in minutes.
     pub times: Vec<f64>,
+    /// The targets' names (sites or mRNAs).
     pub targets: Vec<String>,
     /// One series per target.
     pub observed: Vec<Vec<f64>>,
+    /// The regulators' names (kinases or TFs).
     pub regulators: Vec<String>,
     /// Per regulator: its components (name, series), the base series first.
     pub components: Vec<Vec<(String, Vec<f64>)>>,
     /// Per target: its regulators, by index, in the order of the target's α.
     pub edges: Vec<Vec<usize>>,
+    /// Fit a baseline share b per target.
     pub baseline_share: bool,
 }
 
 /// A layer in the kernel layout.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
+    /// The used times, in minutes.
     pub times: Vec<f64>,
+    /// The number of times T.
     pub t: usize,
+    /// T padded to a multiple of `W`.
     pub tp: usize,
+    /// The targets' names.
     pub targets: Vec<String>,
+    /// The regulators' names.
     pub regulators: Vec<String>,
+    /// The components' names, in regulator order.
     pub component_names: Vec<String>,
     /// Observed, `n_targets × tp`.
     pub y: Vec<f64>,
     /// Components, `n_components × tp`, in regulator order.
     pub x: Vec<f64>,
+    /// CSR over targets: the edges of target k are `edge_ptr[k]..edge_ptr[k + 1]`.
     pub edge_ptr: Vec<usize>,
+    /// The regulator of each edge.
     pub edge_reg: Vec<usize>,
+    /// CSR over regulators: the components of regulator j are `comp_ptr[j]..comp_ptr[j + 1]`.
     pub comp_ptr: Vec<usize>,
     /// Per regulator, the range of its β in θ (empty for a single component).
     pub beta_ptr: Vec<usize>,
+    /// A baseline share b per target is fitted.
     pub baseline_share: bool,
 }
 
@@ -66,6 +79,7 @@ fn check(what: &str, name: &str, row: &[f64], t: usize) -> Result<(), String> {
 }
 
 impl Layer {
+    /// The kernel layout of a layer; refuses series of the wrong length or with non-finite values.
     pub fn new(s: LayerSpec) -> Result<Self, String> {
         let t = s.times.len();
         let tp = t.div_ceil(W) * W;
@@ -157,10 +171,12 @@ impl Layer {
         self.beta_ptr[0]
     }
 
+    /// The number of parameters of θ.
     pub fn n_params(&self) -> usize {
         *self.beta_ptr.last().unwrap()
     }
 
+    /// The number of targets.
     pub fn n_targets(&self) -> usize {
         self.targets.len()
     }

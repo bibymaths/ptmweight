@@ -11,6 +11,7 @@ pub struct Warning {
 }
 
 impl Warning {
+    /// A warning of kind `code`.
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,

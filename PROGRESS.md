@@ -8,8 +8,8 @@ A14-L1 and A8-L1 stopped by the owner, `not run`. Open:
    minimum. Owner 2027-01-01: keep the rule, record the fail.
 2. The TFOpt 2-D loss-0 fronts (about 1 h 50 min each, the slow part of refined A14-L1 and A8-L1): starts at the β
    corner crawl to SPG_MAXITER along flat directions (R115). Measured and not enough: a zero-curvature stop in CG,
-   the exact H·v (kept, R116), a negative-curvature step. The curvature is negative exactly: next would be a
-   nonconvex method (e.g. a trust-region step), the owner's call.
+   the exact H·v (kept, R116), a negative-curvature step, a trust-region step (R117). None reaches the tolerance;
+   the loss-0 fronts stay at about 1 h 50 min.
 3. Reruns after R116 (it changes every Newton step): the smooth gates, refined A14-L1, A8-L1 (commands in GATES).
 4. Issue #1 summary comment once fix 5's gates are in (owner: leave open).
 5. Release, the owner's: A14 and A14-L1 standard `fail`; NEON on real hardware (marvin or arthur); version, tag,
@@ -186,6 +186,16 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R117 (owner 2027-01-01: "trust region step first"; measured, not adopted): the fused Newton step with Steihaug-Toint
+  CG in ‖z‖ ≤ Δ (negative curvature to the boundary), the step accepted at ρ = actual/predicted ≥ 0.1, Δ quartered
+  below 0.25 and doubled above 0.75 on the boundary, R111's acceptance kept. On the replayed loss-0 start (R115) the
+  model holds only to Δ ≈ 0.016: at Δ = 1 it predicts a decrease of 1.5e-8 where Φ rises 5e-4, and the accepted
+  steps lower Φ by about 3e-10, later far less. 30 000 iterations each (AMD EPYC 7451, loaded): the call ended at
+  pg halving as now, pg 5.2e-9, Φ 2.073529228e-1; without that end (up to NF_MAXITER per call) 16 839 Newton
+  iterations, pg 1.5e-8, Φ 2.073529216e-1; Δ also kept between calls, 21 450, pg 2.7e-9, Φ 2.073529356e-1. SPG with
+  the current step: pg 8.0e-10, Φ 2.073529163e-1. None reaches the tolerance; the current step stays. The valley
+  is curved at a scale far below the step sizes that would cross it in few steps, so a second-order step alone
+  does not help; left for after the release (owner).
 - R116 (owner 2027-01-01: "exact Hessian-vector product"): ∇²F_fit·v is exact (`SmoothObjective::hess_fit_vec`,
   forward over reverse through the layer; ρ″ and g″ in closed form; the penalties' affine gradient as G(v) − G(0)),
   replacing the central difference (and PN_HV_STEP) in every Newton step and in A9/A14's sensitivity. Test

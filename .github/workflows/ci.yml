@@ -83,11 +83,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install maturin numpy pyarrow pytest
-      # Unstripped, with line tables, so a crash at exit has a readable backtrace (the wheel is not published).
+      # Stripped, as the release builds it (an unstripped build passed 15 of 15 runs; the stripped one aborted in 3 of 6).
       - run: maturin build --release --out dist
-        env:
-          CARGO_PROFILE_RELEASE_STRIP: "false"
-          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
       - run: pip install dist/*.whl
       - run: cargo build --release -p ptmweight-cli
       # The suite five times: an intermittent abort at interpreter exit (after every test passed) was seen here and

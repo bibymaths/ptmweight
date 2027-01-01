@@ -27,7 +27,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --workspace --release
+      # The long gates (A7-A10, A14, A8-L1: hours) run by hand; their results are in GATES.md.
+      - run: >-
+          cargo test --workspace --release --
+          --skip gate_a10 --skip gate_a14 --skip gate_a8 --skip gates_a7_a9 --skip report_a8
 
   neon:
     runs-on: ubuntu-latest

@@ -602,14 +602,12 @@ pub fn analyze(
             net.2.push(e.2);
             net.3.push(opt(effect));
             net.4.push(opt(kos[i].3[2]));
-            net.5.push(finite.then(|| {
-                if effect > 0.0 {
-                    1.0
-                } else if effect < 0.0 {
-                    -1.0
-                } else {
-                    0.0
-                }
+            net.5.push(finite.then_some(if effect > 0.0 {
+                1.0
+            } else if effect < 0.0 {
+                -1.0
+            } else {
+                0.0
             }));
             net.6.push(if finite { effect.abs() } else { e.2.abs() });
         }

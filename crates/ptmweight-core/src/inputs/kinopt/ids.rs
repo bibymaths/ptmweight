@@ -126,11 +126,10 @@ pub fn is_accession(s: &str) -> bool {
     let d = |i: usize| b[i].is_ascii_digit();
     let u = |i: usize| b[i].is_ascii_uppercase();
     let ud = |i: usize| upper_or_digit(b[i]);
-    if b.len() == 6 && matches!(b[0], b'O' | b'P' | b'Q') && d(1) && ud(2) && ud(3) && ud(4) && d(5)
-    {
+    if b.len() == 6 && matches!(b[0], b'O'..=b'Q') && d(1) && ud(2) && ud(3) && ud(4) && d(5) {
         return true;
     }
-    if (b.len() == 6 || b.len() == 10) && u(0) && !matches!(b[0], b'O' | b'P' | b'Q') && d(1) {
+    if (b.len() == 6 || b.len() == 10) && u(0) && !matches!(b[0], b'O'..=b'Q') && d(1) {
         return (2..b.len())
             .step_by(4)
             .all(|i| u(i) && ud(i + 1) && ud(i + 2) && d(i + 3));

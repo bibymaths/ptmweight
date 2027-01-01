@@ -27,6 +27,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
   starts, front points) for all three.
 - `weight_time_numerics = "refined"` (opt-in, default `standard`): the front starts from a polished static
   solution, takes the lower of coexisting minima at each point (warm starts from, and exchange with, the points
-  around it) and ends with a projected Newton pass. A14 passes in this mode (12 of 12); the default path is
+  around it) and ends with a projected Newton pass. A14 passed in this mode (12 of 12) before the exact
+  H·v (R116); on 2d388e8 it fails at one flat-minimum point of 2499 (|Δv_α| 1.059e-6 against 1e-6). The default path is
   unchanged.
 - Gates A0-A14 with their commands and results (`GATES.md`). A8 (synthetic recovery) passes on the R104 layer and fails on the R97 one; A14 fails; see there.

@@ -1,6 +1,7 @@
 {
   "gate": "A7",
   "numerics": "standard",
+  "variation": "l2",
   "status": "pass",
   "cpu": "AMD EPYC 7451 24-Core Processor",
   "rule": "the lambda = inf point equals the static solution tiled over t bit for bit; F_alpha = F_beta = 0",
@@ -17,6 +18,7 @@
       "F_static": 4.640680957736051,
       "F_fit_bits_equal_F_static": true,
       "static_kkt_passed": true,
+      "l1": null,
       "pass": true
     },
     {
@@ -31,6 +33,7 @@
       "F_static": 4.640680957736051,
       "F_fit_bits_equal_F_static": true,
       "static_kkt_passed": true,
+      "l1": null,
       "pass": true
     },
     {
@@ -45,6 +48,7 @@
       "F_static": 6.788015119549929,
       "F_fit_bits_equal_F_static": true,
       "static_kkt_passed": true,
+      "l1": null,
       "pass": true
     },
     {
@@ -59,6 +63,7 @@
       "F_static": 0.3152726672525366,
       "F_fit_bits_equal_F_static": true,
       "static_kkt_passed": true,
+      "l1": null,
       "pass": true
     },
     {
@@ -73,6 +78,7 @@
       "F_static": 0.3152726672525366,
       "F_fit_bits_equal_F_static": true,
       "static_kkt_passed": true,
+      "l1": null,
       "pass": true
     },
     {
@@ -87,6 +93,7 @@
       "F_static": 0.31526995592239165,
       "F_fit_bits_equal_F_static": true,
       "static_kkt_passed": true,
+      "l1": null,
       "pass": true
     }
   ],

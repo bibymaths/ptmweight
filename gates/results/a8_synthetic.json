@@ -7,7 +7,7 @@
       "seed": 1,
       "sigma": 0.006761799541303817,
       "pass": true,
-      "rmse_smooth": 0.0229280377554163,
+      "rmse_smooth": 0.022928016235660705,
       "rmse_static": 0.23483124209780157,
       "rmse_max": 0.05,
       "switching_tv_ranks": [
@@ -31,19 +31,19 @@
         "lambda_hat_alpha": 1e-6,
         "source": "path",
         "kkt_passed": true,
-        "cv_score": 0.012600343309471958
+        "cv_score": 0.012600338694571219
       },
       "n_points": 113,
       "cv_refits_not_kkt": 0,
       "static_kkt_passed": true,
-      "wall_s": 53.409615244
+      "wall_s": 83.471421082
     },
     {
       "preset": "tfopt",
       "seed": 1,
       "sigma": 0.006761799541303817,
       "pass": true,
-      "rmse_smooth": 0.022927610542556768,
+      "rmse_smooth": 0.02292760556576058,
       "rmse_static": 0.2152884512847139,
       "rmse_max": 0.05,
       "switching_tv_ranks": [
@@ -67,12 +67,12 @@
         "lambda_hat_alpha": 1e-6,
         "source": "path",
         "kkt_passed": true,
-        "cv_score": 0.00007785624779192338
+        "cv_score": 0.00007785582063270546
       },
       "n_points": 111,
       "cv_refits_not_kkt": 0,
       "static_kkt_passed": true,
-      "wall_s": 56.387918277
+      "wall_s": 113.048454363
     }
   ],
   "command": "cargo test -p ptmweight-core --release --test a8"

@@ -1,7 +1,8 @@
 {
   "gate": "A14",
   "numerics": "refined",
-  "status": "pass",
+  "variation": "l2",
+  "status": "fail",
   "cpu": "AMD EPYC 7451 24-Core Processor",
   "rule": "amendments 7, 8: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within max(1e-6, tol(run 1) + tol(run 2)) at every point passing A9 in both runs (others reported), tol the point's first-order tolerance of amendment 8 (rho ||w_c||_1, w_c = H^-1 P_N grad F_c, rho = max(SPG_PG_TOL, PG_FLOOR); 0 where the curvature is not certified); the selected point's alpha(t), beta(t) within 1e-6 absolute: not run until selection (task 9d); a layer with no time-varying direction gives the static point alone with its Warning",
   "selected_point_theta": "not run",
@@ -27,7 +28,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\n",
       "variant": "minutes to hours",
-      "wall_s_info": 0.846242199
+      "wall_s_info": 0.871515031
     },
     {
       "points": [
@@ -50,7 +51,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\n",
       "variant": "time design x3",
-      "wall_s_info": 1.8122552349999999
+      "wall_s_info": 0.457149742
     },
     {
       "points": [
@@ -73,7 +74,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\n\nloss_type = \"base\"",
       "variant": "data x10",
-      "wall_s_info": 0.972636052
+      "wall_s_info": 1.06506808
     },
     {
       "points": [
@@ -87,7 +88,7 @@
       "max_abs_v": 0.0,
       "points_over_tol": 0,
       "points_over_tol_u_v": 0,
-      "points_curvature_not_certified": 36,
+      "points_curvature_not_certified": 0,
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
@@ -96,7 +97,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"",
       "variant": "minutes to hours",
-      "wall_s_info": 85.374434486
+      "wall_s_info": 151.097354057
     },
     {
       "points": [
@@ -110,7 +111,7 @@
       "max_abs_v": 0.0,
       "points_over_tol": 0,
       "points_over_tol_u_v": 0,
-      "points_curvature_not_certified": 36,
+      "points_curvature_not_certified": 0,
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
@@ -119,7 +120,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"",
       "variant": "time design x3",
-      "wall_s_info": 52.080209882
+      "wall_s_info": 148.660739061
     },
     {
       "points": [
@@ -130,7 +131,7 @@
       "max_abs_lambda_hat": 0.0,
       "points_compared_u_v": 2500,
       "max_abs_u": 1.784926650927332e-10,
-      "max_abs_v": 8.106638138549727e-10,
+      "max_abs_v": 8.10663425276914e-10,
       "points_over_tol": 0,
       "points_over_tol_u_v": 0,
       "points_curvature_not_certified": 0,
@@ -142,7 +143,7 @@
       "preset": "kinopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"\nloss_type = \"base\"",
       "variant": "data x10",
-      "wall_s_info": 243.965299981
+      "wall_s_info": 413.773797433
     },
     {
       "points": [
@@ -165,7 +166,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\n",
       "variant": "minutes to hours",
-      "wall_s_info": 7.677245251
+      "wall_s_info": 26.508332536
     },
     {
       "points": [
@@ -176,7 +177,7 @@
       "max_abs_lambda_hat": 0.0,
       "points_compared_u_v": 128,
       "max_abs_u": 3.4966474160569305e-13,
-      "max_abs_v": 8.31279489688086e-12,
+      "max_abs_v": 1.655675596623496e-12,
       "points_over_tol": 0,
       "points_over_tol_u_v": 0,
       "points_curvature_not_certified": 0,
@@ -188,7 +189,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\n",
       "variant": "time design x3",
-      "wall_s_info": 4.11580768
+      "wall_s_info": 16.653976952
     },
     {
       "points": [
@@ -199,7 +200,7 @@
       "max_abs_lambda_hat": 0.0,
       "points_compared_u_v": 128,
       "max_abs_u": 2.10997885830011e-12,
-      "max_abs_v": 9.02866670315916e-12,
+      "max_abs_v": 9.029665903881323e-12,
       "points_over_tol": 0,
       "points_over_tol_u_v": 0,
       "points_curvature_not_certified": 0,
@@ -211,7 +212,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\n\nloss_type = 0\nprediction_transform = \"none\"",
       "variant": "data x10",
-      "wall_s_info": 12.4369844
+      "wall_s_info": 41.773331375
     },
     {
       "points": [
@@ -225,7 +226,7 @@
       "max_abs_v": 0.0,
       "points_over_tol": 0,
       "points_over_tol_u_v": 0,
-      "points_curvature_not_certified": 652,
+      "points_curvature_not_certified": 599,
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
@@ -234,7 +235,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"",
       "variant": "minutes to hours",
-      "wall_s_info": 1356.197049712
+      "wall_s_info": 2998.151481033
     },
     {
       "points": [
@@ -244,11 +245,11 @@
       "same_number_of_points": true,
       "max_abs_lambda_hat": 0.0,
       "points_compared_u_v": 2500,
-      "max_abs_u": 1.248622316651904e-10,
-      "max_abs_v": 7.537001467383675e-9,
+      "max_abs_u": 6.636251007052785e-9,
+      "max_abs_v": 0.00003991705478889607,
       "points_over_tol": 0,
       "points_over_tol_u_v": 0,
-      "points_curvature_not_certified": 653,
+      "points_curvature_not_certified": 604,
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
@@ -257,7 +258,7 @@
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"",
       "variant": "time design x3",
-      "wall_s_info": 351.661457225
+      "wall_s_info": 806.391074058
     },
     {
       "points": [
@@ -267,20 +268,58 @@
       "same_number_of_points": true,
       "max_abs_lambda_hat": 0.0,
       "points_compared_u_v": 2499,
-      "max_abs_u": 4.4609910210269277e-10,
-      "max_abs_v": 6.670094032656948e-9,
-      "points_over_tol": 0,
-      "points_over_tol_u_v": 0,
-      "points_curvature_not_certified": 601,
-      "over_tol": [],
+      "max_abs_u": 1.9967533182452257e-10,
+      "max_abs_v": 1.0591039025786841e-6,
+      "points_over_tol": 1,
+      "points_over_tol_u_v": 1,
+      "points_curvature_not_certified": 535,
+      "over_tol": [
+        {
+          "lambda_hat": [
+            5.623413251903493e-6,
+            0.00007498942093324561
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.634179880768762e-14,
+          "d_v_alpha": 1.0591039025786841e-6,
+          "d_v_beta": 4.293123734289139e-8,
+          "d_theta_info": 0.00003739917610889876,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        }
+      ],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
       "selected_point_theta": "not run (selection, task 9d)",
-      "pass": true,
+      "pass": false,
       "preset": "tfopt",
       "settings": "weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"\nloss_type = 0\nprediction_transform = \"none\"",
       "variant": "data x10",
-      "wall_s_info": 513.143810352
+      "wall_s_info": 798.940105136
     },
     {
       "preset": "kinopt",
@@ -293,5 +332,7 @@
       "pass": true
     }
   ],
-  "failures": []
+  "failures": [
+    "tfopt [weight_time_numerics = \"refined\"\nweight_time_vary = \"alpha_beta\"\nloss_type = 0\nprediction_transform = \"none\"] data x10"
+  ]
 }

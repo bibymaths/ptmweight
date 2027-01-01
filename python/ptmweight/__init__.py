@@ -8,7 +8,8 @@ Static mode, from the files the command line reads::
     result.write()                                         # what `ptmweight kinopt run config.toml` writes
 
 `run` fits without writing; `write` writes the results folder, the run bundle, the figures and the network
-exports exactly as `ptmweight <tool> run` does. The sheets are dicts of columns (column name to a 1-D NumPy
+exports exactly as `ptmweight <tool> run` does. Smooth mode is set in the config; `result.front` is then the
+Pareto front. The sheets are dicts of columns (column name to a 1-D NumPy
 array); text columns are object arrays. No pandas is needed.
 """
 from __future__ import annotations
@@ -88,12 +89,12 @@ class _Tool:
 
 
 class KinOpt(_Tool):
-    """KinOpt 0.14.0's static fit (kinase -> phosphosite weights)."""
+    """KinOpt: kinase -> phosphosite weights, static (KinOpt 0.14.0's fit) or smooth (set in the config)."""
 
     _tool = "kinopt"
 
 
 class TFOpt(_Tool):
-    """TFOpt 0.4.0's static fit (TF -> mRNA weights)."""
+    """TFOpt: TF -> mRNA weights, static (TFOpt 0.4.0's fit) or smooth (set in the config)."""
 
     _tool = "tfopt"

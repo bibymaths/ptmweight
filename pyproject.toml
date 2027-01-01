@@ -6,14 +6,29 @@ build-backend = "maturin"
 name = "ptmweight"
 version = "0.1.0"
 description = "KinOpt and TFOpt in Rust: kinase and TF weights"
+readme = "README.md"
 requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 dependencies = ["numpy>=2"]
+keywords = ["phosphoproteomics", "kinase", "transcription factor", "time series", "optimization"]
+classifiers = [
+  "Programming Language :: Rust",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Operating System :: OS Independent",
+]
+
+[project.urls]
+Documentation = "https://bibymaths.github.io/ptmweight/"
+Repository = "https://github.com/bibymaths/ptmweight"
+Changelog = "https://github.com/bibymaths/ptmweight/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 # the tests read the bundles (Parquet) and workbooks the runs write
 test = ["pytest", "pyarrow", "openpyxl"]
+# the documentation site (zensical build --strict)
+docs = ["zensical==0.1.8", "mkdocstrings-python==2.0.12"]
 
 [tool.maturin]
 manifest-path = "crates/ptmweight-py/Cargo.toml"

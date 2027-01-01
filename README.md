@@ -1,4 +1,13 @@
+<p align="center"><img src="https://raw.githubusercontent.com/bibymaths/ptmweight/main/docs/assets/brand/logo.svg" alt="ptmweight" width="140"></p>
+
 # ptmweight
+
+[![ci](https://github.com/bibymaths/ptmweight/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bibymaths/ptmweight/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-bibymaths.github.io%2Fptmweight-1f2a44)](https://bibymaths.github.io/ptmweight/)
+[![PyPI](https://img.shields.io/pypi/v/ptmweight)](https://pypi.org/project/ptmweight/)
+[![crates.io](https://img.shields.io/crates/v/ptmweight-core)](https://crates.io/crates/ptmweight-core)
+[![docs.rs](https://img.shields.io/docsrs/ptmweight-core)](https://docs.rs/ptmweight-core)
+[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue)](https://github.com/bibymaths/ptmweight/blob/main/LICENSE)
 
 KinOpt (kinase → phosphosite) and TFOpt (TF → mRNA) as one Rust library:
 
@@ -10,10 +19,16 @@ KinOpt (kinase → phosphosite) and TFOpt (TF → mRNA) as one Rust library:
 It runs natively (AVX2 / NEON kernels, chosen at run time), in WebAssembly (simd128), from a command line and from
 Python. Every kernel gives the same bits as the scalar reference.
 
-Status: in development, not released. The gates and what they measured are in `GATES.md`; decisions and open
-points in `PROGRESS.md`; the design in `docs/spec.md`.
+Documentation: **<https://bibymaths.github.io/ptmweight/>** (guide, Python API, Rust API). Version 0.1.0. The gates and
+what they measured are in `GATES.md`, with the known limitations in `CHANGELOG.md`; decisions in `PROGRESS.md`; the
+design in `docs/spec.md`.
 
 ## Install
+
+```sh
+pip install ptmweight            # the Python API (abi3 wheels, Python ≥ 3.11)
+cargo install ptmweight-cli      # the `ptmweight` command line
+```
 
 From a checkout (Rust stable, see `rust-toolchain.toml`):
 

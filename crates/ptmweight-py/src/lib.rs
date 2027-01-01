@@ -312,7 +312,7 @@ impl Planned {
     }
 }
 
-/// The result of a static run (`KinOpt.run`, `TFOpt.run`).
+/// The result of a run (`KinOpt.run`, `TFOpt.run`), static or smooth.
 #[pyclass(frozen, module = "ptmweight._ptmweight")]
 struct RunResult {
     tool: Tool,

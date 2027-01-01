@@ -71,3 +71,6 @@ required-features = ["plots"]
 [[bench]]
 name = "core"
 harness = false
+
+[package.metadata.docs.rs]
+all-features = true

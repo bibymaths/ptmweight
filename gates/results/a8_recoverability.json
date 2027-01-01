@@ -4,8 +4,8 @@
     "condition": 9.231145097994949,
     "condition_max": 10.0,
     "best_front_rmse": {
-      "kinopt": 2.115097241314006e-6,
-      "tfopt": 2.2080284100820894e-7
+      "kinopt": 2.1110972685588434e-6,
+      "tfopt": 1.679320373847874e-7
     },
     "rmse_max": 0.01,
     "n_edges": 48,
@@ -15,8 +15,8 @@
     "condition": 7.400219391656475,
     "condition_max": 10.0,
     "best_front_rmse": {
-      "kinopt": 0.1233712844221751,
-      "tfopt": 0.12337121087012352
+      "kinopt": 0.12337124059451392,
+      "tfopt": 0.12337121114379045
     },
     "rmse_max": 0.01,
     "n_edges": 72,

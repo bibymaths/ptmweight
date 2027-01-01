@@ -866,6 +866,154 @@ impl SmoothObjective {
     /// Σ (Δα ⊙ A + (α + Δα) ⊙ ΔA), ΔA = Σ Δβ ⊙ x (exact algebra of the bilinear z, `ops` kernels); Δŷ by
     /// `ops::transform_delta`; the data term and derivative penalty by `Objective::fit_delta`; the penalties per t by
     /// `Objective::penalties_delta`, averaged over t; F_α and F_β by Δv(2v + Δv) (L1: |v + Δv| − |v|). Returns the differences of Φ,
+    /// out = ∇²F_fit·v, exact (R116), forward over reverse: the tangents of the layer along v (ΔA = act(Δβ), Δz =
+    /// pred(A, Δα, Δb) + pred(ΔA, α), Δŷ = g′Δz), Δr = Δq·g′ + q·g″·Δz with Δq from `fit_hess_on_yhat`, then the
+    /// gradient's rows differentiated (∂α: Δr·A + r·ΔA; u: α·Δr + Δα·r; ∂β: Δu·X); the penalties' gradient is
+    /// affine in θ (TFOpt's |β| is the prox's), so their part is G(v) − G(0), per t.
+    pub fn hess_fit_vec(&self, x: &[f64], v: &[f64], out: &mut [f64], sw: &mut SmoothWorkspace) {
+        let l = self.obj.layer();
+        let (t, tp) = (l.t, l.tp);
+        let k = self.obj.kernel();
+        let (ne, nt) = (l.edge_reg.len(), l.n_targets());
+        let tr = self.obj.settings().transform;
+        // the point: A, z, ŷ, g′, q, r in `sw.ws`, α, b, β in `sw`
+        let mut g = vec![0.0; x.len()];
+        self.eval(x, (0.0, 0.0), Some(&mut g), sw);
+        for e in 0..ne {
+            sw.dalpha[e * tp..e * tp + t].copy_from_slice(&v[e * t..(e + 1) * t]);
+        }
+        if l.baseline_share {
+            for i in 0..nt {
+                let p = ne + i;
+                sw.db[i * tp..i * tp + t].copy_from_slice(&v[p * t..(p + 1) * t]);
+            }
+        }
+        for j in 0..l.regulators.len() {
+            let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
+            if c1 - c0 > 1 {
+                for c in c0..c1 {
+                    let p = l.beta_ptr[j] + (c - c0);
+                    for m in 0..t {
+                        sw.dbeta[c * tp + m] = v[self.at(p, m)];
+                    }
+                }
+            }
+        }
+        let ws = &sw.ws;
+        ops::act_t(k, &l.x, &l.comp_ptr, &sw.dbeta, tp, &mut sw.da);
+        ops::pred_t(
+            k,
+            &ws.a,
+            &l.edge_ptr,
+            &l.edge_reg,
+            &sw.dalpha,
+            l.baseline_share.then_some(&sw.db[..]),
+            tp,
+            &mut sw.dz,
+        );
+        ops::pred_t(
+            k,
+            &sw.da,
+            &l.edge_ptr,
+            &l.edge_reg,
+            &sw.alpha,
+            None,
+            tp,
+            &mut sw.dz2,
+        );
+        k.axpy(&mut sw.dz, 1.0, &sw.dz2);
+        let nz = ws.z.len();
+        let mut gpp = vec![0.0; nz];
+        ops::transform_second(&ws.z, tr, &mut gpp);
+        for i in 0..nz {
+            sw.dyhat[i] = ws.gp[i] * sw.dz[i];
+        }
+        let mut dr = vec![0.0; nz];
+        self.obj.fit_hess_on_yhat(&ws.yhat, &sw.dyhat, &mut dr);
+        for i in 0..nz {
+            dr[i] = dr[i] * ws.gp[i] + ws.q[i] * gpp[i] * sw.dz[i];
+        }
+        // ∂α and ∂b
+        let (mut ga, mut ga2) = (vec![0.0; sw.ga.len()], vec![0.0; sw.ga.len()]);
+        let mut gb = vec![0.0; sw.gb.len()];
+        ops::back_alpha_t(
+            k,
+            &dr,
+            &ws.a,
+            &l.edge_ptr,
+            &l.edge_reg,
+            tp,
+            &mut ga,
+            l.baseline_share.then_some(&mut gb[..]),
+        );
+        ops::back_alpha_t(
+            k,
+            &ws.r,
+            &sw.da,
+            &l.edge_ptr,
+            &l.edge_reg,
+            tp,
+            &mut ga2,
+            None,
+        );
+        k.axpy(&mut ga, 1.0, &ga2);
+        // ∂β: u = Σ α r, Δu = Σ α Δr + Δα r
+        let (mut du, mut du2) = (vec![0.0; ws.u.len()], vec![0.0; ws.u.len()]);
+        ops::back_u_t(k, &dr, &sw.alpha, &l.edge_ptr, &l.edge_reg, tp, &mut du);
+        ops::back_u_t(k, &ws.r, &sw.dalpha, &l.edge_ptr, &l.edge_reg, tp, &mut du2);
+        k.axpy(&mut du, 1.0, &du2);
+        let mut gc = vec![0.0; sw.gc.len()];
+        ops::back_beta_t(k, &du, &l.x, &l.comp_ptr, tp, &mut gc);
+        out.iter_mut().for_each(|o| *o = 0.0);
+        for e in 0..ne {
+            out[e * t..(e + 1) * t].copy_from_slice(&ga[e * tp..e * tp + t]);
+        }
+        if l.baseline_share {
+            for i in 0..nt {
+                let p = ne + i;
+                out[p * t..(p + 1) * t].copy_from_slice(&gb[i * tp..i * tp + t]);
+            }
+        }
+        for j in 0..l.regulators.len() {
+            let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
+            if c1 - c0 > 1 {
+                for c in c0..c1 {
+                    let p = l.beta_ptr[j] + (c - c0);
+                    let row = &gc[c * tp..(c + 1) * tp];
+                    match self.vary {
+                        Vary::AlphaBeta => {
+                            for m in 0..t {
+                                out[self.index(p, Some(m))] = row[m];
+                            }
+                        }
+                        Vary::Alpha => out[self.index(p, None)] = k.sum4(row),
+                    }
+                }
+            }
+        }
+        // the penalties, averaged over t as in `eval`: G(v_m) − G(0)
+        let s = self.obj.settings();
+        if s.alpha_uniform.is_some()
+            || s.beta_uniform.is_some()
+            || s.alpha_prior.is_some()
+            || self.obj.has_tf_reg()
+        {
+            let inv_t = 1.0 / t as f64;
+            let np = sw.th.len();
+            let (mut g1, mut g0) = (vec![0.0; np], vec![0.0; np]);
+            let zero = vec![0.0; np];
+            self.obj.penalties(&zero, Some(&mut g0), inv_t, true);
+            for m in 0..t {
+                self.theta_at(v, m, &mut sw.th);
+                g1.iter_mut().for_each(|o| *o = 0.0);
+                self.obj.penalties(&sw.th, Some(&mut g1), inv_t, true);
+                for p in 0..np {
+                    out[self.at(p, m)] += g1[p] - g0[p];
+                }
+            }
+        }
+    }
+
     /// F_fit, F_α and F_β. Its precision follows the size of the change, not of Φ.
     pub fn delta(
         &self,

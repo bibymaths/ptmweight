@@ -192,6 +192,38 @@ impl Rho {
         }
     }
 
+    /// ρ″(d) (R116): d² → 2; |d| → 0; 2(√(1 + ½d²) − 1) → (1 + ½d²)^(−3/2); ln(1 + ½d²) → (1 − ½d²)/(1 + ½d²)²;
+    /// 2(√(1 + d²) − 1) → 2(1 + d²)^(−3/2); log1p(d²) → 2(1 − d²)/(1 + d²)²; arctan(d²) → 2(1 − 3d⁴)/(1 + d⁴)².
+    #[inline]
+    pub fn second(self, d: f64) -> f64 {
+        let d2 = d * d;
+        match self {
+            Rho::Square => 2.0,
+            Rho::Abs => 0.0,
+            Rho::SoftL1Half => {
+                let a = 1.0 + 0.5 * d2;
+                1.0 / (a * a.sqrt())
+            }
+            Rho::CauchyHalf => {
+                let a = 1.0 + 0.5 * d2;
+                (1.0 - 0.5 * d2) / (a * a)
+            }
+            Rho::SoftL1 => {
+                let a = 1.0 + d2;
+                2.0 / (a * a.sqrt())
+            }
+            Rho::Cauchy => {
+                let a = 1.0 + d2;
+                2.0 * (1.0 - d2) / (a * a)
+            }
+            Rho::Arctan => {
+                let d4 = d2 * d2;
+                let a = 1.0 + d4;
+                2.0 * (1.0 - 3.0 * d4) / (a * a)
+            }
+        }
+    }
+
     #[inline]
     pub fn eval(self, d: f64) -> (f64, f64) {
         let d2 = d * d;

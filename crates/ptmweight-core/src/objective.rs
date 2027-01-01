@@ -503,6 +503,31 @@ impl Objective {
         f
     }
 
+    /// R116: dq = (∂²F/∂ŷ²)·dŷ for the data term and the derivative penalty at ŷ (the derivative of `fit_on_yhat`'s
+    /// q along dŷ; q = −w ρ′(y − ŷ)/C, so dq = w ρ″(y − ŷ) dŷ/C; the derivative penalty is quadratic in ŷ).
+    pub(crate) fn fit_hess_on_yhat(&self, yhat: &[f64], dyhat: &[f64], dq: &mut [f64]) {
+        let l = &self.layer;
+        let (nt, t, tp) = (l.n_targets(), l.t, l.tp);
+        for k in 0..nt {
+            for i in 0..tp {
+                let j = k * tp + i;
+                dq[j] = self.w[i] * self.rho.second(l.y[j] - yhat[j]) * dyhat[j] * self.inv_c;
+            }
+        }
+        if let Some(d) = &self.derivative {
+            let c = d.strength * self.scale / ((nt * (t - 1)) as f64 * d.variance);
+            for k in 0..nt {
+                let y = &dyhat[k * tp..k * tp + t];
+                for i in 0..t - 1 {
+                    let e = -((y[i + 1] - y[i]) / d.dtau[i]);
+                    let gq = 2.0 * c * e / d.dtau[i];
+                    dq[k * tp + i + 1] -= gq;
+                    dq[k * tp + i] += gq;
+                }
+            }
+        }
+    }
+
     /// Spec §6 S3: the difference of the data term and the derivative penalty for ŷ → ŷ + Δŷ, from per-term
     /// differences (`ops::resid_delta`; the derivative penalty's e² by Δe(2e + Δe)), never forming F.
     pub(crate) fn fit_delta(&self, yhat: &[f64], dyhat: &[f64], rows: &mut [f64]) -> f64 {

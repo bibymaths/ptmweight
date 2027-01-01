@@ -12,8 +12,8 @@
 //!   evenly over the block's free coordinates and z in the null space of each block's sum.
 //! - **Newton system** (∇²F_fit + λ_α∇²F_α + λ_β∇²F_β) z = −(∇Φ + H(d_A + d₀)) on the null space, by preconditioned
 //!   conjugate gradients (at most the number of free coordinates; relative residual PN_CG_TOL in the preconditioned
-//!   norm): ∇²F_α, ∇²F_β exact (the weighted path Laplacians of `variation`), ∇²F_fit·v by central differences of the
-//!   analytic gradient with step PN_HV_STEP·max(1, ‖x‖∞)/‖v‖∞. Preconditioner: M = λ_α∇²F_α + λ_β∇²F_β + D, D the
+//!   norm): ∇²F_α, ∇²F_β exact (the weighted path Laplacians of `variation`), ∇²F_fit·v exact (`hess_fit_vec`,
+//!   R116). Preconditioner: M = λ_α∇²F_α + λ_β∇²F_β + D, D the
 //!   Gauss–Newton diagonal of the data term (`SmoothObjective::gn_diag`) plus PN_DIAG_FLOOR·max diag(M) (ruling R69),
 //!   applied exactly on the null space: M restricted to the free set is tridiagonal per parameter row and the sums
 //!   couple the rows of one target (or regulator) at each t, so y = M⁻¹(r − Aᵀμ) with (A M⁻¹ Aᵀ) μ = A M⁻¹ r, a
@@ -41,8 +41,6 @@ pub const PN_MAXITER: usize = 200;
 pub const PN_EPS: f64 = 1e-3;
 /// Relative residual of CG.
 pub const PN_CG_TOL: f64 = 1e-10;
-/// Step of the central-difference Hessian-vector product, times max(1, ‖x‖∞).
-pub const PN_HV_STEP: f64 = 1e-5;
 /// Armijo constant of the arc search.
 pub const PN_ARMIJO: f64 = 1e-4;
 /// Halvings of the arc search before it fails.
@@ -407,39 +405,27 @@ fn project_null(so: &SmoothObjective, inset: &[bool], v: &mut [f64]) {
     }
 }
 
-/// H·v = ∇²F_fit·v (central differences of the analytic gradient) + λ_α∇²F_α·v + λ_β∇²F_β·v (exact).
-#[allow(clippy::too_many_arguments)]
+/// H·v = ∇²F_fit·v (exact, `SmoothObjective::hess_fit_vec`, R116) + λ_α∇²F_α·v + λ_β∇²F_β·v (exact). Returns the
+/// evaluations it took (one gradient).
 pub(crate) fn hess_vec(
     so: &SmoothObjective,
     x: &[f64],
     v: &[f64],
     lam: (f64, f64),
     out: &mut [f64],
-    xp: &mut [f64],
-    gp: &mut [f64],
-    gm: &mut [f64],
     sw: &mut SmoothWorkspace,
 ) -> usize {
-    let vn = v.iter().fold(0.0f64, |m, a| m.max(a.abs()));
-    out.iter_mut().for_each(|o| *o = 0.0);
-    if vn == 0.0 {
+    if v.iter().all(|&a| a == 0.0) {
+        out.iter_mut().for_each(|o| *o = 0.0);
         return 0;
     }
-    let xn = x.iter().fold(0.0f64, |m, a| m.max(a.abs()));
-    let h = PN_HV_STEP * xn.max(1.0) / vn;
-    for i in 0..x.len() {
-        xp[i] = x[i] + h * v[i];
+    so.hess_fit_vec(x, v, out, sw);
+    let mut hv = vec![0.0; x.len()];
+    so.variation(v, lam, Some(&mut hv));
+    for (o, h) in out.iter_mut().zip(&hv) {
+        *o += h;
     }
-    so.eval(xp, (0.0, 0.0), Some(gp), sw);
-    for i in 0..x.len() {
-        xp[i] = x[i] - h * v[i];
-    }
-    so.eval(xp, (0.0, 0.0), Some(gm), sw);
-    so.variation(v, lam, Some(out));
-    for i in 0..x.len() {
-        out[i] += (gp[i] - gm[i]) / (2.0 * h);
-    }
-    2
+    1
 }
 
 /// R91: an L1 entry is at the kink when its value after the projection is 0 to rounding, |β| ≤ ε_mach·max(1,
@@ -532,13 +518,6 @@ fn active_set(
     (d, active, inset)
 }
 
-/// Scratch of the Hessian-vector products.
-struct HvBuf {
-    xp: Vec<f64>,
-    gp: Vec<f64>,
-    gm: Vec<f64>,
-}
-
 /// Projected PCG for H z = r on the null space of the block sums over `inset` (r projected first; module doc). The
 /// result, whether CG met pᵀHp ≤ 0, whether it reached the relative residual PN_CG_TOL, and the evaluations used.
 #[allow(clippy::too_many_arguments)]
@@ -550,7 +529,6 @@ fn pcg(
     inset: &[bool],
     dgn: &[f64],
     mut r: Vec<f64>,
-    hb: &mut HvBuf,
     sw: &mut SmoothWorkspace,
 ) -> (Vec<f64>, bool, bool, usize) {
     let n = x.len();
@@ -572,9 +550,7 @@ fn pcg(
             reached = true;
             break;
         }
-        evaluations += hess_vec(
-            so, x, &p, lam, &mut q, &mut hb.xp, &mut hb.gp, &mut hb.gm, sw,
-        );
+        evaluations += hess_vec(so, x, &p, lam, &mut q, sw);
         let pq: f64 = (0..n).filter(|&i| inset[i]).map(|i| p[i] * q[i]).sum();
         if pq <= 0.0 {
             neg = true;
@@ -636,12 +612,7 @@ pub fn sensitivity(
     let mut dgn = vec![0.0; n];
     so.gn_diag(x, &mut dgn, sw);
     let r: Vec<f64> = (0..n).map(|i| if free[i] { v[i] } else { 0.0 }).collect();
-    let mut hb = HvBuf {
-        xp: vec![0.0; n],
-        gp: vec![0.0; n],
-        gm: vec![0.0; n],
-    };
-    let (z, neg, reached, _) = pcg(so, &lay, x, lam, free, &dgn, r, &mut hb, sw);
+    let (z, neg, reached, _) = pcg(so, &lay, x, lam, free, &dgn, r, sw);
     (!neg && reached).then_some(z)
 }
 
@@ -664,11 +635,6 @@ pub fn refine(
     let mut phi = so.eval(&x, lam, Some(&mut g), sw).phi;
     let mut evaluations = 1;
     let (mut buf, mut px) = (vec![0.0; n], vec![0.0; n]);
-    let mut hb = HvBuf {
-        xp: vec![0.0; n],
-        gp: vec![0.0; n],
-        gm: vec![0.0; n],
-    };
     let mut ge = vec![0.0; n];
     let mut xi = vec![0.0; n];
     let mut dgn = vec![0.0; n];
@@ -703,9 +669,7 @@ pub fn refine(
             d = d0;
             // rhs = −(∇Φ + H d_fixed) on the free set
             let mut hd = vec![0.0; n];
-            evaluations += hess_vec(
-                so, &x, &d, lam, &mut hd, &mut hb.xp, &mut hb.gp, &mut hb.gm, sw,
-            );
+            evaluations += hess_vec(so, &x, &d, lam, &mut hd, sw);
             let mut r = vec![0.0; n];
             for i in 0..n {
                 if inset[i] {
@@ -714,7 +678,7 @@ pub fn refine(
             }
             so.gn_diag(&x, &mut dgn, sw);
             evaluations += 1;
-            let (mut z, ng, _, ev) = pcg(so, &lay, &x, lam, &inset, &dgn, r, &mut hb, sw);
+            let (mut z, ng, _, ev) = pcg(so, &lay, &x, lam, &inset, &dgn, r, sw);
             evaluations += ev;
             neg = ng;
             if neg {

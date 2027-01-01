@@ -244,7 +244,6 @@ pub fn fused_newton(
     let mut phi = so.eval(&x, lam, Some(&mut g), sw).phi;
     let mut evaluations = 1;
     let (mut buf, mut px) = (vec![0.0; n], vec![0.0; n]);
-    let (mut xp, mut gp, mut gm) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
     let (mut gs, mut bs, mut ps) = (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
     let mut it = 0;
     let mut pg_prev = f64::INFINITY;
@@ -315,17 +314,7 @@ pub fn fused_newton(
         let d0 = sys.particular(n);
         // CG on z ∈ null(A): ∇²F_fit z = −P(∇Φ + ∇²F_fit d₀)
         let mut hd = vec![0.0; n];
-        evaluations += hess_vec(
-            so,
-            &x,
-            &d0,
-            (0.0, 0.0),
-            &mut hd,
-            &mut xp,
-            &mut gp,
-            &mut gm,
-            sw,
-        );
+        evaluations += hess_vec(so, &x, &d0, (0.0, 0.0), &mut hd, sw);
         let mut r: Vec<f64> = (0..n).map(|i| -(ge[i] + hd[i])).collect();
         sys.project(&mut r);
         let mut z = vec![0.0; n];
@@ -338,17 +327,7 @@ pub fn fused_newton(
             if rr <= NF_CG_TOL * NF_CG_TOL * rr0 || rr == 0.0 {
                 break;
             }
-            evaluations += hess_vec(
-                so,
-                &x,
-                &p,
-                (0.0, 0.0),
-                &mut hp,
-                &mut xp,
-                &mut gp,
-                &mut gm,
-                sw,
-            );
+            evaluations += hess_vec(so, &x, &p, (0.0, 0.0), &mut hp, sw);
             sys.project(&mut hp);
             let php: f64 = p.iter().zip(&hp).map(|(a, b)| a * b).sum();
             if php <= 0.0 {

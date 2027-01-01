@@ -82,6 +82,19 @@ pub fn transform(_k: Kernel, z: &[f64], tr: Transform, yhat: &mut [f64], gp: Opt
     }
 }
 
+/// g″(z) (R116): none and clip 0 (clip's kink has measure zero), softplus σ(z)(1 − σ(z)).
+pub fn transform_second(z: &[f64], tr: Transform, out: &mut [f64]) {
+    for (o, &v) in out.iter_mut().zip(z) {
+        *o = match tr {
+            Transform::None | Transform::Clip => 0.0,
+            Transform::Softplus => {
+                let s = 1.0 / (1.0 + libm::exp(-v));
+                s * (1.0 - s)
+            }
+        };
+    }
+}
+
 /// Δŷ = g(z + Δz) − g(z) without forming g (spec §6 S3): none Δz; clip Δz where z and z + Δz are both > 0, 0
 /// where both are ≤ 0, else max(z + Δz, 0) − max(z, 0); softplus log1p(σ(z)·expm1(Δz)) for |Δz| ≤ 1 (from
 /// ln((1 + e^{z+Δz})/(1 + e^z))), else the plain difference, whose size is then of order 1 or more (ruling R74).

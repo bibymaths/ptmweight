@@ -158,7 +158,7 @@ fn dense_kkt(
             if at_bound[i] {
                 let gi = g0[i] + (0..n).map(|j| h[i * n + j] * out[j]).sum::<f64>() + sol[nf + b];
                 let gscale = 1e-8 * (1.0 + g0[i].abs());
-                if x[i] == lo[i] {
+                if (x[i] - lo[i]).abs() <= (hi[i] - x[i]).abs() {
                     ok &= gi >= -gscale;
                 } else {
                     ok &= gi <= gscale;
@@ -204,9 +204,12 @@ fn newton_reaches_the_dense_kkt_solution_where_spg_stalls() {
             nr.tol
         );
         assert!(nr.pg <= nr.tol && nr.newton_iterations <= 200);
+        // at a bound to rounding, as the code's ε-active set has it (R91): within ε_mach·max(1, ‖x‖∞)
         let (lo, hi) = (so.lower(), so.upper());
+        let xinf = nr.x.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        let near = |a: f64, b: f64| (a - b).abs() <= f64::EPSILON * xinf.max(1.0);
         let at_bound: Vec<bool> = (0..n)
-            .map(|i| nr.x[i] == lo[i] || nr.x[i] == hi[i])
+            .map(|i| near(nr.x[i], lo[i]) || near(nr.x[i], hi[i]))
             .collect();
         let (xr, kkt_ok) = dense_kkt(&so, lam, &nr.x, &at_bound);
         assert!(

@@ -8,12 +8,17 @@ use crate::{KINOPT_SLSQP_ACCURACY, SLSQP_MAXITER};
 
 /// Everything a static fit needs.
 pub struct StaticFit {
+    /// The objective over the layer, with the preset's loss, transform and penalties.
     pub objective: Objective,
+    /// The bounds and the sum-to-one blocks.
     pub geometry: Geometry,
+    /// The solver settings and the selection rule of the preset.
     pub rule: Rule,
+    /// The starting points of the multistart, in start order.
     pub starts: Vec<Vec<f64>>,
 }
 
+/// KinOpt's objective settings; `alpha_prior` (the prior's α, in parameter order) needs `alpha_prior_strength`.
 pub fn kinopt_settings(
     cfg: &KinoptConfig,
     alpha_prior: Option<&[f64]>,
@@ -39,6 +44,7 @@ pub fn kinopt_settings(
     })
 }
 
+/// TFOpt's objective settings.
 pub fn tfopt_settings(cfg: &TfoptConfig) -> ObjectiveSettings {
     ObjectiveSettings {
         loss: LossKind::Tfopt(cfg.loss_type),
@@ -50,6 +56,7 @@ pub fn tfopt_settings(cfg: &TfoptConfig) -> ObjectiveSettings {
     }
 }
 
+/// KinOpt's static fit of a layer: objective, geometry, starts (`init_strategy`) and SLSQP at `SLSQP_FTOL`.
 pub fn kinopt_fit(
     cfg: &KinoptConfig,
     layer: LayerSpec,
@@ -77,6 +84,7 @@ pub fn kinopt_fit(
     })
 }
 
+/// TFOpt's static fit of a layer: objective, geometry (checked feasible), starts and SLSQP at `tol`.
 pub fn tfopt_fit(cfg: &TfoptConfig, layer: LayerSpec) -> Result<StaticFit, String> {
     let objective = Objective::new(Layer::new(layer)?, tfopt_settings(cfg))?;
     let geometry = Geometry::new(objective.layer(), cfg.lower_bound, cfg.upper_bound);

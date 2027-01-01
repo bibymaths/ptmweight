@@ -14,24 +14,32 @@ use serde_json::Value;
 /// One column; `None` is missing (an empty cell, a Parquet null).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Col {
+    /// Text.
     Str(Vec<Option<String>>),
+    /// Integers.
     I64(Vec<Option<i64>>),
+    /// Floats.
     F64(Vec<Option<f64>>),
+    /// Booleans.
     Bool(Vec<Option<bool>>),
     /// A sheet column of mixed values (Summary, Metadata): strings, numbers, booleans, null. Not a Parquet column.
     Mixed(Vec<Value>),
 }
 
 impl Col {
+    /// A complete text column.
     pub fn str<S: Into<String>>(v: impl IntoIterator<Item = S>) -> Col {
         Col::Str(v.into_iter().map(|s| Some(s.into())).collect())
     }
+    /// A complete float column.
     pub fn f64(v: impl IntoIterator<Item = f64>) -> Col {
         Col::F64(v.into_iter().map(Some).collect())
     }
+    /// A complete integer column.
     pub fn i64(v: impl IntoIterator<Item = i64>) -> Col {
         Col::I64(v.into_iter().map(Some).collect())
     }
+    /// A complete boolean column.
     pub fn bool(v: impl IntoIterator<Item = bool>) -> Col {
         Col::Bool(v.into_iter().map(Some).collect())
     }
@@ -58,6 +66,7 @@ impl Col {
         }
     }
 
+    /// The number of rows.
     pub fn len(&self) -> usize {
         match self {
             Col::Str(v) => v.len(),
@@ -67,6 +76,7 @@ impl Col {
             Col::Mixed(v) => v.len(),
         }
     }
+    /// No rows.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -99,13 +109,16 @@ impl Col {
 /// Named columns of equal length, in order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Table {
+    /// The columns, as (name, column).
     pub columns: Vec<(String, Col)>,
 }
 
 impl Table {
+    /// An empty table.
     pub fn new() -> Table {
         Table::default()
     }
+    /// The table with the column `name` replaced or added at the end (builder form of `set`).
     pub fn col(mut self, name: &str, c: Col) -> Table {
         self.set(name, c);
         self
@@ -117,9 +130,11 @@ impl Table {
             None => self.columns.push((name.into(), c)),
         }
     }
+    /// The column `name`, if present.
     pub fn get(&self, name: &str) -> Option<&Col> {
         self.columns.iter().find(|(n, _)| n == name).map(|(_, c)| c)
     }
+    /// The number of rows (of the first column; 0 without columns).
     pub fn rows(&self) -> usize {
         self.columns.first().map_or(0, |(_, c)| c.len())
     }
@@ -284,16 +299,23 @@ pub fn workbook(sheets: &[(&str, &Table)]) -> Result<Vec<u8>, String> {
     wb.save_to_buffer().map_err(e)
 }
 
+/// A column of a contract table.
 #[derive(Debug, Clone)]
 pub struct ColSpec {
+    /// The column's name.
     pub name: String,
+    /// Its dtype (`string`, `int64`, `float64`, `bool`).
     pub dtype: String,
+    /// Whether it may hold nulls (missing values).
     pub nullable: bool,
 }
 
+/// A table of the contract.
 #[derive(Debug, Clone)]
 pub struct TableSpec {
+    /// A core table is always present in a bundle.
     pub core: bool,
+    /// Its columns, in the contract's order.
     pub columns: Vec<ColSpec>,
 }
 
@@ -301,12 +323,16 @@ pub struct TableSpec {
 pub struct Contract {
     /// In the contract's order (it orders `missing`).
     pub tables: Vec<(String, TableSpec)>,
+    /// The `resim` tables.
     pub resim: BTreeMap<String, TableSpec>,
+    /// `tables.json` as read.
     pub raw: Value,
+    /// `manifest.schema.json` as read.
     pub manifest_schema: Value,
 }
 
 impl Contract {
+    /// The table `name` (panics if the contract has none).
     pub fn table(&self, name: &str) -> &TableSpec {
         self.tables
             .iter()

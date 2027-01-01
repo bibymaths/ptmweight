@@ -18,6 +18,7 @@ use crate::warning::Warning;
 
 /// KinOpt `RESULTS_FOLDER`, TFOpt's `results_tfopt`: a study run's results folder inside the study.
 pub const KINOPT_STUDY_RESULTS: &str = "results_kinopt";
+/// TFOpt's results folder inside a study.
 pub const TFOPT_STUDY_RESULTS: &str = "results_tfopt";
 
 /// TFOpt `LEGACY_DEFAULTS`: what a config.toml of separate files gets for the keys it does not set.
@@ -53,27 +54,39 @@ enum LegacyValue {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
     /// Separate files, relative to `[paths] data_dir`.
-    Files { data_dir: PathBuf },
+    Files {
+        /// The folder the config's `[paths] data_dir` names.
+        data_dir: PathBuf,
+    },
     /// A study folder (KinOpt; TFOpt's study is the settings' `study` key).
-    Study { folder: PathBuf },
+    Study {
+        /// The study folder.
+        folder: PathBuf,
+    },
 }
 
 /// What a run reads and where it writes: the settings table (the tool's `[kinopt]` / `[tfopt]` with
 /// `modes.local` merged), the inputs, the results folder, and the warnings of the loading.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
+    /// The settings table: the tool's `[kinopt]` / `[tfopt]`, with `modes.local` merged.
     pub settings: Table,
+    /// Where the inputs come from.
     pub source: Source,
+    /// Where the results are written.
     pub results_dir: PathBuf,
     /// KinOpt's study condition (TFOpt keeps it in `settings`).
     pub condition: Option<String>,
+    /// The warnings of the loading (unknown keys, overrides); they go to the manifest.
     pub warnings: Vec<Warning>,
 }
 
 /// A run that cannot start (settings, inputs: the tools' `ValueError` / `InputError`) or that failed later.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RunError {
+    /// The run cannot start: the settings or the inputs are refused (the tools' `ValueError` / `InputError`).
     Input(String),
+    /// The run failed after it started.
     Failed(String),
 }
 
@@ -88,12 +101,17 @@ impl std::fmt::Display for RunError {
 /// What the `run` commands print.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunOutcome {
+    /// Where the results were written.
     pub results_dir: PathBuf,
+    /// The objective of the selected start.
     pub best_objective: f64,
+    /// The start id of the selected start.
     pub selected_start: usize,
     /// The selected fit converged and is feasible (TFOpt's `result.success`).
     pub success: bool,
+    /// The selected fit is accepted (success, constraint residual and the KKT verdict).
     pub accepted: bool,
+    /// The run bundle written, if any.
     pub bundle: Option<PathBuf>,
 }
 
@@ -423,9 +441,13 @@ fn tfopt_config(
 
 /// A fitted KinOpt plan, not yet written: what `write` turns into the results folder.
 pub struct KinoptRun {
+    /// The settings.
     pub cfg: KinoptConfig,
+    /// The inputs read.
     pub inputs: KinoptInputs,
+    /// The static fit: objective, geometry, starts and selection rule.
     pub fit: StaticFit,
+    /// The multistart solution.
     pub sol: crate::solve::Solution,
     /// `weight_time_mode = "smooth"`: the front and its chosen point (spec §6).
     pub smooth: Option<crate::smooth::fit::SmoothFit>,
@@ -433,9 +455,13 @@ pub struct KinoptRun {
 
 /// A fitted TFOpt plan, not yet written.
 pub struct TfoptRun {
+    /// The settings.
     pub cfg: TfoptConfig,
+    /// The inputs read.
     pub inputs: TfoptInputs,
+    /// The static fit: objective, geometry, starts and selection rule.
     pub fit: StaticFit,
+    /// The multistart solution.
     pub sol: crate::solve::Solution,
     /// `weight_time_mode = "smooth"`: the front and its chosen point (spec §6).
     pub smooth: Option<crate::smooth::fit::SmoothFit>,
@@ -443,15 +469,21 @@ pub struct TfoptRun {
 
 /// A KinOpt plan whose inputs are read and whose fit (objective, geometry, starts, rule) is set up, not yet solved.
 pub struct KinoptSetup {
+    /// The settings.
     pub cfg: KinoptConfig,
+    /// The inputs read.
     pub inputs: KinoptInputs,
+    /// The static fit: objective, geometry, starts and selection rule.
     pub fit: StaticFit,
 }
 
 /// A TFOpt plan set up, not yet solved.
 pub struct TfoptSetup {
+    /// The settings.
     pub cfg: TfoptConfig,
+    /// The inputs read.
     pub inputs: TfoptInputs,
+    /// The static fit: objective, geometry, starts and selection rule.
     pub fit: StaticFit,
 }
 

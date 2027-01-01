@@ -26,14 +26,18 @@ pub const KINOPT_ACCEPT_RESIDUAL: f64 = 1e-10;
 /// regulator with several components its β. α, b ∈ [0, 1]; β ∈ [lower_bound, upper_bound].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Geometry {
+    /// The sum-to-one groups: (parameter indices, sum).
     pub groups: Vec<(Vec<usize>, f64)>,
+    /// The lower bound of each parameter.
     pub lower: Vec<f64>,
+    /// The upper bound of each parameter.
     pub upper: Vec<f64>,
     fixed: Vec<f64>,
     free_groups: Vec<(Vec<usize>, f64)>,
 }
 
 impl Geometry {
+    /// The groups and bounds of a layer's θ, with β in [beta_lower, beta_upper].
     pub fn new(layer: &Layer, beta_lower: f64, beta_upper: f64) -> Geometry {
         let n_edges = layer.edge_reg.len();
         let (na, np) = (layer.n_alpha(), layer.n_params());
@@ -164,6 +168,7 @@ impl Geometry {
         out
     }
 
+    /// Clip x into the bounds.
     pub fn clip(&self, x: &mut [f64]) {
         for (i, v) in x.iter_mut().enumerate() {
             *v = v.clamp(self.lower[i], self.upper[i]);
@@ -282,13 +287,22 @@ pub fn tfopt_starts(
 pub enum Rule {
     /// SLSQP accuracy `SLSQP_FTOL` (1e-12); accepted = success ∧ maxcv ≤ 1e-10 ∧ KKT (solver multipliers, then
     /// estimated).
-    Kinopt { accuracy: f64, maxiter: u64 },
+    Kinopt {
+        /// SLSQP accuracy.
+        accuracy: f64,
+        /// SLSQP iteration cap.
+        maxiter: u64,
+    },
     /// SLSQP accuracy `tol`; success = converged ∧ violation ≤ `feasibility_tol`; accepted = success ∧ violation ≤
     /// `acceptance_tol` ∧ KKT (estimated multipliers); the best start is polished once.
     Tfopt {
+        /// SLSQP accuracy.
         tol: f64,
+        /// SLSQP iteration cap.
         maxiter: u64,
+        /// Constraint violation up to which a fit counts as feasible (success).
         feasibility_tol: f64,
+        /// Constraint violation up to which a start is accepted.
         acceptance_tol: f64,
     },
 }
@@ -296,9 +310,13 @@ pub enum Rule {
 /// One start's result.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StartOutcome {
+    /// The start's id (its index in start order).
     pub start_id: usize,
+    /// The starting point.
     pub x0: Vec<f64>,
+    /// The solution.
     pub x: Vec<f64>,
+    /// The objective at `x`.
     pub fun: f64,
     /// SLSQP's own termination test passed.
     pub converged: bool,
@@ -306,6 +324,7 @@ pub struct StartOutcome {
     pub success: bool,
     /// SLSQP's exit message (SciPy's wording).
     pub message: String,
+    /// SLSQP iterations.
     pub nit: u64,
     /// Objective evaluations (SciPy's `nfev`).
     pub nfev: u64,
@@ -317,29 +336,38 @@ pub struct StartOutcome {
     pub constr_violation: f64,
     /// The largest absolute residual or bound violation.
     pub max_residual: f64,
+    /// The constraint violation is within the preset's feasibility tolerance.
     pub feasible: bool,
+    /// The KKT verdict.
     pub kkt: KktReport,
+    /// success ∧ residual within the acceptance tolerance ∧ KKT passed.
     pub accepted: bool,
 }
 
+/// Which fit a solution selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Selected {
+    /// A start, by its index in `outcomes`.
     Start(usize),
+    /// TFOpt's polish of the best start.
     Polish,
 }
 
+/// The multistart's result: every start, TFOpt's polish, and the selection.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Solution {
     /// Every start, in start order.
     pub outcomes: Vec<StartOutcome>,
     /// TFOpt's polish run from the best start.
     pub polish: Option<StartOutcome>,
+    /// The selected fit.
     pub selected: Selected,
     /// Set when no start was accepted.
     pub warning: Option<Warning>,
 }
 
 impl Solution {
+    /// The selected fit's outcome.
     pub fn selected(&self) -> &StartOutcome {
         match self.selected {
             Selected::Start(i) => &self.outcomes[i],

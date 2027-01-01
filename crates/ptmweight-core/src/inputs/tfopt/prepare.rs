@@ -43,6 +43,7 @@ const VALUE_NAMES: [(&str, &[&str]); 4] = [
 pub const NO_REFERENCE: &str = "no_reference";
 /// Status of a study's series without a value at some time (`INCOMPLETE`).
 pub const INCOMPLETE: &str = "incomplete";
+/// The refusal of `input4`, the legacy edge table (TFOpt's message).
 pub const INPUT4_MESSAGE: &str = "input4 (Source, Target) is the legacy edge table and is not read by a run. Give a \
     ptmweave network folder (network = \"...\"), or convert the table once with: tfopt convert-input4 input4.csv --ids \
     ids.csv --out network";
@@ -65,7 +66,9 @@ pub fn value_type_name(v: &Val) -> Result<&'static str, String> {
 /// The declaration of one data file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Decl {
+    /// `s`, `min` or `h`.
     pub time_unit: String,
+    /// `linear_fc`, `log2_fc`, `intensity` or `log2_intensity`.
     pub value_type: String,
     /// The reference time of an intensity, in the file's unit.
     pub baseline: Option<f64>,
@@ -169,15 +172,22 @@ pub fn declarations(
 /// A series without a value at some time (`Prepared.gaps`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Gap {
+    /// `input1` or `input3`.
     pub input: String,
+    /// The series' row label.
     pub label: String,
+    /// The series' accession.
     pub accession: String,
+    /// The phosphosite; empty for a protein or mRNA row.
     pub psite: String,
+    /// The times without a value, in minutes.
     pub times_min: Vec<f64>,
+    /// The gap was filled by PCHIP (`fill_gaps`).
     pub filled: bool,
 }
 
 impl Gap {
+    /// The gap as TFOpt records it (`input`, `label`, `accession`, `psite`, `times_min`, `filled`).
     pub fn record(&self) -> Value {
         json!({"input": self.input, "label": self.label, "accession": self.accession, "psite": self.psite,
                "times_min": self.times_min, "filled": self.filled})
@@ -187,49 +197,72 @@ impl Gap {
 /// A row of `Prepared.entities` (`table, input, id, gene`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entity {
+    /// `input1` or `input3`.
     pub table: String,
+    /// The row's label in the file.
     pub input: String,
+    /// The canonical id (accession, with `-<psite>` for a site).
     pub id: String,
+    /// The gene symbol of the accession, if known.
     pub gene: Option<String>,
 }
 
 /// A row of `Prepared.unresolved` (`table, input, status, reason`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Unresolved {
+    /// `input1` or `input3`.
     pub table: String,
+    /// The row's label in the file.
     pub input: String,
+    /// Why the row is left out (e.g. `no_reference`, `incomplete`).
     pub status: String,
+    /// The explanation.
     pub reason: String,
 }
 
 /// A row of input1 (`GeneID`, `Psite`; empty for a protein) or input3 (`Psite` empty), linear fold changes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row {
+    /// The gene's accession.
     pub gene_id: String,
+    /// The phosphosite; empty for a protein or mRNA row.
     pub psite: String,
+    /// The values at the file's times, as linear fold changes.
     pub values: Vec<f64>,
 }
 
 /// `Prepared`: the tables the model reads, and the record of how they were made.
 #[derive(Debug, Clone)]
 pub struct Prepared {
+    /// TF protein and phosphosite series, at the MS times.
     pub input1: Vec<Row>,
+    /// mRNA series: the targets and the TFs' mRNA fallback, at the RNA times.
     pub input3: Vec<Row>,
     /// `input4`: the network's TF → gene edges (`Source, Target, Sign`).
     pub edges: Vec<TfEdge>,
     /// Accession → gene symbol, in insertion order.
     pub genes: Vec<(String, String)>,
+    /// The resolved rows (`table, input, id, gene`).
     pub entities: Vec<Entity>,
+    /// The rows left out, with the reason.
     pub unresolved: Vec<Unresolved>,
+    /// The network's provenance record.
     pub network: Value,
+    /// The time record: layout, and each file's unit, times and times in minutes.
     pub time: Value,
+    /// The values record: the fitted scale and each file's value type, baseline and series without a reference.
     pub values: Value,
+    /// input1's times, in minutes.
     pub ms_time_points: Vec<f64>,
+    /// input3's times, in minutes.
     pub time_points: Vec<f64>,
+    /// The study's record (study input only).
     pub study: Option<Value>,
     /// The files the user gave (`data`, `ids`, `input1`, `input3`), for provenance.
     pub sources: Vec<(String, PathBuf)>,
+    /// The ptmweave network folder read.
     pub network_folder: PathBuf,
+    /// The series with a missing value, and whether each was filled.
     pub gaps: Vec<Gap>,
     /// Changes `assemble` made (times of input1 snapped to input3's).
     pub warnings: Vec<Warning>,

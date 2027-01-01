@@ -5,7 +5,7 @@
 //! ```
 //!
 //! g = c|x| + I_C (the domain's blocks: sums, bounds, loss 5's L1 weights), whose prox `primal` is given;
-//! w_{r,m} = scale · rows[r].1 · inv_dtau[m]; row r occupies x[i_r .. i_r + t] (Θ is parameter-major).
+//! `w_{r,m} = scale · rows[r].1 · inv_dtau[m]`; row r occupies `x[i_r .. i_r + t]` (Θ is parameter-major).
 //! Solved by accelerated Chambolle–Pock (Chambolle and Pock 2011, algorithm 2, γ = 1: the objective is
 //! 1-strongly convex), K the row-wise difference operator (‖K‖ ≤ 2), dual u with |u_{r,m}| ≤ w_{r,m}.
 //! Hand-rolled (CLAUDE.md rule 9: a projection, like the block prox-projection).

@@ -56,9 +56,13 @@ pub enum Vary {
 /// One projection block of Θ: its entries sum to 1 within [lo, hi]; `c` is the L1 weight of each entry.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Block {
+    /// The entries of Θ in the block.
     pub idx: Vec<usize>,
+    /// Lower bound of each entry.
     pub lo: f64,
+    /// Upper bound of each entry.
     pub hi: f64,
+    /// The L1 weight of each entry (TFOpt loss 5's β term; 0 otherwise).
     pub c: f64,
     /// A block of the common-shift step (`smooth::shift`) instead of lo, hi, Σ = 1 and c|x|.
     pub coord: Option<Coord>,
@@ -68,18 +72,26 @@ pub struct Block {
 /// c Σᵢ Σₜ |dᵢ − kinksᵢₜ| (kinksᵢₜ = −θᵢ(t), row-major; empty when c = 0).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Coord {
+    /// Lower bound of each shift coordinate.
     pub lo: Vec<f64>,
+    /// Upper bound of each shift coordinate.
     pub hi: Vec<f64>,
+    /// The sum of the shift (0).
     pub sum: f64,
+    /// The kinks −θᵢ(t) of the L1 term, row-major.
     pub kinks: Vec<f64>,
 }
 
 /// The parts of Φ at a point.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SmoothValue {
+    /// F_fit + λ_α F_α + λ_β F_β: the smooth part of Φ (the nonsmooth part h is not included).
     pub phi: f64,
+    /// F_fit: the loss and the penalties, summed over t.
     pub fit: f64,
+    /// F_α.
     pub f_alpha: f64,
+    /// F_β.
     pub f_beta: f64,
 }
 
@@ -423,6 +435,7 @@ impl SmoothObjective {
         self.scales = Some(sc);
     }
 
+    /// The scales (S1, S4), once computed.
     pub fn scales(&self) -> Option<&crate::smooth::scale::Scales> {
         self.scales.as_ref()
     }
@@ -442,10 +455,12 @@ impl SmoothObjective {
         &self.geometry
     }
 
+    /// The static objective the fit term is built on.
     pub fn objective(&self) -> &Objective {
         &self.obj
     }
 
+    /// Which weights vary over time.
     pub fn vary(&self) -> Vary {
         self.vary
     }
@@ -455,6 +470,7 @@ impl SmoothObjective {
         &self.tau
     }
 
+    /// The number of time points.
     pub fn n_times(&self) -> usize {
         self.obj.layer().t
     }
@@ -515,6 +531,7 @@ impl SmoothObjective {
         }
     }
 
+    /// L2 or L1 variation.
     pub fn variation_kind(&self) -> Variation {
         self.kind
     }
@@ -553,14 +570,17 @@ impl SmoothObjective {
         &self.domain
     }
 
+    /// The projection blocks of Θ.
     pub fn blocks(&self) -> &[Block] {
         &self.domain.blocks
     }
 
+    /// The lower bound of each entry of Θ.
     pub fn lower(&self) -> &[f64] {
         &self.domain.lower
     }
 
+    /// The upper bound of each entry of Θ.
     pub fn upper(&self) -> &[f64] {
         &self.domain.upper
     }
@@ -570,14 +590,17 @@ impl SmoothObjective {
         &self.domain.l1
     }
 
+    /// The nonsmooth part of Φ at x: the L1 terms c|x| and, in L1 variation, the total variation.
     pub fn h(&self, x: &[f64]) -> f64 {
         self.domain.h(x)
     }
 
+    /// The proximal step of h with the constraints: `out` = argmin ½‖x − v‖² + step·h(x) over the feasible set.
     pub fn prox(&self, v: &[f64], step: f64, out: &mut [f64], ws: &mut SmoothWorkspace) {
         self.domain.prox(v, step, out, ws)
     }
 
+    /// A workspace sized for this objective (one per thread).
     pub fn workspace(&self) -> SmoothWorkspace {
         let l = self.obj.layer();
         let (tp, t) = (l.tp, l.t);
@@ -1173,14 +1196,17 @@ impl Domain {
         self.scale
     }
 
+    /// The projection blocks.
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
     }
 
+    /// The lower bound of each entry.
     pub fn lower(&self) -> &[f64] {
         &self.lower
     }
 
+    /// The upper bound of each entry.
     pub fn upper(&self) -> &[f64] {
         &self.upper
     }

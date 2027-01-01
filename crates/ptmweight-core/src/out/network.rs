@@ -12,36 +12,57 @@ const MATHML: &str = "http://www.w3.org/1998/Math/MathML";
 
 /// One series of a regulator with its weight β (1 for a single component); `beta_t` in smooth mode.
 pub struct Comp {
+    /// The series' name (the component's label).
     pub name: String,
+    /// The series at the times.
     pub series: Vec<f64>,
+    /// The fitted β.
     pub beta: f64,
+    /// Smooth mode with `alpha_beta`: β(t) at the chosen point.
     pub beta_t: Option<Vec<f64>>,
 }
 
+/// A regulator (kinase or TF) with its components.
 pub struct Reg {
+    /// The regulator's name.
     pub name: String,
+    /// Its series, each with its β.
     pub comps: Vec<Comp>,
 }
 
 /// An edge regulator → target with its weight α (as fitted: Σα + b = 1); `sign` is the network's, if any.
 pub struct Edge {
+    /// Index of the regulator in `Network::regulators`.
     pub reg: usize,
+    /// The fitted α.
     pub alpha: f64,
+    /// Smooth mode: α(t) at the chosen point.
     pub alpha_t: Option<Vec<f64>>,
+    /// The network's sign of the edge, if it has one (recorded, never used by the fit).
     pub sign: Option<i64>,
 }
 
+/// A target (site or mRNA) with its edges.
 pub struct Target {
+    /// The target's name.
     pub name: String,
+    /// The baseline share b (with `baseline_share`).
     pub b: Option<f64>,
+    /// Its edges from the regulators.
     pub edges: Vec<Edge>,
 }
 
+/// The fitted two-layer network the exports write.
 pub struct Network {
+    /// The run's name (the model id).
     pub name: String,
+    /// The times of the series.
     pub times: Vec<f64>,
+    /// The output transform g.
     pub transform: Transform,
+    /// The regulators.
     pub regulators: Vec<Reg>,
+    /// The targets.
     pub targets: Vec<Target>,
 }
 
@@ -77,6 +98,7 @@ pub fn sid_map(prefix: &str, raw: &[&str]) -> (Vec<String>, Vec<Warning>) {
     (ids, warnings)
 }
 
+/// Escape text for XML (`&`, `<`, `>`, `"`, `'`).
 pub fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -352,11 +374,15 @@ fn csv(s: &str) -> String {
 
 /// TabularQual's three tables (CSV text).
 pub struct TabularQual {
+    /// The Species table.
     pub species: String,
+    /// The Transitions table.
     pub transitions: String,
+    /// The Interactions table.
     pub interactions: String,
 }
 
+/// TabularQual's tables of a network: components → activity signed by β, activity → target positive; α = 0 edges left out.
 pub fn tabular_qual(n: &Network) -> TabularQual {
     let id = ids(n);
     let mut species =
@@ -403,7 +429,6 @@ pub fn sbgn(n: &Network) -> String {
 }
 
 impl Network {
-    /// The static network of a fit: θ in ptmweight's layout, `signs` the network sign per edge (edge order).
     /// Smooth mode: α(t) of every edge and, with `weight_time_vary = "alpha_beta"`, β(t) of every fitted component,
     /// at the chosen point (the annotations of spec §5; the parameters stay the static solution's).
     pub fn with_smooth(mut self, l: &Layer, sf: &crate::smooth::fit::SmoothFit) -> Network {
@@ -430,6 +455,7 @@ impl Network {
         self
     }
 
+    /// The static network of a fit: θ in ptmweight's layout, `signs` the network sign per edge (edge order).
     pub fn from_layer(
         name: &str,
         l: &Layer,

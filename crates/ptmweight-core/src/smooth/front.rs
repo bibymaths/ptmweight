@@ -57,6 +57,7 @@ const STREAM_SMOOTH: u64 = 2;
 const STREAM_FILL: u64 = 3;
 /// Augmented Lagrangian (fills): outer iterations, and the stop rule |max(c, −μ/ρ)| ≤ AL_TOL·ε (ruling R33).
 pub const AL_MAX_OUTER: usize = 50;
+/// The augmented Lagrangian's relative stop: |max(c, −μ/ρ)| ≤ AL_TOL·ε.
 pub const AL_TOL: f64 = 1e-6;
 /// The multiplier self-check of a polished point (ACCEPTANCE A9): |μ − λ| ≤ this·λ, μ from the point (R86).
 pub const POLISH_MU_REL: f64 = 1e-4;
@@ -71,17 +72,23 @@ pub const L1_JUMP_RATIO: f64 = 1.0 + 1e-9;
 pub struct FrontSettings {
     /// [λ̂_min, λ̂_max].
     pub lambda_range: [f64; 2],
+    /// Largest normalised distance between front neighbours (`weight_time_front_tol`, S2).
     pub front_tol: f64,
+    /// The front's point cap (`weight_time_max_points`).
     pub max_points: usize,
     /// Perturbed starts per path point, besides the warm start.
     pub starts: usize,
+    /// Polish the selected point with SLSQP up to this many variables.
     pub polish_max_vars: usize,
     /// Perturbation: N(0, jitter_scale)·(upper − lower) per entry, then projected.
     pub jitter_scale: f64,
+    /// Seed of the perturbed starts.
     pub seed: u64,
+    /// SPG's iteration cap per start.
     pub max_iter: usize,
     /// SLSQP accuracy and iteration cap of the polish (the preset's static solver settings).
     pub polish_accuracy: f64,
+    /// SLSQP iteration cap of the polish.
     pub polish_maxiter: u64,
     /// `weight_time_numerics = "refined"` (R107).
     pub refined: bool,
@@ -130,11 +137,14 @@ impl FrontSettings {
 /// Where a front point comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
+    /// A point of the penalty path, at its λ̂.
     Path,
+    /// An ε-constraint point filling a jump of the path (augmented Lagrangian).
     GapFill,
 }
 
 impl Source {
+    /// The `source` column's value: `path` or `gap_fill`.
     pub fn as_str(self) -> &'static str {
         match self {
             Source::Path => "path",
@@ -148,16 +158,23 @@ impl Source {
 pub struct SmoothStart {
     /// 0: the warm start; 1..: the perturbed starts.
     pub start_id: usize,
+    /// The start's Θ at the end of SPG (and Newton).
     pub theta: Vec<f64>,
+    /// Φ and its terms at `theta`.
     pub value: SmoothValue,
     /// ‖P(Θ − ∇Φ) − Θ‖∞, SPG_PG_TOL·max(S, ‖∇Φ‖∞) (S4), PG_FLOOR (amendment 5).
     pub pg: f64,
+    /// SPG_PG_TOL·max(S, ‖∇Φ‖∞) (S4).
     pub pg_tol: f64,
+    /// PG_FLOOR (amendment 5).
     pub pg_floor: f64,
+    /// SPG iterations.
     pub iterations: usize,
+    /// Objective evaluations.
     pub evaluations: usize,
     /// Projected Newton iterations after SPG reached its limit (R65; 0 when it did not run).
     pub newton_iterations: usize,
+    /// How SPG ended.
     pub status: SpgStatus,
     /// pg ≤ max(pg_tol, pg_floor).
     pub kkt_passed: bool,
@@ -170,12 +187,16 @@ pub struct SmoothStart {
 /// decisions keep `kkt_passed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KktStatus {
+    /// pg ≤ SPG_PG_TOL·max(S, ‖∇Φ‖∞).
     Kkt,
+    /// pg above the tolerance but within PG_FLOOR, or the ulp probe passes.
     Precision,
+    /// Neither: the point fails A9.
     Fail,
 }
 
 impl KktStatus {
+    /// The status's name: `kkt`, `precision` or `fail`.
     pub fn as_str(self) -> &'static str {
         match self {
             KktStatus::Kkt => "kkt",
@@ -183,6 +204,7 @@ impl KktStatus {
             KktStatus::Fail => "fail",
         }
     }
+    /// Every status but `Fail` passes A9.
     pub fn passed(self) -> bool {
         self != KktStatus::Fail
     }
@@ -190,6 +212,7 @@ impl KktStatus {
 
 /// Amendment 9's probe: C·ulp of Φ, the steps 2⁻ᵏ for k = 0..=PROBE_STEPS.
 pub const PROBE_C: f64 = 4.0;
+/// Amendment 9's probe: the largest k of the steps 2⁻ᵏ.
 pub const PROBE_STEPS: i32 = 52;
 
 impl SmoothStart {
@@ -204,6 +227,7 @@ impl SmoothStart {
 pub struct GapFill {
     /// The ε asked for, per variation component (`SmoothObjective::n_comp`).
     pub eps_target: Vec<f64>,
+    /// Augmented-Lagrangian outer iterations run.
     pub outer_iterations: usize,
     /// |max(c, −μ/ρ)| ≤ AL_TOL·ε for every component, with the inner SPG converged.
     pub converged: bool,
@@ -214,6 +238,7 @@ pub struct GapFill {
 pub struct Multiplier {
     /// The variation component (0: F_var or F_α; 1: F_β).
     pub component: usize,
+    /// ε of this component: F_c at the point.
     pub eps: f64,
     /// The point's λ of this component.
     pub lambda: f64,
@@ -230,22 +255,33 @@ pub struct Multiplier {
 /// The SLSQP polish of a front point on min F_fit s.t. F_c ≤ ε_c (the components with ε_c > 0).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Polish {
+    /// SLSQP's Θ.
     pub theta: Vec<f64>,
+    /// Φ and its terms at SLSQP's Θ.
     pub value: SmoothValue,
+    /// SLSQP reported convergence.
     pub converged: bool,
+    /// SLSQP's message.
     pub message: String,
+    /// SLSQP iterations.
     pub nit: u64,
+    /// The multiplier self-check of each ε-constraint.
     pub multipliers: Vec<Multiplier>,
     /// ‖P_N(∇F_fit + c·ξ + Σ_c μ_c∇F_c)‖∞ on the free set at μ (R86) and its bound max(SPG_PG_TOL·max(S, ‖∇Φ‖∞),
     /// PG_FLOOR).
     pub residual: f64,
+    /// The residual's bound: max(SPG_PG_TOL·max(S, ‖∇Φ‖∞), PG_FLOOR).
     pub residual_tol: f64,
     /// SLSQP's confirmation (R86): F_fit(point) − F_fit(SLSQP) against its accuracy (polish_accuracy·f0), and
     /// ‖θ_SLSQP − θ‖∞ against 1e-6·max(1, ‖θ‖∞).
     pub fit_drop: f64,
+    /// polish_accuracy·f0: the largest drop of F_fit SLSQP may find.
     pub fit_drop_tol: f64,
+    /// ‖θ_SLSQP − θ‖∞.
     pub theta_move: f64,
+    /// 1e-6·max(1, ‖θ‖∞).
     pub theta_move_tol: f64,
+    /// fit_drop ≤ fit_drop_tol and theta_move ≤ theta_move_tol.
     pub confirmed: bool,
     /// Every multiplier passed, the residual is within its bound and SLSQP confirmed the point (A9, amendment 8).
     pub passed: bool,
@@ -256,29 +292,43 @@ pub struct Polish {
 pub struct FrontPoint {
     /// Dimensionless λ̂ (S1; for a fill, λ·C/C_fit of its multipliers) and λ.
     pub lambda_hat_alpha: f64,
+    /// λ̂ of F_β (vary = alpha_beta; else 0).
     pub lambda_hat_beta: f64,
+    /// λ of F_α (or of F_var with vary = alpha).
     pub lambda_alpha: f64,
+    /// λ of F_β.
     pub lambda_beta: f64,
     /// ε of the ε-constraint problem the point solves: F_α and F_β at the point.
     pub eps_alpha: f64,
+    /// ε of F_β: F_β at the point.
     pub eps_beta: f64,
+    /// F_fit at the point.
     pub fit: f64,
+    /// F_α at the point.
     pub f_alpha: f64,
+    /// F_β at the point.
     pub f_beta: f64,
     /// The normalised coordinates (S2).
     pub u: f64,
+    /// F_α normalised by the free point's F_α (S2).
     pub v_alpha: f64,
+    /// F_β normalised by the free point's F_β.
     pub v_beta: f64,
+    /// The selected start's projected-gradient KKT test passed.
     pub kkt_passed: bool,
     /// Amendment 9's status (A9).
     pub kkt_status: KktStatus,
+    /// `path` or `gap_fill`.
     pub source: Source,
     /// The point's Θ (its selected start).
     pub theta: Vec<f64>,
     /// Every start (bands, task 9d); empty for the λ = ∞ point.
     pub starts: Vec<SmoothStart>,
+    /// Index into `starts` of the point's Θ (None for λ = ∞).
     pub selected_start: Option<usize>,
+    /// The fill's augmented Lagrangian (fills only).
     pub gap_fill: Option<GapFill>,
+    /// The SLSQP polish (the selected point only, up to `polish_max_vars` variables).
     pub polish: Option<Polish>,
 }
 
@@ -296,7 +346,7 @@ impl FrontPoint {
         }
     }
 
-    /// λ per variation component: [λ_α] or [λ_α, λ_β].
+    /// λ per variation component: `[λ_α]` or `[λ_α, λ_β]`.
     pub fn lam_comp(&self, so: &SmoothObjective) -> Vec<f64> {
         match so.vary() {
             Vary::Alpha => vec![self.lambda_alpha],
@@ -315,10 +365,13 @@ impl FrontPoint {
 pub struct Front {
     /// F_fit of the static solution tiled (= its static objective, R30).
     pub f_static: f64,
+    /// The scales of the front: C_fit, C_α, C_β (S1), S (S4) and, in L1, λ_max.
     pub scales: Scales,
     /// F_fit, F_α, F_β of the free point (S2's normaliser).
     pub free: (f64, f64, f64),
+    /// The points: the λ = ∞ point first, then the path points (in path order on a 1-D front), then the fills.
     pub points: Vec<FrontPoint>,
+    /// The front reached `max_points`.
     pub reached_max_points: bool,
     /// Neighbour pairs still above the tolerance that cannot be split (ε within 1e-3, or λ̂_max reached).
     pub unresolved: usize,
@@ -327,7 +380,9 @@ pub struct Front {
     pub resolved: usize,
     /// Points dominated before the first re-solve round.
     pub dominated_before: usize,
+    /// Points still dominated after the re-solve rounds (R66).
     pub dominated: usize,
+    /// Neighbour pairs above the tolerance after the re-solve rounds.
     pub over_tol: usize,
     /// S6: why the front is the static point alone; goes to the manifest.
     pub warnings: Vec<Warning>,

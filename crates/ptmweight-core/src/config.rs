@@ -221,12 +221,16 @@ fn choose(name: &str, value: &str, from: &[&str]) -> Result<(), ConfigError> {
 /// The output transform g of the prediction (`PREDICTION_TRANSFORMS`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Transform {
+    /// No transform: ŷ = z.
     None,
+    /// ŷ = max(z, 0) (derivative 0.5 at z = 0, as JAX).
     Clip,
+    /// ŷ = ln(1 + eᶻ).
     Softplus,
 }
 
 impl Transform {
+    /// The setting's value: `none`, `clip` or `softplus`.
     pub fn as_str(self) -> &'static str {
         match self {
             Transform::None => "none",
@@ -247,15 +251,22 @@ impl Transform {
 /// kinopt `loss_type`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KinoptLoss {
+    /// Σ d² / n.
     Base,
+    /// Σ wₜ d² / (n · Σₜ wₜ varₜ), wₜ = 1/(varₜ + 1e-8) (loss version 2; the default).
     Weighted,
+    /// Σ 2(√(1 + d²/2) − 1) / n.
     Softl1,
+    /// Σ ln(1 + d²/2) / n.
     Cauchy,
+    /// Σ arctan(d²) / n.
     Arctan,
 }
 
 impl KinoptLoss {
+    /// The setting's values, in the order of the variants.
     pub const NAMES: [&'static str; 5] = ["base", "weighted", "softl1", "cauchy", "arctan"];
+    /// The setting's value.
     pub fn as_str(self) -> &'static str {
         Self::NAMES[self as usize]
     }
@@ -264,16 +275,24 @@ impl KinoptLoss {
 /// tfopt `loss_type` 0..6 (`LOSS_TYPES`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TfoptLoss {
+    /// 0: mean d².
     Mse = 0,
+    /// 1: mean |d| (refused in smooth mode: not smooth in the residual).
     Mae = 1,
+    /// 2: mean 2(√(1 + d²) − 1).
     SoftL1 = 2,
+    /// 3: mean ln(1 + d²).
     Cauchy = 3,
+    /// 4: mean arctan(d²).
     Arctan = 4,
+    /// 5 (the default): mean d² plus s · (λ₁ Σ|β| + λ₂ Σβ²).
     ElasticNet = 5,
+    /// 6: mean d² plus s · λ₁ Σβ².
     Tikhonov = 6,
 }
 
 impl TfoptLoss {
+    /// The losses' names, by code (TFOpt's `LOSS_TYPES`).
     pub const NAMES: [&'static str; 7] = [
         "MSE",
         "MAE",
@@ -299,9 +318,11 @@ impl TfoptLoss {
             .and_then(|i| Self::ALL.get(i))
             .copied()
     }
+    /// The `loss_type` code, 0..6.
     pub fn code(self) -> i64 {
         self as i64
     }
+    /// The loss's name.
     pub fn name(self) -> &'static str {
         Self::NAMES[self as usize]
     }
@@ -310,12 +331,16 @@ impl TfoptLoss {
 /// kinopt `init_strategy`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InitStrategy {
+    /// Uniform with probability 0.25, else jitter (the default).
     Hybrid,
+    /// The initial point jittered by `jitter_scale`.
     Jitter,
+    /// Uniform within the bounds.
     Uniform,
 }
 
 impl InitStrategy {
+    /// The setting's value.
     pub fn as_str(self) -> &'static str {
         ["hybrid", "jitter", "uniform"][self as usize]
     }
@@ -324,13 +349,16 @@ impl InitStrategy {
 /// `weight_time_mode` (spec §6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FitMode {
+    /// One weight per edge or component (the Python tools' fit; the default).
     Static,
+    /// Time-resolved weights on a fit-versus-variation Pareto front.
     Smooth,
 }
 
 /// The smooth-mode settings of spec §6, shared by both presets.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WeightTimeConfig {
+    /// `weight_time_mode`: static or smooth.
     pub mode: FitMode,
     /// `log1p` (τ = ln(1 + t/t₁), t₁ the first positive time step, S5) or `linear`.
     pub metric: String,
@@ -468,6 +496,7 @@ pub const KINOPT_INPUT_KEYS: [&str; 6] = [
     "value_type",
     "baseline",
 ];
+/// Input keys that the TFOpt input layer reads; kept as given.
 pub const TFOPT_INPUT_KEYS: [&str; 9] = [
     "input1",
     "input3",
@@ -483,35 +512,63 @@ pub const TFOPT_INPUT_KEYS: [&str; 9] = [
 /// Every setting of a KinOpt 0.14.0 run (`kinopt.api.RunConfig`) that ptmweight has.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KinoptConfig {
+    /// Optional check: the times input1 must have, in minutes (there is no default time grid).
     pub time_points: Option<Vec<f64>>,
+    /// Number of multistart starts (default 64).
     pub n_starts: usize,
+    /// Jitter of the starting values, as a fraction of each bound's span.
     pub jitter_scale: f64,
+    /// Seed of the starting values.
     pub start_seed: u64,
+    /// First seed of the multistart; start i uses `base_seed + i`.
     pub base_seed: u64,
+    /// `base`, `weighted` (default), `softl1`, `cauchy` or `arctan`.
     pub loss_type: KinoptLoss,
+    /// Lower bound of β.
     pub lower_bound: f64,
+    /// Upper bound of β.
     pub upper_bound: f64,
+    /// Scaling of the time series (`none`, `min_max`, `log`, `temporal`, `segmented`, …).
     pub scaling_method: String,
+    /// Split for `temporal` scaling.
     pub split_point: i64,
+    /// Segments for `segmented` scaling.
     pub segment_points: Vec<i64>,
+    /// `none` (default), `clip` or `softplus`; applied in the objective and in Estimated.
     pub prediction_transform: Transform,
+    /// Name of the results workbook.
     pub out_file: String,
+    /// Parallel workers of the multistart (−1: all cores).
     pub n_jobs: i64,
+    /// Multistart starting points: `hybrid`, `jitter` or `uniform`.
     pub init_strategy: InitStrategy,
+    /// Draw the figures.
     pub plots: bool,
+    /// Run the fit analysis after the fit.
     pub fit_analysis: bool,
+    /// Organise the outputs into folders and write `report.html`.
     pub report: bool,
+    /// Also copy the workbook into this folder.
     pub copy_to_ode_data_dir: Option<PathBuf>,
+    /// Write the run bundle `<results_dir>/<results_dir name>.kinopt.zip`.
     pub bundle: bool,
+    /// Opt-in prior on α: a ptmlink bundle with calibrated probabilities. None: no prior.
     pub alpha_prior: Option<PathBuf>,
+    /// Weight of the prior's penalty; required with `alpha_prior`.
     pub alpha_prior_strength: Option<f64>,
     /// `drop`, `error` or `drop_sites`.
     pub kinase_data_fallback: String,
+    /// Protein of the table `control_dag` (its sites and their kinases). None: the table is empty.
     pub control_protein: Option<String>,
+    /// Also fit a constant share b per site, `b + Σα = 1`; the α reported are the kinases' shares of the rest.
     pub baseline_share: bool,
+    /// Optional penalty towards uniform α, 1/|N(i)|; None: off.
     pub alpha_uniform_strength: Option<f64>,
+    /// Optional penalty towards uniform β for the kinases with several series; None: off.
     pub beta_uniform_strength: Option<f64>,
+    /// Optional penalty on the difference between observed and predicted slopes over time; None: off.
     pub derivative_strength: Option<f64>,
+    /// The smooth-mode settings (`weight_time_*`).
     pub weight_time: WeightTimeConfig,
     /// The input keys of the table, unread.
     pub inputs: Table,
@@ -702,41 +759,71 @@ impl KinoptConfig {
 /// Every setting of a TFOpt 0.4.0 run (`tfopt.api.RunConfig`) that ptmweight has.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TfoptConfig {
+    /// RNA times in minutes; if set, they must be the times input3's columns name (a check).
     pub time_points: Option<Vec<f64>>,
+    /// MS times in minutes, as `time_points` for input1.
     pub ms_time_points: Option<Vec<f64>>,
+    /// Number of multistart starts (default 64).
     pub n_starts: usize,
+    /// Jitter of the starting values, as a fraction of each bound's span.
     pub jitter_scale: f64,
+    /// Seed of the starting values (α, β) drawn before the multistart.
     pub start_seed: u64,
+    /// First seed of the multistart; start i uses `seed + i`.
     pub seed: u64,
+    /// Probability that a start is drawn uniformly within the bounds instead of jittered.
     pub p_random: f64,
+    /// 0 MSE, 1 MAE, 2 soft L1, 3 Cauchy, 4 arctan, 5 elastic net (default), 6 Tikhonov.
     pub loss_type: TfoptLoss,
+    /// Lower bound of β.
     pub lower_bound: f64,
+    /// Upper bound of β.
     pub upper_bound: f64,
+    /// `clip` (default), `none` or `softplus`; applied in the objective and in Estimated.
     pub prediction_transform: Transform,
     /// `protein_then_mrna` or `mrna`.
     pub tf_protein_source: String,
+    /// Name of the results workbook.
     pub out_file: String,
+    /// Solver iteration cap.
     pub maxiter: u64,
+    /// Solver tolerance (SLSQP `ftol`, default 1e-10).
     pub tol: f64,
+    /// Parallel workers of the multistart (−1: all cores).
     pub n_jobs: i64,
+    /// Threads of each worker in TFOpt (XLA/OpenMP/BLAS); kept for `run_config.json`.
     pub threads_per_worker: i64,
     /// Only used by the JAXopt methods of TFOpt; kept for `run_config.json`.
     pub allow_nonsmooth: bool,
+    /// Constraint residual up to which a fit counts as feasible (success).
     pub feasibility_tol: f64,
+    /// Constraint residual up to which a start is accepted (with success and KKT).
     pub acceptance_tol: f64,
+    /// Draw the figures.
     pub plots: bool,
+    /// Write the fit-analysis figures.
     pub fit_analysis: bool,
+    /// Group per-target files into folders and write `report.html` and the LaTeX tables.
     pub report: bool,
+    /// Also copy the workbook into this folder (never over an existing file).
     pub copy_to_ode_data_dir: Option<PathBuf>,
+    /// Write the run bundle `<results_dir>/<results_dir name>.tfopt.zip`.
     pub bundle: bool,
+    /// Fill a missing protein or phosphosite value between two measured times by PCHIP (mRNA is never filled).
     pub fill_gaps: bool,
     /// `drop`, `error` or `drop_targets`.
     pub tf_data_fallback: String,
+    /// Fit a baseline share b per target, with b + Σα = 1 and 0 ≤ b ≤ 1.
     pub baseline_share: bool,
+    /// Optional penalty towards uniform α per target; None: off.
     pub alpha_uniform_strength: Option<f64>,
+    /// Optional penalty towards uniform β per TF with several series; None: off.
     pub beta_uniform_strength: Option<f64>,
+    /// Optional penalty on the difference of the observed and predicted slopes over time; None: off.
     pub derivative_strength: Option<f64>,
+    /// The smooth-mode settings (`weight_time_*`).
     pub weight_time: WeightTimeConfig,
+    /// The input keys of the table, unread.
     pub inputs: Table,
 }
 

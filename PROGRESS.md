@@ -11,7 +11,7 @@ A14-L1 and A8-L1 stopped by the owner, `not run`. Open:
    the exact H·v (kept, R116), a negative-curvature step, a trust-region step (R117). None reaches the tolerance;
    the loss-0 fronts stay at about 1 h 50 min.
 3. Reruns after R116 (it changes every Newton step): the smooth gates, refined A14-L1, A8-L1 (commands in GATES).
-4. Issue #1 summary comment once fix 5's gates are in (owner: leave open).
+4. Issue #1: summary comment posted and closed as completed (owner, 2027-01-01); the A14 failures moved to #2.
 5. Release, the owner's: A14 and A14-L1 standard `fail`; NEON on real hardware (marvin or arthur); version, tag,
    publish.
 6. Proposed to PhosKinTime (2026-12-30), not built: `time_index` in `edge_weights_t` and `regulator_weights_t`,

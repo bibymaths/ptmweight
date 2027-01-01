@@ -88,11 +88,11 @@ jobs:
       - run: pip install dist/*.whl
       - run: cargo build --release -p ptmweight-cli
       # The suite five times: an intermittent abort at interpreter exit (after every test passed) was seen here and
-      # not on other hosts; faulthandler stays on through finalization and a core dump is kept for the next step.
+      # not on other hosts; a core dump is kept for the next step.
       - run: |
           sudo sysctl -w kernel.core_pattern="$PWD/core.%p"
           ulimit -c unlimited
-          for i in 1 2 3 4 5; do python -X faulthandler -m pytest python/tests; done
+          for i in 1 2 3 4 5; do pytest python/tests; done
       - if: failure()
         run: |
           sudo apt-get install -y -qq gdb > /dev/null

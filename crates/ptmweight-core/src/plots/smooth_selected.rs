@@ -192,7 +192,7 @@ fn ranked(mut v: Vec<(String, f64)>, top_n: usize) -> Vec<(String, f64)> {
     v
 }
 
-/// The top N varying edges (`regulator → target`) by total variation; edges that do not vary are left out.
+/// The top N varying edges (`regulator – target`) by total variation; edges that do not vary are left out.
 pub fn top_varying(d: &SmoothPlotData) -> Vec<(String, f64)> {
     let all = edge_variation(d)
         .into_iter()
@@ -200,7 +200,7 @@ pub fn top_varying(d: &SmoothPlotData) -> Vec<(String, f64)> {
         .filter(|&(i, _)| varies([d.alpha_t[i].as_slice()]))
         .map(|(i, v)| {
             let target = &d.target_label[d.edge_target[i]];
-            (format!("{} → {target}", d.edge_regulator[i]), v)
+            (format!("{} – {target}", d.edge_regulator[i]), v)
         })
         .collect();
     ranked(all, d.selected.top_n)
@@ -698,7 +698,7 @@ fn heatmap_svg(d: &SmoothPlotData) -> String {
         .iter()
         .map(|&t| text_width(&number(t), TEXT_SIZE))
         .fold(0.0, f64::max);
-    let cell = (widest + 8.0).max(34.0).min(600.0);
+    let cell = (widest + 8.0).clamp(34.0, 600.0);
     let top = HEAD + 56.0;
     let right = left + cell * d.times.len() as f64;
     let bottom = top + pitch * h.rows.len() as f64;
@@ -854,7 +854,8 @@ fn bars_svg(title: &str, note: &str, data: &[(String, f64)], label: &str) -> Str
 
 fn top_varying_svg(d: &SmoothPlotData) -> String {
     let title = "Most varying edges";
-    let note = "Total variation Σ|Δα| over the times, selected point; top_n edges that vary";
+    let note =
+        "Total variation (sum of |Δα| over the times), selected point; top_n edges that vary";
     let data = top_varying(d);
     if d.alpha_t.is_empty() {
         empty(title, note, NO_DATA)

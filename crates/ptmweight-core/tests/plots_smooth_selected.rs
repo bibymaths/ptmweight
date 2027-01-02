@@ -116,8 +116,8 @@ fn top_varying_ranks_by_total_variation_and_drops_flat_edges() {
     assert!(near(tv[0], 0.0) && near(tv[1], 0.6) && near(tv[2], 0.8));
     let top = top_varying(&d);
     assert_eq!(top.len(), 2);
-    assert_eq!(top[0].0, "R2 → A");
-    assert_eq!(top[1].0, "R1 → A");
+    assert_eq!(top[0].0, "R2 – A");
+    assert_eq!(top[1].0, "R1 – A");
     d.selected.top_n = 1;
     assert_eq!(top_varying(&d).len(), 1);
     d.alpha_t = vec![vec![0.5; 3]; 3];
@@ -178,6 +178,12 @@ fn every_figure_renders_as_svg_and_png_and_is_deterministic() {
         let svg = text(&files, &format!("{name}.svg"));
         assert!(svg.starts_with("<svg") && svg.ends_with("</svg>"), "{name}");
         assert!(!svg.contains("NaN"), "{name}");
+        // the embedded font is a subset: these are the non-ASCII characters it has that the figures use
+        let lacking: Vec<char> = svg
+            .chars()
+            .filter(|c| !c.is_ascii() && !"αβΔ−–".contains(*c))
+            .collect();
+        assert!(lacking.is_empty(), "{name}: {lacking:?}");
         let png = &files
             .iter()
             .find(|(n, _)| n == &format!("{name}.png"))

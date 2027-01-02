@@ -7,6 +7,10 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ### Added
 
+- Smooth runs of both presets with plots draw figures at the selected point: α(t) per target and over all targets
+  (`<target>_alpha_t`, `smooth_alpha_t_panels`), α(t) − static α (`smooth_alpha_t_heatmap`), β(t) with its bounds
+  (`smooth_beta_t`), the most varying edges, the fit per target (`<target>_smooth_fit`), the fit gain and observed
+  against estimated. KinOpt reads `[plots] top_n` too.
 - TFOpt study folders read a layer from a ptmcurve bundle (`[[observables]] bundle = "<folder>"`, formats 2 and 3),
   as TFOpt 0.4.0 does (gate A0 part 4).
 - TFOpt runs with plots draw the ten figures of `tfopt figures` (`tfopt_<name>`), from the run's readout tables,

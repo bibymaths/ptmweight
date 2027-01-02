@@ -645,7 +645,8 @@ pub fn study_settings(folder: &Path) -> Result<Option<toml::Table>, InputError> 
         .and_then(|t| t.parse().map_err(|e: toml::de::Error| e.to_string()))
         .map_err(|e| InputError(format!("study: cannot read {}: {e}", path.display())))?;
     match raw.get("kinopt") {
-        Some(toml::Value::Table(t)) if raw.len() == 1 => {
+        // `[plots]` is ptmweight's own table (`run::kinopt_plan` reads it)
+        Some(toml::Value::Table(t)) if raw.keys().all(|k| k == "kinopt" || k == "plots") => {
             let decides = [
                 "input1",
                 "input2",

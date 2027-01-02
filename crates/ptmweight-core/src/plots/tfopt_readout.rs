@@ -309,22 +309,22 @@ const BLUE: &str = style::OKABE_ITO[5];
 const ORANGE: &str = style::OKABE_ITO[1];
 const VERMILION: &str = style::OKABE_ITO[6];
 const GREY: &str = "#999999";
-const MUTED: &str = "#666666";
-const GRID: &str = "#e6e6e6";
+pub(crate) const MUTED: &str = "#666666";
+pub(crate) const GRID: &str = "#e6e6e6";
 const NODE_TF: &str = "#333333";
 
 const NO_SIGNAL: &str = "No complete signals";
 const NO_EDGES: &str = "No TF–target edges";
 
-const TITLE_SIZE: f64 = 17.0;
-const NOTE_SIZE: f64 = 12.0;
-const TEXT_SIZE: f64 = 11.5;
+pub(crate) const TITLE_SIZE: f64 = 17.0;
+pub(crate) const NOTE_SIZE: f64 = 12.0;
+pub(crate) const TEXT_SIZE: f64 = 11.5;
 /// The page margin.
-const PAD: f64 = 20.0;
+pub(crate) const PAD: f64 = 20.0;
 /// Below the title and note.
-const HEAD: f64 = 68.0;
+pub(crate) const HEAD: f64 = 68.0;
 /// The tallest list of rows: rows shrink to fit (a PDF page is at most 14400 units).
-const MAX_ROWS_HEIGHT: f64 = 12_000.0;
+pub(crate) const MAX_ROWS_HEIGHT: f64 = 12_000.0;
 
 /// Advance widths of the embedded font for ASCII 32..127, per 1000 units.
 const ADVANCE: [u16; 95] = [
@@ -335,7 +335,7 @@ const ADVANCE: [u16; 95] = [
     242, 876, 591, 600, 612, 612, 376, 528, 327, 591, 562, 818, 546, 562, 552, 426, 333, 426, 662,
 ];
 
-fn text_width(s: &str, size: f64) -> f64 {
+pub(crate) fn text_width(s: &str, size: f64) -> f64 {
     let units: u32 = s
         .chars()
         .map(|c| {
@@ -349,7 +349,7 @@ fn text_width(s: &str, size: f64) -> f64 {
 }
 
 /// A number with 3 significant digits, or whole from 1000 up.
-fn number(v: f64) -> String {
+pub(crate) fn number(v: f64) -> String {
     if v.abs() >= 1000.0 && v.abs() < 1e7 {
         format!("{v:.0}")
     } else {
@@ -359,10 +359,10 @@ fn number(v: f64) -> String {
 
 /// An SVG page under construction.
 #[derive(Default)]
-struct Page(String);
+pub(crate) struct Page(pub(crate) String);
 
 impl Page {
-    fn text(&mut self, x: f64, y: f64, s: &str, size: f64, anchor: &str, fill: &str) {
+    pub(crate) fn text(&mut self, x: f64, y: f64, s: &str, size: f64, anchor: &str, fill: &str) {
         let _ = write!(
             self.0,
             "<text x=\"{x:.2}\" y=\"{y:.2}\" font-family=\"{}\" font-size=\"{size:.2}\" text-anchor=\"{anchor}\" \
@@ -373,20 +373,26 @@ impl Page {
     }
 
     /// Text reading bottom to top, centred at (x, y).
-    fn vertical(&mut self, x: f64, y: f64, s: &str) {
+    pub(crate) fn vertical(&mut self, x: f64, y: f64, s: &str) {
         let _ = write!(self.0, "<g transform=\"rotate(-90 {x:.2} {y:.2})\">");
         self.text(x, y, s, NOTE_SIZE, "middle", style::INK);
         self.0.push_str("</g>");
     }
 
-    fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, fill: &str) {
+    pub(crate) fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, fill: &str) {
         let _ = write!(
             self.0,
             "<rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" fill=\"{fill}\"/>"
         );
     }
 
-    fn line(&mut self, (x1, y1): (f64, f64), (x2, y2): (f64, f64), stroke: &str, width: f64) {
+    pub(crate) fn line(
+        &mut self,
+        (x1, y1): (f64, f64),
+        (x2, y2): (f64, f64),
+        stroke: &str,
+        width: f64,
+    ) {
         let _ = write!(
             self.0,
             "<line x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{stroke}\" \
@@ -394,7 +400,7 @@ impl Page {
         );
     }
 
-    fn dot(&mut self, x: f64, y: f64, r: f64, fill: &str, opacity: f64) {
+    pub(crate) fn dot(&mut self, x: f64, y: f64, r: f64, fill: &str, opacity: f64) {
         let _ = write!(
             self.0,
             "<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{r:.2}\" fill=\"{fill}\" fill-opacity=\"{opacity}\"/>"
@@ -402,7 +408,7 @@ impl Page {
     }
 
     /// Title and note (what the figure shows), top left.
-    fn head(&mut self, title: &str, note: &str) {
+    pub(crate) fn head(&mut self, title: &str, note: &str) {
         self.text(PAD, 30.0, title, TITLE_SIZE, "start", style::INK);
         self.text(PAD, 50.0, note, NOTE_SIZE, "start", MUTED);
     }
@@ -425,7 +431,7 @@ impl Page {
 }
 
 /// A figure with no data.
-fn empty(title: &str, note: &str, message: &str) -> String {
+pub(crate) fn empty(title: &str, note: &str, message: &str) -> String {
     let mut p = Page::default();
     p.text(320.0, 150.0, message, 14.0, "middle", MUTED);
     p.svg(640.0, 220.0, title, note)
@@ -433,17 +439,17 @@ fn empty(title: &str, note: &str, message: &str) -> String {
 
 /// A linear axis: data [lo, hi] onto page [a, b], with its ticks and, for large values over a narrow range, the
 /// offset the tick labels are relative to.
-struct Axis {
-    lo: f64,
-    hi: f64,
-    a: f64,
-    b: f64,
-    offset: Option<String>,
-    ticks: Vec<(f64, String)>,
+pub(crate) struct Axis {
+    pub(crate) lo: f64,
+    pub(crate) hi: f64,
+    pub(crate) a: f64,
+    pub(crate) b: f64,
+    pub(crate) offset: Option<String>,
+    pub(crate) ticks: Vec<(f64, String)>,
 }
 
 impl Axis {
-    fn new(lo: f64, hi: f64, a: f64, b: f64) -> Axis {
+    pub(crate) fn new(lo: f64, hi: f64, a: f64, b: f64) -> Axis {
         let (lo, hi) = if hi > lo {
             (lo, hi)
         } else {
@@ -461,7 +467,7 @@ impl Axis {
     }
 
     /// The values' range with 5 % on either side.
-    fn padded(v: impl Iterator<Item = f64>, a: f64, b: f64) -> Axis {
+    pub(crate) fn padded(v: impl Iterator<Item = f64>, a: f64, b: f64) -> Axis {
         let (lo, hi) = v.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), x| {
             (l.min(x), h.max(x))
         });
@@ -473,11 +479,11 @@ impl Axis {
         Axis::new(lo - pad, hi + pad, a, b)
     }
 
-    fn at(&self, v: f64) -> f64 {
+    pub(crate) fn at(&self, v: f64) -> f64 {
         self.a + (v - self.lo) / (self.hi - self.lo) * (self.b - self.a)
     }
 
-    fn title(&self, label: &str) -> String {
+    pub(crate) fn title(&self, label: &str) -> String {
         match &self.offset {
             Some(o) => format!("{label} − {o}"),
             None => label.to_string(),
@@ -485,7 +491,7 @@ impl Axis {
     }
 
     /// Vertical grid lines over [top, bottom], tick labels and the title below.
-    fn below(&self, p: &mut Page, top: f64, bottom: f64, label: &str) {
+    pub(crate) fn below(&self, p: &mut Page, top: f64, bottom: f64, label: &str) {
         for (v, t) in &self.ticks {
             let x = self.at(*v);
             p.line((x, top), (x, bottom), GRID, 1.0);
@@ -503,7 +509,7 @@ impl Axis {
     }
 
     /// Horizontal grid lines over [left, right], tick labels and the title to the left.
-    fn beside(&self, p: &mut Page, left: f64, right: f64, label: &str) {
+    pub(crate) fn beside(&self, p: &mut Page, left: f64, right: f64, label: &str) {
         for (v, t) in &self.ticks {
             let y = self.at(*v);
             p.line((left, y), (right, y), GRID, 1.0);
@@ -523,12 +529,12 @@ fn legend(p: &mut Page, mut x: f64, y: f64, items: &[(&str, &str)]) {
 }
 
 /// Row pitch and font size for `n` rows.
-fn rows(n: usize, pitch: f64) -> (f64, f64) {
+pub(crate) fn rows(n: usize, pitch: f64) -> (f64, f64) {
     let pitch = pitch.min(MAX_ROWS_HEIGHT / n.max(1) as f64);
     (pitch, TEXT_SIZE.min(pitch * 0.8))
 }
 
-fn left_margin<'a>(names: impl Iterator<Item = &'a str>, size: f64) -> f64 {
+pub(crate) fn left_margin<'a>(names: impl Iterator<Item = &'a str>, size: f64) -> f64 {
     names.map(|n| text_width(n, size)).fold(40.0, f64::max) + PAD + 10.0
 }
 

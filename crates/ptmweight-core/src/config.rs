@@ -570,6 +570,8 @@ pub struct KinoptConfig {
     pub derivative_strength: Option<f64>,
     /// The smooth-mode settings (`weight_time_*`).
     pub weight_time: WeightTimeConfig,
+    /// The settings of the figures (`[plots]`, next to `[kinopt]`); set from the plan, default otherwise.
+    pub plot: PlotSettings,
     /// The input keys of the table, unread.
     pub inputs: Table,
 }
@@ -750,6 +752,7 @@ impl KinoptConfig {
             beta_uniform_strength,
             derivative_strength,
             weight_time: WeightTimeConfig::read(&mut k)?,
+            plot: PlotSettings::default(),
             inputs: input_keys(t, &KINOPT_INPUT_KEYS),
         };
         Ok((c, k.unknown("kinopt")))
@@ -829,10 +832,10 @@ pub struct TfoptConfig {
     pub inputs: Table,
 }
 
-/// ptmweight's `[plots]` table (spec §9, TFOpt readout figures), next to the tool's settings table.
+/// ptmweight's `[plots]` table (spec §9, ranked figures), next to the tool's settings table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlotSettings {
-    /// How many entries the ranked readout figures show (default 25, at least 1).
+    /// How many entries the ranked figures show (default 25, at least 1).
     pub top_n: usize,
 }
 

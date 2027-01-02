@@ -264,6 +264,7 @@ pub fn plot_data(
     fit: &StaticFit,
     target_label: Vec<String>,
     edge_regulator: Vec<String>,
+    top_n: usize,
 ) -> crate::plots::smooth::SmoothPlotData {
     let l = fit.objective.layer();
     let (t, tp, nt) = (sf.so.n_times(), l.tp, l.n_targets());
@@ -295,6 +296,53 @@ pub fn plot_data(
     };
     let static_est = series(&pts[stat].theta);
     let smooth_est = series(sf.theta());
+    let band: Vec<_> = sf
+        .selection
+        .band
+        .iter()
+        .map(|x| reported_t(sf, fit, x))
+        .collect();
+    // min (or max) over the accepted starts of one reported value at each time
+    let edge = |pick: &dyn Fn(&Reported) -> f64, high: bool| -> Vec<f64> {
+        (0..t)
+            .map(|m| {
+                let v = band.iter().map(|b| pick(&b[m]));
+                if high {
+                    v.fold(f64::NEG_INFINITY, f64::max)
+                } else {
+                    v.fold(f64::INFINITY, f64::min)
+                }
+            })
+            .collect()
+    };
+    // β of the regulators with several components (a single component has β = 1, not fitted)
+    let mut beta = Vec::new();
+    let mut beta_bounds = (f64::NEG_INFINITY, f64::INFINITY);
+    for (j, regulator) in l.regulators.iter().enumerate() {
+        let (c0, c1) = (l.comp_ptr[j], l.comp_ptr[j + 1]);
+        if c1 - c0 < 2 {
+            continue;
+        }
+        let first = l.beta_ptr[j];
+        beta_bounds = (fit.geometry.lower[first], fit.geometry.upper[first]);
+        for c in c0..c1 {
+            beta.push(crate::plots::smooth_selected::BetaSeries {
+                regulator: regulator.clone(),
+                component: l.component_names[c].clone(),
+                beta: (0..t).map(|m| point[m].2[c]).collect(),
+                lo: edge(&|r| r.2[c], false),
+                hi: edge(&|r| r.2[c], true),
+            });
+        }
+    }
+    let selected = crate::plots::smooth_selected::Selected {
+        top_n,
+        log_time: sf.wt.metric == "log1p",
+        alpha_lo: (0..ne).map(|i| edge(&|r| r.0[i], false)).collect(),
+        alpha_hi: (0..ne).map(|i| edge(&|r| r.0[i], true)).collect(),
+        beta,
+        beta_bounds,
+    };
     crate::plots::smooth::SmoothPlotData {
         times: l.times.clone(),
         edge_target,
@@ -321,5 +369,6 @@ pub fn plot_data(
         front_selected: sf.selection.index,
         two_d: sf.so.vary() == crate::smooth::objective::Vary::AlphaBeta,
         seed: 0,
+        selected,
     }
 }

@@ -146,6 +146,15 @@ fn tool_table(raw: &Table, tool: &str) -> Table {
     t
 }
 
+/// ptmweight's `[plots]` table of a settings file.
+fn plots_table(raw: &Table, path: &Path) -> Result<Table, RunError> {
+    match raw.get("plots") {
+        None => Ok(Table::new()),
+        Some(Value::Table(t)) => Ok(t.clone()),
+        Some(_) => input(format!("{}: [plots] must be a table", path.display())),
+    }
+}
+
 fn path_str(paths: &Table, key: &str) -> Option<String> {
     match paths.get(key) {
         Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
@@ -183,9 +192,15 @@ pub fn kinopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunErro
         let settings = kinopt::study_settings(&folder)
             .map_err(|e| RunError::Input(e.0))?
             .unwrap_or_default();
+        let file = folder.join("kinopt.toml");
+        let plots = if crate::vfs::is_file(&file) {
+            plots_table(&read_toml(&file)?, &file)?
+        } else {
+            Table::new()
+        };
         return Ok(Plan {
             settings,
-            plots: Table::new(),
+            plots,
             results_dir: folder.join(KINOPT_STUDY_RESULTS),
             source: Source::Study { folder },
             condition: condition.map(str::to_string),
@@ -242,7 +257,7 @@ pub fn kinopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunErro
     }
     Ok(Plan {
         settings: kin,
-        plots: Table::new(),
+        plots: plots_table(&raw, &path)?,
         source: Source::Files { data_dir },
         results_dir,
         condition: None,
@@ -325,11 +340,7 @@ fn tfopt_config(
     let root = path.parent().unwrap_or(Path::new("/")).to_path_buf();
     let paths = table_of(&raw, "paths");
     let mut tf = tool_table(&raw, "tfopt");
-    let plots = match raw.get("plots") {
-        None => Table::new(),
-        Some(Value::Table(t)) => t.clone(),
-        Some(_) => return input(format!("{}: [plots] must be a table", path.display())),
-    };
+    let plots = plots_table(&raw, path)?;
     if let Some(frac) = tf.remove("jitter_frac") {
         if tf.get("jitter_scale").is_some_and(|s| s != &frac) {
             return input("Set either jitter_scale or jitter_frac, not both");
@@ -512,8 +523,12 @@ pub fn setup_kinopt(
     progress: Option<crate::progress::Progress>,
 ) -> Result<KinoptSetup, RunError> {
     emit(progress, ProgressEvent::Stage(Stage::Inputs));
-    let (cfg, config_warnings) =
+    let (mut cfg, mut config_warnings) =
         KinoptConfig::from_toml_table(&plan.settings).map_err(|e| RunError::Input(e.0))?;
+    let (plot, plot_warnings) = crate::config::PlotSettings::from_toml_table(&plan.plots)
+        .map_err(|e| RunError::Input(e.0))?;
+    cfg.plot = plot;
+    config_warnings.extend(plot_warnings);
     let mut inputs = match &plan.source {
         Source::Files { data_dir } => kinopt::read_files(&cfg, data_dir),
         Source::Study { folder } => kinopt::read_study(folder, plan.condition.as_deref(), &cfg),

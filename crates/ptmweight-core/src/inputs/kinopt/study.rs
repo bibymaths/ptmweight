@@ -1585,7 +1585,8 @@ pub fn read_study(folder: &Path, condition: Option<&str>) -> Result<Study, Input
     if crate::vfs::is_file(&settings) {
         files.push(settings.clone());
     }
-    let mut files_sha = BTreeMap::new();
+    // in KinOpt's order (config, data, bundle files, mechanism, ids, settings), not sorted (rule 4)
+    let mut files_sha = Map::new();
     for p in &files {
         let rel = p.strip_prefix(&root).unwrap_or(p);
         let rel = rel
@@ -1593,7 +1594,7 @@ pub fn read_study(folder: &Path, condition: Option<&str>) -> Result<Study, Input
             .map(|c| c.as_os_str().to_string_lossy().to_string())
             .collect::<Vec<_>>()
             .join("/");
-        files_sha.insert(rel, sha256(p)?);
+        files_sha.insert(rel, Value::String(sha256(p)?));
     }
     let name = st
         .get("name")

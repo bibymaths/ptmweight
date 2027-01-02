@@ -236,7 +236,7 @@
    "status": "pass",
    "exit": 1,
    "lines": 0,
-   "python_traceback": "kinopt.api.UndeclaredInputError: /tmp/tmps5dz4e93/kv/no time_unit/k/config.toml does not declare [kinopt] time_unit: time_unit is min, h or s; value_type is linear_fc, log2_fc, intensity or log2_intensity"
+   "python_traceback": "kinopt.api.UndeclaredInputError: /tmp/tmp1ocva9dk/kv/no time_unit/k/config.toml does not declare [kinopt] time_unit: time_unit is min, h or s; value_type is linear_fc, log2_fc, intensity or log2_intensity"
   },
   {
    "case": "kinopt empty study folder",
@@ -510,7 +510,7 @@
    "status": "pass",
    "exit": 1,
    "lines": 0,
-   "python_traceback": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmps5dz4e93/sv/empty/nothing.toml'"
+   "python_traceback": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp1ocva9dk/sv/empty/nothing.toml'"
   },
   {
    "case": "entities input1",

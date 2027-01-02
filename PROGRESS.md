@@ -182,6 +182,15 @@ Task 10: CLI (R37-R44; A6 checker and A13 pass), Python wheel and wasm (A5 wasm 
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R121 (2027-01-02, subagent builds, reviewed by the coordinator): validate/entities/ids-input: a Python traceback
+  becomes `error: ...` with the same exit code; `validate` takes the path and `--condition` only (no override flags);
+  it prints no run-manifest warnings (Python's has none); `ids-input STUDY` ignores `--input1/3/4` as TFOpt does;
+  unreadable files worded as Python's OSError (`vfs::py_os_error`, also in `run`). TFOpt readout figures: dominance
+  bins fixed at 0-1; activating/suppressing keeps `head(top_n)` of the load-sorted table; network edge width by
+  |effect|; networks draw every edge; a scatter label with no free place is left out. Cost if wrong: small, each a
+  local change.
+- R122 (2027-01-02): KinOpt study record `files_sha256` was sorted (BTreeMap); now in KinOpt's order (config, data,
+  bundle files, mechanism, ids, settings), and so `inputs` of study runs (R19). Found by rerunning A0 kinopt.
 - R120 (2027-01-02, owner's list item 3): ptmcurve bundles as a TFOpt study layer's source
   (`[[observables]] bundle`), TFOpt 0.4.0's `_bundle_rows`, `_bundle_ids` and `_reference_time` line by line
   (`inputs/tfopt/study/bundle.rs`). The CSVs are read as text: `used` is true/1/yes after strip and lower-case, as

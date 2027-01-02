@@ -73,6 +73,9 @@ def kinopt_side(kind: str, path: Path, condition=None) -> dict:
             out = Path(tempfile.mkdtemp())
             c = RunConfig(results_dir=out, **write_study_inputs(study, out / "study"), **settings)
             drive, extra["study"] = study.record["kinase_drive"], study.record
+            from kinopt.api import _input_files
+            extra["inputs_r19"] = {"study_files": study.record.get("files_sha256", {}), "folder": str(study.folder),
+                                   "network": [f for f in _input_files(c) if f["name"].startswith("network_")]}
         else:
             c = load_config(path)
             drive = None
@@ -159,6 +162,16 @@ def compare(py: dict, rs: dict) -> list:
     if py["control_protein"] != rs["control_protein"]:
         diffs.append("control_protein differs")
     pr, rr = norm(py["record"]), norm(rs["record"])
+    r19 = pr.pop("inputs_r19", None)
+    if r19 is not None:
+        # R19: a study run records the study's own files (study_<file>, the study record's sha256) and the network
+        # files, where KinOpt records the intermediate study/input1.csv and ids.csv it writes; checked exactly so
+        want = [{"name": f"study_{rel}", "path": str(Path(r19["folder"]) / rel), "sha256": h,
+                 "bytes": (Path(r19["folder"]) / rel).stat().st_size} for rel, h in r19["study_files"].items()]
+        want += r19["network"]
+        if norm(want) != rr.get("inputs"):
+            diffs.append(f"record['inputs'] (R19) differs: want {json.dumps(want)[:400]} rust {json.dumps(rr.get('inputs'))[:400]}")
+        rr = {k: v for k, v in rr.items() if k != "inputs"}
     for key in sorted(set(pr) | set(rr)):
         if pr.get(key) != rr.get(key):
             diffs.append(f"record[{key!r}] differs: python {json.dumps(pr.get(key))[:400]} rust {json.dumps(rr.get(key))[:400]}")

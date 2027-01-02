@@ -689,7 +689,7 @@ pub fn study_settings(folder: &Path) -> Result<Option<toml::Table>, InputError> 
                     .join(", ")
             };
             Err(InputError(format!(
-                "study: {} holds one table, [kinopt], with fit settings; found {found}",
+                "study: {} holds [kinopt] with fit settings and, optionally, [plots]; found {found}",
                 path.display()
             )))
         }

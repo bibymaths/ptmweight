@@ -189,6 +189,10 @@ Task 10: CLI (R37-R44; A6 checker and A13 pass), Python wheel and wasm (A5 wasm 
   bins fixed at 0-1; activating/suppressing keeps `head(top_n)` of the load-sorted table; network edge width by
   |effect|; networks draw every edge; a scatter label with no free place is left out. Cost if wrong: small, each a
   local change.
+- R123 (2027-01-02, subagent build, reviewed): smooth selected-point figures: KinOpt reads `[plots]` too (config.toml
+  and a study's kinopt.toml, refused before); "fit error" in the fit figures is the MSE over times whatever loss_type;
+  β with `vary = alpha` gives "no variation"; single-component regulators (β = 1, not fitted) are left out of smooth_beta_t;
+  "no variation" means no series changes over time; pages over 12000 units are scaled down. Cost if wrong: local changes.
 - R122 (2027-01-02): KinOpt study record `files_sha256` was sorted (BTreeMap); now in KinOpt's order (config, data,
   bundle files, mechanism, ids, settings), and so `inputs` of study runs (R19). Found by rerunning A0 kinopt.
 - R120 (2027-01-02, owner's list item 3): ptmcurve bundles as a TFOpt study layer's source

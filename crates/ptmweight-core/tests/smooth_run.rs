@@ -245,6 +245,9 @@ fn a_smooth_run_draws_its_embeddings_the_same_twice() {
             .collect();
         files.sort();
         names.push(files);
+        // the readout figures need readout tables at the selected point, which a run does not have: none drawn
+        // rather than the static solution's under a smooth run's name
+        assert!(!out.join("tfopt_regulatory_load_rankings.svg").exists());
         let _ = std::fs::remove_dir_all(&d);
     }
     let got: Vec<&str> = names[0].iter().map(|(n, _)| n.as_str()).collect();

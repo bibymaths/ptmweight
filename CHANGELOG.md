@@ -9,6 +9,9 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - TFOpt study folders read a layer from a ptmcurve bundle (`[[observables]] bundle = "<folder>"`, formats 2 and 3),
   as TFOpt 0.4.0 does (gate A0 part 4).
+- TFOpt runs with plots draw the ten figures of `tfopt figures` (`tfopt_<name>`), from the run's readout tables,
+  in ptmweight's own layout; `[plots] top_n` (default 25) sets how many entries the ranked figures show. A smooth
+  run does not draw them yet.
 - Gate A14 checks the selected point's α(t), β(t) (the run path's selection) within 1e-6 absolute.
 
 ### Fixed

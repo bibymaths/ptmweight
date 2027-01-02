@@ -51,7 +51,11 @@ pub fn readout_tables(
     let l = fit.objective.layer();
     let times = &l.times;
     let (lower, upper) = (cfg.lower_bound, cfg.upper_bound);
-    let (a, b, est) = (sheet("Alpha Values"), sheet("Beta Values"), sheet("Estimated"));
+    let (a, b, est) = (
+        sheet("Alpha Values"),
+        sheet("Beta Values"),
+        sheet("Estimated"),
+    );
     let av = f64s(a, "Value");
     let (btf, bsite) = (
         strs(b, "TF"),

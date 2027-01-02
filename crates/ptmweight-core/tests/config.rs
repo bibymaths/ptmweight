@@ -264,7 +264,10 @@ fn plot_settings(src: &str) -> Result<(PlotSettings, Vec<String>), String> {
 #[test]
 fn plots_top_n_default_valid_and_refused() {
     assert_eq!(tf("").unwrap().plot, PlotSettings { top_n: 25 });
-    assert_eq!(plot_settings("").unwrap(), (PlotSettings { top_n: 25 }, vec![]));
+    assert_eq!(
+        plot_settings("").unwrap(),
+        (PlotSettings { top_n: 25 }, vec![])
+    );
     assert_eq!(plot_settings("top_n = 1").unwrap().0.top_n, 1);
     assert_eq!(plot_settings("top_n = 60").unwrap().0.top_n, 60);
     for (src, got) in [
@@ -282,5 +285,8 @@ fn plots_top_n_default_valid_and_refused() {
         );
     }
     let (_, w) = plot_settings("top_n = 5\ndpi = 300").unwrap();
-    assert_eq!(w, vec!["[plots] dpi is not a setting of [plots]; it is not used".to_string()]);
+    assert_eq!(
+        w,
+        vec!["[plots] dpi is not a setting of [plots]; it is not used".to_string()]
+    );
 }

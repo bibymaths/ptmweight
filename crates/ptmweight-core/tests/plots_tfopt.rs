@@ -295,6 +295,20 @@ fn plot_files(dir: &Path) -> Vec<String> {
     out
 }
 
+/// The readout figures of a static run (spec §9), next to the other plots.
+const READOUT: [&str; 10] = [
+    "regulatory_load_rankings",
+    "breadth_vs_load",
+    "beta_bound_pressure",
+    "dominance_distribution",
+    "target_sensitivity",
+    "knockout_distribution",
+    "activating_suppressing",
+    "observed_estimated_auc",
+    "network_contribution",
+    "network_knockout",
+];
+
 /// What TFOpt 0.4.0 writes, per name: the multistart plot, the model fit of every target (in `<target>/` with
 /// `report`), and with `fit_analysis` the `Plotter` figures (PCA.png not drawn, R29).
 fn expected(inputs: &TfoptInputs, fit_analysis: bool, report: bool) -> Vec<String> {
@@ -327,6 +341,7 @@ fn expected(inputs: &TfoptInputs, fit_analysis: bool, report: bool) -> Vec<Strin
             stems.push(n.into());
         }
     }
+    stems.extend(READOUT.map(|n| format!("tfopt_{n}")));
     let mut out: Vec<String> = stems
         .iter()
         .flat_map(|s| [format!("{s}.pdf"), format!("{s}.svg")])
@@ -370,6 +385,22 @@ fn write_results_writes_tfopts_plot_files() {
         assert_eq!(plot_files(&dir), want, "{extra:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
+}
+
+/// `[plots] top_n` reaches the ranked figures of a run.
+#[test]
+fn write_results_draws_the_readout_figures_with_top_n() {
+    let (mut cfg, inputs) = setup("");
+    cfg.plot.top_n = 1;
+    let fit = tfopt_fit(&cfg, inputs.layer.clone()).unwrap();
+    let sol = solve_static(&fit.objective, &fit.geometry, fit.starts.clone(), &fit.rule);
+    let dir = std::env::temp_dir().join(format!("ptmweight-plots-topn-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let opts = ptmweight_core::out::WriteOptions::at("2026-12-28T00:00:00Z");
+    write_results(&dir, &cfg, &inputs, &fit, &sol, None, &opts).unwrap();
+    let svg = std::fs::read_to_string(dir.join("tfopt_regulatory_load_rankings.svg")).unwrap();
+    assert!(svg.contains(">Top 1 TFs by"), "{svg}");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

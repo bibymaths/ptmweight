@@ -823,8 +823,52 @@ pub struct TfoptConfig {
     pub derivative_strength: Option<f64>,
     /// The smooth-mode settings (`weight_time_*`).
     pub weight_time: WeightTimeConfig,
+    /// The settings of the figures (`[plots]`, next to `[tfopt]`); set from the plan, default otherwise.
+    pub plot: PlotSettings,
     /// The input keys of the table, unread.
     pub inputs: Table,
+}
+
+/// ptmweight's `[plots]` table (spec §9, TFOpt readout figures), next to the tool's settings table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlotSettings {
+    /// How many entries the ranked readout figures show (default 25, at least 1).
+    pub top_n: usize,
+}
+
+impl Default for PlotSettings {
+    fn default() -> Self {
+        PlotSettings { top_n: 25 }
+    }
+}
+
+impl PlotSettings {
+    /// Read a `[plots]` table; unknown keys come back as warnings.
+    pub fn from_toml_table(t: &Table) -> Result<(Self, Vec<Warning>), ConfigError> {
+        let mut k = Keys::new(t);
+        let mut c = PlotSettings::default();
+        match k.get("top_n") {
+            None => {}
+            Some(Value::Integer(i)) if *i >= 1 => c.top_n = *i as usize,
+            Some(v) => {
+                return err(format!(
+                    "[plots] top_n must be an integer of at least 1, got {}",
+                    py_repr(v)
+                ))
+            }
+        }
+        let w = t
+            .keys()
+            .filter(|key| !k.used.contains(key.as_str()))
+            .map(|key| {
+                Warning::new(
+                    "unknown_setting",
+                    format!("[plots] {key} is not a setting of [plots]; it is not used"),
+                )
+            })
+            .collect();
+        Ok((c, w))
+    }
 }
 
 impl TfoptConfig {
@@ -931,6 +975,7 @@ impl TfoptConfig {
             beta_uniform_strength,
             derivative_strength,
             weight_time,
+            plot: PlotSettings::default(),
             inputs: input_keys(t, &TFOPT_INPUT_KEYS),
         };
         Ok((c, k.unknown("tfopt")))

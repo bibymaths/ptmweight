@@ -833,7 +833,8 @@ pub fn add_smooth_sheets(
 }
 
 /// A whole run's results into `dir`, as `tfopt.api.run` leaves them: the files of `TfoptReport::write`, with
-/// `plots` (feature `plots`) TFOpt's static plots (`plots::tfopt`; TFOpt's bundle neither holds nor lists them), the
+/// `plots` (feature `plots`) TFOpt's static plots (`plots::tfopt`) and readout figures (`plots::tfopt_readout`;
+/// TFOpt's bundle neither holds nor lists them), the
 /// network exports (spec §5) and, with `bundle` (default), `<dir name>.tfopt.zip`. Returns the export warnings.
 pub fn write_results(
     dir: &std::path::Path,
@@ -867,6 +868,14 @@ pub fn write_results(
                 crate::vfs::create_dir_all(parent).map_err(e)?;
             }
             crate::vfs::write(path, bytes).map_err(e)?;
+        }
+        // `tfopt figures`' readout figures (spec §9). A smooth run has its readout tables at the static solution
+        // only, not at the selected point, so they are not drawn for it.
+        if smooth.is_none() {
+            let (tables, _) = crate::out::tfopt_bundle::readout_tables(cfg, inputs, fit, &report);
+            let files =
+                crate::plots::tfopt_readout::readout_plots(&tables, cfg.plot.top_n, &fmts)?.files;
+            crate::out::write_files(dir, files)?;
         }
         if let Some(sf) = smooth {
             // TFOpt's figures are flat; targets are labelled by their mRNA, edges by their TF

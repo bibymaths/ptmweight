@@ -562,6 +562,10 @@ Task 10: CLI (R37-R44; A6 checker and A13 pass), Python wheel and wasm (A5 wasm 
   selected point. Spec text shown and approved 2027-01-02 with two changes: top-N configurable (`[plots] top_n`),
   and the figures keep TFOpt's logic and purpose in ptmweight's own, better layout and style (no figure matching).
   Up to 2 subagents allowed for this build. Other subcommands: not built.
+- (open 2027-01-02) TFOpt readout figures on smooth runs: the readout tables exist only for the static (λ = ∞)
+  solution (`out::tfopt_bundle::readout_tables`); none are computed at the selected point, and with α(t), β(t)
+  they need definitions the tools do not have (contribution, removal, β bound pressure over time). Static runs draw
+  the figures; smooth runs draw none.
 - (resolved 2027-01-02, owner) A14 refined, L1 and refined-L1 reruns with the selected-point part: not now.
 - (resolved 2026-12-29: added, ACCEPTANCE amendment 4) Gate A13 in ACCEPTANCE.
 - (resolved 2026-12-29: R45 gap trigger, ACCEPTANCE amendment 5 floor) A9 on Pinto2023 tfopt.

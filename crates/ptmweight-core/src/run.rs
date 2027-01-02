@@ -71,6 +71,8 @@ pub enum Source {
 pub struct Plan {
     /// The settings table: the tool's `[kinopt]` / `[tfopt]`, with `modes.local` merged.
     pub settings: Table,
+    /// The `[plots]` table next to it (TFOpt's readout figures, spec §9); empty if none.
+    pub plots: Table,
     /// Where the inputs come from.
     pub source: Source,
     /// Where the results are written.
@@ -183,6 +185,7 @@ pub fn kinopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunErro
             .unwrap_or_default();
         return Ok(Plan {
             settings,
+            plots: Table::new(),
             results_dir: folder.join(KINOPT_STUDY_RESULTS),
             source: Source::Study { folder },
             condition: condition.map(str::to_string),
@@ -239,6 +242,7 @@ pub fn kinopt_plan(path: &Path, condition: Option<&str>) -> Result<Plan, RunErro
     }
     Ok(Plan {
         settings: kin,
+        plots: Table::new(),
         source: Source::Files { data_dir },
         results_dir,
         condition: None,
@@ -269,7 +273,11 @@ fn tfopt_study(folder: &Path, condition: Option<&str>) -> Result<Plan, RunError>
     if crate::vfs::is_file(&settings) {
         let raw = read_toml(&settings)?;
         let tf = tool_table(&raw, "tfopt");
-        let mut bad: Vec<String> = raw.keys().filter(|k| *k != "tfopt").cloned().collect();
+        let mut bad: Vec<String> = raw
+            .keys()
+            .filter(|k| !["tfopt", "plots"].contains(&k.as_str()))
+            .cloned()
+            .collect();
         bad.sort();
         let mut fixed: Vec<String> = tf
             .keys()
@@ -298,6 +306,7 @@ fn tfopt_study(folder: &Path, condition: Option<&str>) -> Result<Plan, RunError>
     }
     Ok(Plan {
         settings: t,
+        plots: Table::new(),
         source: Source::Files {
             data_dir: root.clone(),
         },
@@ -316,6 +325,11 @@ fn tfopt_config(
     let root = path.parent().unwrap_or(Path::new("/")).to_path_buf();
     let paths = table_of(&raw, "paths");
     let mut tf = tool_table(&raw, "tfopt");
+    let plots = match raw.get("plots") {
+        None => Table::new(),
+        Some(Value::Table(t)) => t.clone(),
+        Some(_) => return input(format!("{}: [plots] must be a table", path.display())),
+    };
     if let Some(frac) = tf.remove("jitter_frac") {
         if tf.get("jitter_scale").is_some_and(|s| s != &frac) {
             return input("Set either jitter_scale or jitter_frac, not both");
@@ -380,6 +394,7 @@ fn tfopt_config(
         }
         return Ok(Plan {
             settings: values,
+            plots,
             source: Source::Files { data_dir: root },
             results_dir,
             condition: None,
@@ -432,6 +447,7 @@ fn tfopt_config(
     }
     Ok(Plan {
         settings: tf,
+        plots,
         source: Source::Files { data_dir },
         results_dir,
         condition: None,
@@ -521,8 +537,12 @@ pub fn setup_tfopt(
     progress: Option<crate::progress::Progress>,
 ) -> Result<TfoptSetup, RunError> {
     emit(progress, ProgressEvent::Stage(Stage::Inputs));
-    let (cfg, config_warnings) =
+    let (mut cfg, mut config_warnings) =
         TfoptConfig::from_toml_table(&plan.settings).map_err(|e| RunError::Input(e.0))?;
+    let (plot, plot_warnings) = crate::config::PlotSettings::from_toml_table(&plan.plots)
+        .map_err(|e| RunError::Input(e.0))?;
+    cfg.plot = plot;
+    config_warnings.extend(plot_warnings);
     let data_dir = match &plan.source {
         Source::Files { data_dir } | Source::Study { folder: data_dir } => data_dir,
     };

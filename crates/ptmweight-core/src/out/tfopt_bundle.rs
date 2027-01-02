@@ -19,6 +19,106 @@ use crate::out::tfopt::TfoptReport;
 use crate::presets::StaticFit;
 use crate::warning::Warning;
 
+/// `workbook_signals`: where each component's series comes from, in Beta Values order.
+fn component_sources(inputs: &TfoptInputs) -> Vec<String> {
+    inputs
+        .tfs
+        .iter()
+        .flat_map(|t| t.psites.iter().zip(&t.sources))
+        .map(|(p, s)| {
+            if !p.is_empty() {
+                "input1 phosphosite"
+            } else if s == "mrna" {
+                "input3 mRNA fallback"
+            } else {
+                "input1 protein"
+            }
+            .to_string()
+        })
+        .collect()
+}
+
+/// The analysis tables of the bundle (`network_readout`, `_network_tables`, `curve_similarity`) and their
+/// warnings, from the report's Alpha Values, Beta Values, Observed and Estimated sheets and the series the model
+/// used. In smooth mode these sheets hold the static (λ = ∞) solution (spec §6), and so do the tables.
+pub fn readout_tables(
+    cfg: &TfoptConfig,
+    inputs: &TfoptInputs,
+    fit: &StaticFit,
+    report: &TfoptReport,
+) -> (Vec<(&'static str, Table)>, Vec<String>) {
+    let sheet = |n: &str| &report.sheets.iter().find(|(s, _)| s == n).unwrap().1;
+    let l = fit.objective.layer();
+    let times = &l.times;
+    let (lower, upper) = (cfg.lower_bound, cfg.upper_bound);
+    let (a, b, est) = (
+        sheet("Alpha Values"),
+        sheet("Beta Values"),
+        sheet("Estimated"),
+    );
+    let av = f64s(a, "Value");
+    let (btf, bsite) = (
+        strs(b, "TF"),
+        strs(b, "PSite").iter().map(site).collect::<Vec<_>>(),
+    );
+    let (bvals, bsid) = (f64s(b, "Value"), strs(b, "site_id"));
+    let sources = component_sources(inputs);
+    let has_baseline = cfg.baseline_share;
+    let bsh = if has_baseline {
+        f64s(a, "Baseline Share")
+    } else {
+        vec![]
+    };
+    let tcols: Vec<Vec<Option<f64>>> = (0..times.len())
+        .map(|i| f64s(est, &est.columns[1 + i].0))
+        .collect();
+    let obs = sheet("Observed");
+    let ocols: Vec<Vec<Option<f64>>> = (0..times.len())
+        .map(|i| f64s(obs, &obs.columns[1 + i].0))
+        .collect();
+    let comps: Vec<analysis::Component> = (0..btf.len())
+        .map(|q| analysis::Component {
+            tf: btf[q].clone().unwrap_or_default(),
+            psite: bsite[q].clone().unwrap_or_default(),
+            beta: bvals[q].unwrap(),
+            series: l.x[q * l.tp..q * l.tp + l.t].to_vec(),
+            source: sources[q].clone(),
+            site_id: bsid[q].clone(),
+        })
+        .collect();
+    let targets: Vec<analysis::Target> = inputs
+        .targets
+        .iter()
+        .enumerate()
+        .map(|(k, tg)| {
+            let r = l.edge_ptr[k]..l.edge_ptr[k + 1];
+            analysis::Target {
+                mrna: tg.mrna.clone(),
+                observed: ocols.iter().map(|c| c[k].unwrap_or(f64::NAN)).collect(),
+                estimated: tcols.iter().map(|c| c[k].unwrap_or(f64::NAN)).collect(),
+                baseline: if has_baseline && !r.is_empty() {
+                    bsh[r.start].unwrap()
+                } else {
+                    0.0
+                },
+                edges: r
+                    .map(|e| (l.regulators[l.edge_reg[e]].clone(), av[e].unwrap()))
+                    .collect(),
+            }
+        })
+        .collect();
+    analysis::analyze(
+        times,
+        cfg.prediction_transform,
+        lower,
+        upper,
+        3,
+        3,
+        &comps,
+        &targets,
+    )
+}
+
 /// `RECONSTRUCTION_TOL`.
 const RECONSTRUCTION_TOL: f64 = 1e-10;
 /// `api._PATH_FIELDS`.
@@ -562,21 +662,7 @@ pub fn tfopt_bundle(
 
     // tf_activity, contributions, reconstruction and resim tf_series (`_signal_tables`): the series the model used
     // `workbook_signals`: where each component's series comes from
-    let sources: Vec<String> = inputs
-        .tfs
-        .iter()
-        .flat_map(|t| t.psites.iter().zip(&t.sources))
-        .map(|(p, s)| {
-            if !p.is_empty() {
-                "input1 phosphosite"
-            } else if s == "mrna" {
-                "input3 mRNA fallback"
-            } else {
-                "input1 protein"
-            }
-            .to_string()
-        })
-        .collect();
+    let sources = component_sources(inputs);
     let mut activity: Vec<Vec<f64>> = Vec::new();
     let (mut ts, mut q) = ((vec![], vec![], vec![], vec![], vec![], vec![]), 0);
     for j in 0..l.regulators.len() {
@@ -703,51 +789,7 @@ pub fn tfopt_bundle(
     ));
 
     // the analyses of `network_readout`, `_network_tables` and `curve_similarity`, from the same series
-    let obs = sheet("Observed");
-    let ocols: Vec<Vec<Option<f64>>> = (0..times.len())
-        .map(|i| f64s(obs, &obs.columns[1 + i].0))
-        .collect();
-    let comps: Vec<analysis::Component> = (0..btf.len())
-        .map(|q| analysis::Component {
-            tf: btf[q].clone().unwrap_or_default(),
-            psite: bsite[q].clone().unwrap_or_default(),
-            beta: bvals[q].unwrap(),
-            series: l.x[q * l.tp..q * l.tp + l.t].to_vec(),
-            source: sources[q].clone(),
-            site_id: bsid[q].clone(),
-        })
-        .collect();
-    let targets: Vec<analysis::Target> = inputs
-        .targets
-        .iter()
-        .enumerate()
-        .map(|(k, tg)| {
-            let r = l.edge_ptr[k]..l.edge_ptr[k + 1];
-            analysis::Target {
-                mrna: tg.mrna.clone(),
-                observed: ocols.iter().map(|c| c[k].unwrap_or(f64::NAN)).collect(),
-                estimated: tcols.iter().map(|c| c[k].unwrap_or(f64::NAN)).collect(),
-                baseline: if has_baseline && !r.is_empty() {
-                    bsh[r.start].unwrap()
-                } else {
-                    0.0
-                },
-                edges: r
-                    .map(|e| (l.regulators[l.edge_reg[e]].clone(), av[e].unwrap()))
-                    .collect(),
-            }
-        })
-        .collect();
-    let (analysis_tables, analysis_warnings) = analysis::analyze(
-        times,
-        cfg.prediction_transform,
-        lower,
-        upper,
-        3,
-        3,
-        &comps,
-        &targets,
-    );
+    let (analysis_tables, analysis_warnings) = readout_tables(cfg, inputs, fit, report);
     tables.extend(analysis_tables);
     for w in analysis_warnings {
         warnings.push(json!({"code": "analysis", "message": w}));

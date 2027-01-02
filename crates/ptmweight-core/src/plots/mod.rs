@@ -19,6 +19,7 @@ pub mod kinopt;
 pub mod smooth;
 pub mod style;
 pub mod tfopt;
+pub mod tfopt_readout;
 
 use std::sync::{Arc, OnceLock};
 
@@ -255,7 +256,7 @@ pub fn clean_label(s: &str) -> String {
         .collect()
 }
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

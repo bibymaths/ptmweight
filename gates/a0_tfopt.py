@@ -106,8 +106,9 @@ known_differences = []
 
 
 def known_gene(case, where, acc, python, rust, fixed):
-    """Amendment 11: TFOpt's NaN where the accession carries a symbol in an earlier row, and ptmweight has it."""
-    if _nan(python) and isinstance(fixed.get(acc), str) and rust == fixed[acc]:
+    """Amendment 11: TFOpt's NaN where the accession carries a symbol in an earlier row and ptmweight has it, or
+    where no row has one and ptmweight has null (widened, owner 2027-01-02)."""
+    if _nan(python) and rust == fixed.get(acc) and (rust is None or isinstance(rust, str)):
         known_differences.append({"case": case, "field": where, "accession": acc, "tfopt": "NaN", "ptmweight": rust})
         return rust
     return python

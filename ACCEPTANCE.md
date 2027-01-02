@@ -133,3 +133,6 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
     exactly, as before. Measured before the amendment (`gates/results/a0_tfopt.json`, commit a9ae580): fail, 138 of
     151 checks pass, 11 fail (all in the ptmcurve bundle cases of part 4), 2 info; with that one TFOpt line patched
     in a scratch copy, 151 of 151.
+    Widened 2027-01-02 (owner decision): a gene field where TFOpt has NaN, ptmweight has null and no row of the
+    accession has a symbol (TFOpt with its NaN line corrected gives null too) is the same known difference. Measured
+    before the widening (`gates/results/a0_tfopt.json`, commit 2474ec5): fail, 150 of 151, 19 known differences.

@@ -551,7 +551,7 @@ Task 10: CLI (R37-R44; A6 checker and A13 pass), Python wheel and wasm (A5 wasm 
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- (open, 2027-01-02, R120) A0 tfopt under amendment 11: 150 of 151. The one left: a TF with no gene symbol in any
+- (resolved 2027-01-02: widened, amendment 11) A0 tfopt under amendment 11: 150 of 151. The one left: a TF with no gene symbol in any
   row (its protein row from a bundle), where TFOpt's tf_data record has NaN and ptmweight null. Amendment 11 covers
   only a symbol from an earlier row. Widen it to "TFOpt NaN, ptmweight null, no symbol in any row"?
 - (resolved 2027-01-02: keep the correction; A0 gets a written known-difference rule, R120) Gene symbols: TFOpt 0.4.0 replaces an accession's gene symbol with NaN when a later row

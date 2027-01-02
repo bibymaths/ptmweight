@@ -1,0 +1,1673 @@
+{
+  "gate": "A14",
+  "numerics": "refined",
+  "variation": "l1",
+  "status": "fail",
+  "cpu": "AMD EPYC 7451 24-Core Processor",
+  "rule": "amendments 7, 8: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within max(1e-6, tol(run 1) + tol(run 2)) at every point passing A9 in both runs (others reported), tol the point's first-order tolerance of amendment 8 (rho ||w_c||_1, w_c = H^-1 P_N grad F_c, rho = max(SPG_PG_TOL, PG_FLOOR); 0 where the curvature is not certified); the selected point's alpha(t), beta(t) within 1e-6 absolute: not run until selection (task 9d); a layer with no time-varying direction gives the static point alone with its Warning",
+  "selected_point_theta": "not run",
+  "cases": [
+    {
+      "points": [
+        95,
+        95
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 95,
+      "max_abs_u": 0.0,
+      "max_abs_v": 0.0,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 94,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "kinopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\n",
+      "variant": "minutes to hours",
+      "wall_s_info": 0.070665765
+    },
+    {
+      "points": [
+        95,
+        95
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 95,
+      "max_abs_u": 0.0,
+      "max_abs_v": 0.0,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 94,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "kinopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\n",
+      "variant": "time design x3",
+      "wall_s_info": 0.031216259
+    },
+    {
+      "points": [
+        95,
+        95
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 95,
+      "max_abs_u": 1.507738378592194e-11,
+      "max_abs_v": 4.164321665278692e-12,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 94,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "kinopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\n\nloss_type = \"base\"",
+      "variant": "data x10",
+      "wall_s_info": 0.109277158
+    },
+    {
+      "points": [
+        2500,
+        2500
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 2500,
+      "max_abs_u": 0.0,
+      "max_abs_v": 0.0,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 2499,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "kinopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"",
+      "variant": "minutes to hours",
+      "wall_s_info": 7.578001894
+    },
+    {
+      "points": [
+        2500,
+        2500
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 2500,
+      "max_abs_u": 0.0,
+      "max_abs_v": 0.0,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 2499,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "kinopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"",
+      "variant": "time design x3",
+      "wall_s_info": 4.625670725
+    },
+    {
+      "points": [
+        2500,
+        2500
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 2500,
+      "max_abs_u": 1.663487547709508e-8,
+      "max_abs_v": 2.1925163024016925e-7,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 2499,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "kinopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"\nloss_type = \"base\"",
+      "variant": "data x10",
+      "wall_s_info": 22.461298371
+    },
+    {
+      "points": [
+        128,
+        128
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 128,
+      "max_abs_u": 0.0,
+      "max_abs_v": 0.0,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 127,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "tfopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\n",
+      "variant": "minutes to hours",
+      "wall_s_info": 3.706531879
+    },
+    {
+      "points": [
+        128,
+        128
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 128,
+      "max_abs_u": 1.1777338104757007e-8,
+      "max_abs_v": 1.856477083173047e-8,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 127,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "tfopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\n",
+      "variant": "time design x3",
+      "wall_s_info": 0.734960947
+    },
+    {
+      "points": [
+        128,
+        128
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 128,
+      "max_abs_u": 1.736319674150444e-8,
+      "max_abs_v": 2.9429560066684957e-8,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 127,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "tfopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\n\nloss_type = 0\nprediction_transform = \"none\"",
+      "variant": "data x10",
+      "wall_s_info": 2.215857037
+    },
+    {
+      "points": [
+        2498,
+        2498
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 2498,
+      "max_abs_u": 0.0,
+      "max_abs_v": 0.0,
+      "points_over_tol": 0,
+      "points_over_tol_u_v": 0,
+      "points_curvature_not_certified": 2497,
+      "over_tol": [],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": true,
+      "preset": "tfopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"",
+      "variant": "minutes to hours",
+      "wall_s_info": 8344.771579844
+    },
+    {
+      "points": [
+        2498,
+        2498
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 2498,
+      "max_abs_u": 7.131347297851132e-8,
+      "max_abs_v": 0.004504476462932505,
+      "points_over_tol": 20,
+      "points_over_tol_u_v": 20,
+      "points_curvature_not_certified": 2497,
+      "over_tol": [
+        {
+          "lambda_hat": [
+            0.220673406908459,
+            1e-6
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 3.953189373073762e-10,
+          "d_v_alpha": 1.6775330013985013e-9,
+          "d_v_beta": 0.00001544995976998642,
+          "d_theta_info": 0.00048083592676351206,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.14330125702369628,
+            1e-6
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.2763689544458288e-10,
+          "d_v_alpha": 9.316900584366294e-10,
+          "d_v_beta": 0.000011977468885371323,
+          "d_theta_info": 0.00012232506088816208,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.060429639023813285,
+            3.6517412725483788e-6
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 1.5593087650082882e-10,
+          "d_v_alpha": 7.955613945398454e-11,
+          "d_v_beta": 8.660431418339165e-6,
+          "d_theta_info": 0.00019331103273592665,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.04869675251658632,
+            3.6517412725483788e-6
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 1.488403053692862e-10,
+          "d_v_alpha": 2.1695423235712497e-11,
+          "d_v_beta": 8.699780288945469e-6,
+          "d_theta_info": 0.00019413322449363113,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.0015399265260594922,
+            0.000805842187761482
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 7.131347297851132e-8,
+          "d_v_alpha": 0.004504476462932505,
+          "d_v_beta": 0.0023586258972083662,
+          "d_theta_info": 0.2668609371179147,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00022067340690845884,
+            0.14330125702369628
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.757024774093566e-10,
+          "d_v_alpha": 1.7167745243185095e-6,
+          "d_v_beta": 1.694426829401685e-8,
+          "d_theta_info": 0.000014705293648553663,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00017782794100389232,
+            0.27384196342643613
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 6.100406707565398e-10,
+          "d_v_alpha": 2.7616038253963637e-6,
+          "d_v_beta": 1.2298522117371036e-8,
+          "d_theta_info": 0.000020378333765336265,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00017782794100389232,
+            0.220673406908459
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.138505206250585e-10,
+          "d_v_alpha": 1.193079601780056e-6,
+          "d_v_beta": 1.3738031823251617e-8,
+          "d_theta_info": 8.815089079572402e-6,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00017782794100389232,
+            0.04869675251658632
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.5850505336897385e-10,
+          "d_v_alpha": 2.0319112132849426e-6,
+          "d_v_beta": 2.7628804077917124e-8,
+          "d_theta_info": 0.000015009830566015125,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00017782794100389232,
+            0.039241897584845364
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.299937350626948e-10,
+          "d_v_alpha": 1.8928190206324302e-6,
+          "d_v_beta": 2.873590759788769e-8,
+          "d_theta_info": 0.000013980624485654403,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00017782794100389232,
+            0.020535250264571463
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 3.057790340377231e-10,
+          "d_v_alpha": 1.3551257578292564e-6,
+          "d_v_beta": 3.085379213230155e-8,
+          "d_theta_info": 0.000010008505482606012,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00017782794100389232,
+            0.0012409377607517198
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 3.852938448975149e-11,
+          "d_v_alpha": 1.5624418479021074e-6,
+          "d_v_beta": 1.200790521460604e-7,
+          "d_theta_info": 6.211118489640732e-6,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00011547819846894585,
+            0.000805842187761482
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.6378396157916012e-11,
+          "d_v_alpha": 1.6759160896828718e-6,
+          "d_v_beta": 1.2501851665014385e-7,
+          "d_theta_info": 6.64394263083512e-6,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1.5399265260594928e-6,
+            0.00002053525026457147
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 1.50677712478852e-9,
+          "d_v_alpha": 0.000024396234782120274,
+          "d_v_beta": 0.000016206835286580734,
+          "d_theta_info": 0.0005394196350270164,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1.5399265260594928e-6,
+            0.000016548170999431806
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.1967093157829066e-11,
+          "d_v_alpha": 1.4290822416551663e-6,
+          "d_v_beta": 6.59029515071019e-7,
+          "d_theta_info": 0.000019078196440869277,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1.5399265260594928e-6,
+            0.000013335214321633246
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 1.1707139664942875e-11,
+          "d_v_alpha": 1.0643466761273146e-6,
+          "d_v_beta": 1.4485456278912068e-7,
+          "d_theta_info": 7.6010321141684045e-6,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.000016548170999431806
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.643836814010639e-11,
+          "d_v_alpha": 1.4913129837701433e-6,
+          "d_v_beta": 5.513610863427942e-7,
+          "d_theta_info": 0.000020960625043198178,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.000013335214321633246
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 3.211674780772972e-11,
+          "d_v_alpha": 2.2864147091183895e-6,
+          "d_v_beta": 4.877360210153725e-7,
+          "d_theta_info": 0.000018921152177053813,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.00001074607828321319
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.378892758872482e-10,
+          "d_v_alpha": 0.00008808542279070686,
+          "d_v_beta": 0.000010920987365992119,
+          "d_theta_info": 0.0003313381434302265,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            3.6517412725483788e-6
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.7342593698443e-11,
+          "d_v_alpha": 4.367236143831832e-6,
+          "d_v_beta": 1.35131698586477e-6,
+          "d_theta_info": 0.000048952432235183085,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        }
+      ],
+      "points_failing_a9_reported": 0,
+      "failing_a9": [],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": false,
+      "preset": "tfopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"",
+      "variant": "time design x3",
+      "wall_s_info": 2776.308241413
+    },
+    {
+      "points": [
+        2500,
+        2500
+      ],
+      "same_number_of_points": true,
+      "max_abs_lambda_hat": 0.0,
+      "points_compared_u_v": 2495,
+      "max_abs_u": 1.8972864402866906e-6,
+      "max_abs_v": 0.0010543221737544517,
+      "points_over_tol": 12,
+      "points_over_tol_u_v": 12,
+      "points_curvature_not_certified": 2499,
+      "over_tol": [
+        {
+          "lambda_hat": [
+            0.010746078283213176,
+            0.005623413251903492
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 1.8972864402866906e-6,
+          "d_v_alpha": 0.0010543221737544517,
+          "d_v_beta": 0.0005013319441750097,
+          "d_theta_info": 0.29083298823746817,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.0002738419634264362,
+            0.001910952974970441
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.4841671066435385e-11,
+          "d_v_alpha": 1.0375677876872658e-6,
+          "d_v_beta": 5.1488185159875854e-8,
+          "d_theta_info": 4.123345475504081e-6,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.00007498942093324561,
+            0.0005232991146814948
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 1.890340054627737e-11,
+          "d_v_alpha": 2.37985330886481e-6,
+          "d_v_beta": 1.1380756126389002e-7,
+          "d_theta_info": 9.447668769674289e-6,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            0.000048696752516586326,
+            0.00042169650342858235
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 1.5410524419057214e-13,
+          "d_v_alpha": 1.655635252895138e-6,
+          "d_v_beta": 5.880415876458045e-8,
+          "d_theta_info": 6.5011979023671396e-6,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.33982083289425596
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 7.029524462520698e-10,
+          "d_v_alpha": 0.000012580456691502206,
+          "d_v_beta": 5.014992171537003e-10,
+          "d_theta_info": 0.009349586936556437,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.27384196342643613
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 1.546401895424765e-13,
+          "d_v_alpha": 0.00001276589632781544,
+          "d_v_beta": 1.3572476476042539e-13,
+          "d_theta_info": 0.009395769541328924,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.220673406908459
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.648236907543122e-10,
+          "d_v_alpha": 0.000012796446461793565,
+          "d_v_beta": 1.9794060834854577e-10,
+          "d_theta_info": 0.005514195454023096,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.1778279410038923
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.8434754550943353e-11,
+          "d_v_alpha": 1.8015116949321452e-6,
+          "d_v_beta": 3.875533227670758e-11,
+          "d_theta_info": 0.01153520281466669,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.14330125702369628
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.8112469296903697e-10,
+          "d_v_alpha": 7.932023786239029e-6,
+          "d_v_beta": 3.950372806649227e-10,
+          "d_theta_info": 0.004553171906190645,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.11547819846894583
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 6.459050724827442e-10,
+          "d_v_alpha": 3.083539999115814e-6,
+          "d_v_beta": 1.356006779085206e-9,
+          "d_theta_info": 0.007820426212695103,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.04869675251658632
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.0335471848098585e-10,
+          "d_v_alpha": 1.7324230563442455e-6,
+          "d_v_beta": 1.0123740179501795e-9,
+          "d_theta_info": 0.004206689066638236,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.0316227766016838
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.7496482521427446e-11,
+          "d_v_alpha": 8.847347084728341e-6,
+          "d_v_beta": 2.1078722101108838e-10,
+          "d_theta_info": 0.0038060215688948684,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            true,
+            true
+          ]
+        }
+      ],
+      "points_failing_a9_reported": 5,
+      "failing_a9": [
+        {
+          "lambda_hat": [
+            1e-6,
+            1.0
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 2.8255175976710234e-14,
+          "d_v_alpha": 0.000048395472350470925,
+          "d_v_beta": 5.205540261928524e-15,
+          "d_theta_info": 0.06074072855703461,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            false,
+            false
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.8058421877614819
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 4.0127345890539345e-12,
+          "d_v_alpha": 0.0002750260176260788,
+          "d_v_beta": 6.157079765783033e-12,
+          "d_theta_info": 0.026045681803417042,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            false,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.6493816315762113
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 3.854713326312265e-9,
+          "d_v_alpha": 0.000011673235652542857,
+          "d_v_beta": 1.4390698147015435e-9,
+          "d_theta_info": 0.011458425096467217,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            false,
+            false
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.5232991146814947
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 9.916928389586133e-12,
+          "d_v_alpha": 0.000016048433869153556,
+          "d_v_beta": 1.4656054148076691e-12,
+          "d_theta_info": 0.013137532013362097,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            false,
+            true
+          ]
+        },
+        {
+          "lambda_hat": [
+            1e-6,
+            0.4216965034285823
+          ],
+          "source": "path",
+          "d_lambda_hat": 0.0,
+          "d_u": 6.087297332868502e-12,
+          "d_v_alpha": 0.000011714766525283693,
+          "d_v_beta": 3.501310352760356e-12,
+          "d_theta_info": 0.011488060443805792,
+          "tol_u_v": [
+            1e-6,
+            1e-6,
+            1e-6
+          ],
+          "tol_runs": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "curvature_certified": [
+            false,
+            false
+          ],
+          "a9_passed": [
+            false,
+            true
+          ]
+        }
+      ],
+      "selected_point_theta": "not run (selection, task 9d)",
+      "pass": false,
+      "preset": "tfopt",
+      "settings": "weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"\nloss_type = 0\nprediction_transform = \"none\"",
+      "variant": "data x10",
+      "wall_s_info": 39312.115647368
+    },
+    {
+      "preset": "kinopt",
+      "variant": "no time-varying direction (one kinase per site, no baseline)",
+      "points": 1,
+      "directions": 0,
+      "warnings": [
+        "weight_time_mode = 'smooth': the front is the static point alone: no weight can vary over t (every time-varying block has fewer than two free coordinates)"
+      ],
+      "pass": true
+    }
+  ],
+  "failures": [
+    "tfopt [weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"] time design x3",
+    "tfopt [weight_time_numerics = \"refined\"\nweight_time_variation = \"l1\"\nweight_time_vary = \"alpha_beta\"\nloss_type = 0\nprediction_transform = \"none\"] data x10"
+  ]
+}

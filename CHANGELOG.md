@@ -43,7 +43,7 @@ Recorded in `GATES.md`; no tolerance was changed to pass them.
   variants pass.
 - Refined A14 fails at one point of 2499 (TFOpt 2-D data ×10, loss 0): a flat minimum, equal fit, α variation
   1.059e-6 apart against a 1e-6 floor.
-- A14-L1 fails on the TFOpt variants where two runs reach different local minima. The A14 failures are tracked in
+- A14-L1 fails on the TFOpt variants where two runs reach different local minima; A14-L1 refined fails on two TFOpt 2-D variants. The A14 failures are tracked in
   [#2](https://github.com/bibymaths/ptmweight/issues/2).
 - The TFOpt 2-D loss-0 fronts are slow (about 1 h 50 min on an AMD EPYC 7451): starts at the β corner crawl along
   flat directions.

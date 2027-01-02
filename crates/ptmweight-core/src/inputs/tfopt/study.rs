@@ -18,6 +18,8 @@ use super::py::{fmt_g, isclose, repr_floats, repr_str, repr_tuple, Val};
 use super::timecols::{format_time, parse_time_header, time_columns, to_minutes, unit_name};
 use crate::warning::Warning;
 
+mod bundle;
+
 const DATA: &str = "data.xlsx";
 const NETWORK: &str = "network";
 const MECHANISM: &str = "mechanism.toml";
@@ -175,6 +177,24 @@ enum Source {
         sheet: String,
         filter: Vec<(String, toml::Value)>,
     },
+    /// A ptmcurve bundle (`[[observables]] bundle = "<folder>"`): its name as given, its folder.
+    Bundle {
+        bundle: String,
+        path: PathBuf,
+        filter: Vec<(String, toml::Value)>,
+    },
+}
+
+impl Source {
+    /// The label of the layer's source in messages.
+    fn label(&self, l: &Layout) -> String {
+        match self {
+            Source::Sheet { sheet, .. } => {
+                format!("{} sheet {}", file_name(&l.data), repr_str(sheet))
+            }
+            Source::Bundle { bundle, .. } => format!("ptmcurve bundle {bundle}"),
+        }
+    }
 }
 
 struct Layout {
@@ -320,12 +340,15 @@ fn layout(root: &Path) -> Result<Layout, String> {
                     path.display()
                 ));
             }
-            // ptmcurve bundles (formats 2 and 3) are not read by ptmweight yet.
-            return Err(format!(
-                "[[observables]] {layer} bundle {}: ptmcurve bundles are not read by ptmweight yet; TFOpt 0.4.0 reads \
-                 them",
-                repr_str(&b)
+            layers.push((
+                layer,
+                Source::Bundle {
+                    bundle: b,
+                    path,
+                    filter,
+                },
             ));
+            continue;
         }
         let explicit = e.get("sheet").map(|v| Val::from_toml(v).py_str());
         let sheet = explicit.clone().unwrap_or_else(|| layer.clone());
@@ -357,7 +380,17 @@ fn layout(root: &Path) -> Result<Layout, String> {
     }
     let used: Vec<&String> = layers
         .iter()
-        .map(|(_, Source::Sheet { sheet, .. })| sheet)
+        .filter_map(|(_, s)| match s {
+            Source::Sheet { sheet, .. } => Some(sheet),
+            Source::Bundle { .. } => None,
+        })
+        .collect();
+    let bundles: Vec<&String> = layers
+        .iter()
+        .filter_map(|(_, s)| match s {
+            Source::Bundle { bundle, .. } => Some(bundle),
+            Source::Sheet { .. } => None,
+        })
         .collect();
     let stray: Vec<&str> = sheet_names
         .iter()
@@ -389,7 +422,7 @@ fn layout(root: &Path) -> Result<Layout, String> {
         _ => toml::Table::new(),
     };
     for name in declared.keys() {
-        if !used.contains(&name) {
+        if !used.contains(&name) && !bundles.contains(&name) {
             return Err(format!(
                 "[study.sources.{name}]: no layer reads {}",
                 repr_str(name)
@@ -553,12 +586,14 @@ fn meta(l: &Layout) -> Result<HashMap<String, Declaration>, String> {
     Ok(out)
 }
 
-/// A layer's baseline: a time, or `first` (each series' first measured time).
+/// A layer's baseline: a time, `first` (each series' first measured time), or a time per (id, condition) (a ptmcurve
+/// bundle's contrasts.csv).
 #[derive(Debug, Clone, PartialEq)]
 enum Baseline {
     None,
     First,
     Time(f64),
+    PerSeries(bundle::PerSeries),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -574,6 +609,11 @@ impl Decl {
             Baseline::None => Value::Null,
             Baseline::First => json!("first"),
             Baseline::Time(t) => json!(t),
+            Baseline::PerSeries(ref m) => Value::Object(
+                m.iter()
+                    .map(|((id, c), t)| (format!("{id}|{c}"), json!(t)))
+                    .collect(),
+            ),
         };
         json!({"time_unit": self.time_unit, "value_type": self.value_type, "baseline": baseline})
     }
@@ -593,16 +633,41 @@ impl Read {
             Read::Base(Baseline::First) => repr_str("first"),
             Read::Base(Baseline::Time(t)) => crate::config::py_float(*t),
             Read::Base(Baseline::None) => "None".into(),
+            Read::Base(Baseline::PerSeries(m)) => format!(
+                "{{{}}}",
+                m.iter()
+                    .map(|((id, c), t)| format!(
+                        "({}, {}): {}",
+                        repr_str(id),
+                        repr_str(c),
+                        crate::config::py_float(*t)
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
         }
     }
 }
 
-/// `_declaration`: one declaration of a sheet from its places; they must agree, and nothing is assumed.
-fn declaration(label: &str, places: &[(String, Option<Declaration>)]) -> Result<Decl, String> {
+/// `_declaration`: one declaration of a sheet from its places; they must agree, and nothing is assumed. A bundle's
+/// baseline per series, `per_series`, is the first place's baseline.
+fn declaration(
+    label: &str,
+    places: &[(String, Option<Declaration>)],
+    per_series: Option<&bundle::PerSeries>,
+) -> Result<Decl, String> {
     let mut out: Vec<(String, Read, String)> = Vec::new();
-    for (place, given) in places {
+    for (k, (place, given)) in places.iter().enumerate() {
         let Some(given) = given else { continue };
         for key in DECLARED {
+            if let (0, "baseline", Some(m)) = (k, key, per_series) {
+                out.push((
+                    key.to_string(),
+                    Read::Base(Baseline::PerSeries(m.clone())),
+                    place.clone(),
+                ));
+                continue;
+            }
             let Some(value) = given.get(key) else {
                 continue;
             };
@@ -732,15 +797,24 @@ struct LayerRows {
     times: Vec<String>,
     values: Vec<Vec<Val>>,
     label: String,
+    /// Per record: why a bundle row has no id (status, reason); None for a sheet's rows.
+    missing: Vec<Option<(String, String)>>,
+    /// What a bundle declares and records (None for a sheet).
+    bundle: Option<bundle::BundleInfo>,
 }
 
 /// `_rows`: the rows of a layer's sheet that `where` selects.
 fn rows(l: &Layout, layer: &str) -> Result<LayerRows, String> {
     let (_, src) = l.layers.iter().find(|(n, _)| n == layer).unwrap();
-    let Source::Sheet {
-        sheet: name,
-        filter,
-    } = src;
+    let (name, filter) = match src {
+        Source::Sheet { sheet, filter } => (sheet, filter),
+        Source::Bundle {
+            bundle,
+            path,
+            filter,
+            ..
+        } => return bundle::bundle_rows(bundle, path, filter, site_layer(layer)),
+    };
     let label = format!("{} sheet {}", file_name(&l.data), repr_str(name));
     let mut f = sheet(l, name, &label)?;
     if f.col("protein").is_none() && f.col("ptm_id").is_none() {
@@ -784,6 +858,8 @@ fn rows(l: &Layout, layer: &str) -> Result<LayerRows, String> {
         times,
         values: Vec::new(),
         label: label.clone(),
+        missing: Vec::new(),
+        bundle: None,
     };
     for (n, r) in &f.rows {
         let rec: Record = f
@@ -800,6 +876,7 @@ fn rows(l: &Layout, layer: &str) -> Result<LayerRows, String> {
         };
         out.records.push(rec);
         out.numbers.push(*n);
+        out.missing.push(None);
         out.values
             .push(tcols.iter().map(|&c| r[c].clone()).collect());
     }
@@ -809,7 +886,11 @@ fn rows(l: &Layout, layer: &str) -> Result<LayerRows, String> {
 /// `_entities`: the entities of the rows without a `ptm_id` (the input of `ptmweave map`), sorted.
 fn entities_of(l: &Layout, all: &HashMap<String, LayerRows>) -> Vec<Vec<String>> {
     let mut keys: Vec<Vec<String>> = Vec::new();
-    for (layer, _) in &l.layers {
+    for (layer, src) in &l.layers {
+        // a bundle names its ids itself
+        if matches!(src, Source::Bundle { .. }) {
+            continue;
+        }
         for r in &all[layer].records {
             if get(r, "ptm_id").clean().is_empty() {
                 keys.push(key(r, site_layer(layer)));
@@ -942,6 +1023,7 @@ struct LayerRow {
 /// `_resolve`: the canonical id of a row (its ptm_id, else ptmweave's answer, else its readable accession).
 fn resolve_row(
     rec: &Record,
+    missing: Option<&(String, String)>,
     site: bool,
     table: Option<&IdTable>,
     label: &str,
@@ -970,6 +1052,10 @@ fn resolve_row(
         row.gene = (!gene.is_empty()).then(|| gene.to_string());
         Ok(row)
     };
+    // a bundle row without an id
+    if let Some((status, reason)) = missing {
+        return refuse(row, status, reason.clone(), &gene);
+    }
     let mut readable = None;
     if is_accession(&protein) {
         readable = Some(protein.clone());
@@ -1097,20 +1183,35 @@ fn read_layer(
     meta: &HashMap<String, Declaration>,
 ) -> Result<(Vec<LayerRow>, Decl, Vec<f64>), String> {
     let (_, src) = l.layers.iter().find(|(n, _)| n == layer).unwrap();
-    let Source::Sheet { sheet, .. } = src;
     let label = &lr.label;
-    let sources: Option<Declaration> = l.declared.get(sheet).and_then(|v| v.as_table()).map(|t| {
-        t.iter()
-            .map(|(k, v)| (k.clone(), Val::from_toml(v)))
-            .collect()
-    });
-    let decl = declaration(
-        label,
-        &[
-            ("meta sheet".into(), meta.get(sheet).cloned()),
-            (format!("[study.sources.{sheet}]"), sources),
-        ],
-    )?;
+    let sources = |name: &str| -> Option<Declaration> {
+        l.declared.get(name).and_then(|v| v.as_table()).map(|t| {
+            t.iter()
+                .map(|(k, v)| (k.clone(), Val::from_toml(v)))
+                .collect()
+        })
+    };
+    let decl = match (src, &lr.bundle) {
+        (Source::Bundle { bundle, .. }, Some(b)) => declaration(
+            label,
+            &[
+                ("metadata.json".into(), Some(b.declared.clone())),
+                (format!("[study.sources.{bundle}]"), sources(bundle)),
+            ],
+            b.per_series.as_ref(),
+        )?,
+        (Source::Sheet { sheet, .. }, _) => declaration(
+            label,
+            &[
+                ("meta sheet".into(), meta.get(sheet).cloned()),
+                (format!("[study.sources.{sheet}]"), sources(sheet)),
+            ],
+            None,
+        )?,
+        (Source::Bundle { .. }, None) => {
+            unreachable!("a bundle layer's rows carry its declarations")
+        }
+    };
     let mut values: Vec<Vec<f64>> = Vec::new();
     for r in &lr.values {
         let mut row = Vec::new();
@@ -1149,7 +1250,13 @@ fn read_layer(
     }
     let site = site_layer(layer);
     let mut out = Vec::new();
-    for ((n, rec), v) in lr.numbers.iter().zip(&lr.records).zip(values) {
+    for (((n, rec), v), missing) in lr
+        .numbers
+        .iter()
+        .zip(&lr.records)
+        .zip(values)
+        .zip(&lr.missing)
+    {
         let k = key(rec, site);
         let head = [
             k[0].clone(),
@@ -1165,7 +1272,13 @@ fn read_layer(
             .filter(|x| !x.is_empty())
             .collect::<Vec<_>>()
             .join(" ");
-        let mut row = resolve_row(rec, site, table, &format!("{label} row {n}"))?;
+        let mut row = resolve_row(
+            rec,
+            missing.as_ref(),
+            site,
+            table,
+            &format!("{label} row {n}"),
+        )?;
         row.label = name;
         row.entity = k;
         row.values = v;
@@ -1176,8 +1289,16 @@ fn read_layer(
         row.state = get(rec, "state").clean();
         if intensity {
             if let Some(first) = row.values.iter().position(|x| x.is_finite()) {
-                let r = match decl.baseline {
+                let r = match &decl.baseline {
                     Baseline::First => row.values[first],
+                    Baseline::PerSeries(m) => {
+                        let t = m
+                            .iter()
+                            .find(|((id, c), _)| Some(id) == row.id.as_ref() && *c == row.condition)
+                            .map(|(_, t)| *t);
+                        t.and_then(|t| axis.iter().position(|&x| isclose(x, t, 1e-9, 1e-12)))
+                            .map_or(f64::NAN, |k| row.values[k])
+                    }
                     _ => row.values[at.unwrap()],
                 };
                 row.reference = r.is_finite() && r != 0.0;
@@ -1368,14 +1489,21 @@ pub fn prepare_study(
     fill_gaps: bool,
 ) -> Result<Prepared, String> {
     let l = layout(&study_root(path)?)?;
+    // the sheets' rows first (their entities decide the id table); a bundle's rows where TFOpt reads them, in
+    // `_read_layer`
     let mut all: HashMap<String, LayerRows> = HashMap::new();
-    for (layer, _) in &l.layers {
-        all.insert(layer.clone(), rows(&l, layer)?);
+    for (layer, src) in &l.layers {
+        if matches!(src, Source::Sheet { .. }) {
+            all.insert(layer.clone(), rows(&l, layer)?);
+        }
     }
     let table = id_table(&l, &all)?;
     let m = meta(&l)?;
     let mut read = Vec::new();
     for (layer, _) in &l.layers {
+        if !all.contains_key(layer) {
+            all.insert(layer.clone(), rows(&l, layer)?);
+        }
         read.push((
             layer.clone(),
             read_layer(&l, layer, &all[layer], table.as_ref(), &m)?,
@@ -1404,8 +1532,7 @@ pub fn prepare_study(
     let mut declared: HashMap<String, Value> = HashMap::new();
     for (layer, (rows, decl, axis)) in &read {
         let (_, src) = l.layers.iter().find(|(n, _)| n == layer).unwrap();
-        let Source::Sheet { sheet, .. } = src;
-        let label = format!("{} sheet {}", file_name(&l.data), repr_str(sheet));
+        let label = src.label(&l);
         let chosen: Vec<&LayerRow> = rows.iter().filter(|r| r.condition == condition).collect();
         if chosen.is_empty() {
             return Err(format!(
@@ -1444,7 +1571,16 @@ pub fn prepare_study(
         let mut rec = decl.record();
         declared.insert(layer.clone(), rec.clone());
         let o = rec.as_object_mut().unwrap();
-        o.insert("sheet".into(), json!(sheet));
+        match src {
+            Source::Sheet { sheet, .. } => {
+                o.insert("sheet".into(), json!(sheet));
+            }
+            Source::Bundle { bundle, .. } => {
+                o.insert("bundle".into(), json!(bundle));
+                let b = all[layer].bundle.as_ref().unwrap();
+                o.insert("ptmcurve".into(), b.record.clone());
+            }
+        }
         o.insert("times".into(), json!(axis));
         o.insert("series".into(), json!(0));
         o.insert("replicates".into(), json!(reps));
@@ -1594,6 +1730,13 @@ pub fn prepare_study(
     if table.is_some() {
         files.push(("ids".into(), l.root.join(IDS)));
         files.push(("ids_input".into(), l.root.join(IDS_INPUT)));
+    }
+    for (layer, src) in &l.layers {
+        if let (Source::Bundle { path, .. }, Some(b)) = (src, &all[layer].bundle) {
+            for name in &b.files {
+                files.push((format!("bundle {layer} {name}"), path.join(name)));
+            }
+        }
     }
     let mut sha = serde_json::Map::new();
     for (_, p) in &files {

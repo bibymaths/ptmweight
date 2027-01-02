@@ -1,27 +1,23 @@
 # PROGRESS
 
-## Handoff (2027-01-01)
-State: `develop` pushed at 7104061 plus this commit. Fix 5 (L1) built; R111-R113 made the TFOpt 2-D default-loss
-front 24× faster (5 h 53 min → 14.7 min; AMD EPYC 7451). Gates: A7-L1, A9-L1 pass; A14-L1 fail (R114); refined
-A14-L1 and A8-L1 stopped by the owner, `not run`. Open:
-1. Refined A14-L1's 18 over-tolerance points (TFOpt 2-D time ×3), investigated (R115): 17 flat minima, 1 second
-   minimum. Owner 2027-01-01: keep the rule, record the fail.
-2. The TFOpt 2-D loss-0 fronts (about 1 h 50 min each, the slow part of refined A14-L1 and A8-L1): starts at the β
-   corner crawl to SPG_MAXITER along flat directions (R115). Measured and not enough: a zero-curvature stop in CG,
-   the exact H·v (kept, R116), a negative-curvature step, a trust-region step (R117). None reaches the tolerance;
-   the loss-0 fronts stay at about 1 h 50 min.
-3. Reruns after R116 (it changes every Newton step): the smooth gates, refined A14-L1, A8-L1 (commands in GATES).
-4. Issue #1: summary comment posted and closed as completed (owner, 2027-01-01); the A14 failures moved to #2.
-5. Release, the owner's: A14 and A14-L1 standard `fail`; NEON on real hardware (marvin or arthur); version, tag,
-   publish.
-6. Proposed to PhosKinTime (2026-12-30), not built: `time_index` in `edge_weights_t` and `regulator_weights_t`,
-   `t1`, `time_unit` and an `interpolation` note in manifest.smooth; built only if the owner decides so.
+## Handoff (2027-01-02)
+State: 0.1.0 released (tag v0.1.0 at 5267180; GitHub release, PyPI `ptmweight`, crates.io `ptmweight-core` and
+`ptmweight-cli`; docs at bibymaths.github.io/ptmweight). On `develop` since: A14's selected-point part (R118), the L1
+round end (R119), ptmcurve bundles as a TFOpt study source (R120). Open:
+1. Owner: the gene symbol of an accession whose later rows have none (R120, Open questions): A0 tfopt fails 11 of
+   151 checks on it, all in the bundle cases.
+2. A14 (standard, refined, L1, refined L1) rerun with the selected-point part (R118); A8-L1 running.
+3. The A14 failures (#2) and the slow TFOpt 2-D loss-0 fronts (R115-R117): open-ended.
+4. CI wheel-job exit abort (#3): not reproduced; the core-dump loop stays.
+5. Not ported, outside the spec (owner's call): the Python tools' other subcommands (validate, bundle, entities /
+   ids-input, convert-input2/4, readout, figures, network, similarity, diagram, app), t-SNE / PCA (R29).
+6. Proposed to PhosKinTime (2026-12-30), not built: `time_index`, `t1`, `time_unit`, `interpolation`.
 
 ## Now
 Task 1 (model and config): `config` (both `RunConfig`s, smooth settings, §0 refusals) and `problem` (padded rows,
 CSR) done with tests.
-Task 2 (inputs): 2a kinopt and 2b tfopt merged (A0 pass for both). PCHIP done (A1-pchip pass). Not ported:
-ptmcurve bundles as a tfopt study source (refused with a message); kinopt reads format-3 bundles.
+Task 2 (inputs): 2a kinopt and 2b tfopt merged (A0 pass for both). PCHIP done (A1-pchip pass). Both read ptmcurve
+bundles (formats 2 and 3) as a study layer's source (tfopt: R120).
 Task 3 (objective, scalar): objective + analytic gradient done; A2 num-dual pass; A1 waits for task 2.
 Task 4 (kernels): avx2, neon, simd128 + dispatch; A4 avx2 and simd128 pass, neon compiled only (not run).
 Task 5 (static solve): RNG, geometry, starts of both presets, basin SLSQP per start, KKT, acceptance, selection,
@@ -42,7 +38,7 @@ pass), smooth objective (A2-style checks pass), proximal SPG with the common-shi
 fill, polish; A7 pass; A9 pass on the fixtures, fail on Pinto2023 tfopt (3 of 23 points, double-precision floors,
 open). 2-D front merged (R82-R92). 9d selection (CV, knee, bands: R93-R96), 9f A8 (fail on the R97 layer; pass on the R104 layer, R104-R105) and 9e contract
 1.3 in the run path (R98-R101; A6 pass with 2 smooth cases) done.
-Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and A5 wasm open.
+Task 10: CLI (R37-R44; A6 checker and A13 pass), Python wheel and wasm (A5 wasm pass) done; released as 0.1.0.
 
 ## Rulings (decisions the spec does not make)
 - R1 (task 1): an unknown key in a settings table gives a `Warning` (`unknown_setting`); KinOpt's `load_config`
@@ -186,6 +182,32 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
   and its result stands. The R97 layer stays in `synthetic` for the record, with its (a) and (b) results; its A8
   fail (e512276) stays reported. Cost if wrong: a layer easier than real data; (a) and (b) are what make the gate
   test the estimator and not the layer.
+- R120 (2027-01-02, owner's list item 3): ptmcurve bundles as a TFOpt study layer's source
+  (`[[observables]] bundle`), TFOpt 0.4.0's `_bundle_rows`, `_bundle_ids` and `_reference_time` line by line
+  (`inputs/tfopt/study/bundle.rs`). The CSVs are read as text: `used` is true/1/yes after strip and lower-case, as
+  pandas' bool and int inference turns the usual spellings into them (an all-numeric `used` column of `01` would be
+  1 to pandas and not used here); `time` and `value` parse as Python floats, a cell that is not one dropped as
+  `to_numeric(errors="coerce")` drops it. A format-3 protein layer without a `protein` column is refused with a
+  message (TFOpt raises a KeyError). A bundle's rows are read where TFOpt reads them (after the id table and the
+  meta sheet), so the first of two errors is TFOpt's. Gate A0 part 4 (`gates/a0_tfopt.py`): 6 invented studies and
+  14 refused ones built from the example study; arrays, study records and every error text equal TFOpt's. One
+  difference, not changed: TFOpt's `assemble` takes genes `{acc: g ... if g}` from a DataFrame that holds a missing
+  gene as NaN, and NaN is truthy, so a later row without a gene (every bundle row has none; a sheet's site row with
+  an empty gene cell) overwrites the accession's symbol with NaN (Entities gene empty, tf_data gene NaN).
+  ptmweight keeps the symbol. With that one line of TFOpt changed to skip NaN, all 151 A0 checks pass (scratch
+  run). A0 tfopt is `fail` on it (11 checks) until the owner decides (Open questions). Cost if wrong: none on the
+  fit; the gene column of the Entities sheet and tf_gene in Alpha / Beta Values.
+- R119 (2027-01-02, the deferred minor of R110): an L1 round that stops on the fused Newton test, the budget or
+  L1_STILL_ROUNDS takes SPG's verdict at x; a Newton pass that SPG's test does not confirm (the inexact prox's warm
+  start differs between the two tests) no longer ends the solve as MaxIter before its budget: it goes on
+  (`shift::l1_round_end`, unit test `a_newton_pass_that_spg_does_not_confirm_goes_on_while_budget_is_left`, failing
+  before the change). A solve whose tests agree returns as before, bit for bit. Cost if wrong: more iterations on
+  such a point, at most the budget.
+- R118 (2027-01-02): A14's selected-point part (amendment 7) is built: each run's selected point is the run path's
+  (`smooth::select::select` with `weight_time_select`, default cv, as `fit_smooth` calls it), and its Θ (α(t),
+  β(t) in the smooth layout) is compared elementwise within 1e-6 absolute; a case passes only with it. The result
+  file records both runs' rule, index, λ̂, CV refits not passing KKT and max |Δα, β|. Cost if wrong: none on the run
+  path; the gate's verdict.
 - R117 (owner 2027-01-01: "trust region step first"; measured, not adopted): the fused Newton step with Steihaug-Toint
   CG in ‖z‖ ≤ Δ (negative curvature to the boundary), the step accepted at ρ = actual/predicted ≥ 0.1, Δ quartered
   below 0.25 and doubled above 0.75 on the boundary, R111's acceptance kept. On the replayed loss-0 start (R115) the
@@ -529,6 +551,9 @@ Task 10: 10a CLI done (R37-R44; A6 checker and A13 pass); Python wheel, wasm and
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
+- (open, 2027-01-02, R120) Gene symbols: TFOpt 0.4.0 replaces an accession's gene symbol with NaN when a later row
+  of the same accession has none (every ptmcurve bundle row; a sheet's site row with an empty gene cell). ptmweight
+  keeps the symbol. Keep the correction (and A0 records it as a known difference) or reproduce TFOpt?
 - (resolved 2026-12-29: added, ACCEPTANCE amendment 4) Gate A13 in ACCEPTANCE.
 - (resolved 2026-12-29: R45 gap trigger, ACCEPTANCE amendment 5 floor) A9 on Pinto2023 tfopt.
 - (resolved 2026-12-28: correct it, R32) TFOpt's Goodness_of_Fit labels outliers wrongly.

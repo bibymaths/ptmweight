@@ -5,6 +5,17 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Added
+
+- TFOpt study folders read a layer from a ptmcurve bundle (`[[observables]] bundle = "<folder>"`, formats 2 and 3),
+  as TFOpt 0.4.0 does (gate A0 part 4).
+- Gate A14 checks the selected point's α(t), β(t) (the run path's selection) within 1e-6 absolute.
+
+### Fixed
+
+- L1 time variation: a solve whose Newton test passed where SPG's did not no longer stops at the iteration limit
+  before its budget.
+
 ## [0.1.0] - 2027-01-01
 
 ### Added

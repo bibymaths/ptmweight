@@ -1,11 +1,78 @@
 {
  "gate": "A0-tfopt",
- "status": "pass",
+ "status": "fail",
  "rule": "exact equality (ACCEPTANCE A0)",
  "study": "/home/abhinav/Documents/ptmweight/data/Pinto2023",
  "ref_run": "/home/abhinav/Documents/ptmweight/runs/ref/Pinto2023/tfopt",
- "checks": 65,
- "failed": [],
+ "checks": 151,
+ "failed": [
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "entities",
+   "pass": false,
+   "detail": "11 python, 11 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': None, 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "entities",
+   "pass": false,
+   "detail": "9 python, 9 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "entities",
+   "pass": false,
+   "detail": "11 python, 11 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "entities",
+   "pass": false,
+   "detail": "11 python, 11 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "entities",
+   "pass": false,
+   "detail": "11 python, 11 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  }
+ ],
  "info_outside_rule": [
   {
    "case": "Pinto2023 (TFOpt in memory)",
@@ -33,6 +100,48 @@
    "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
    "pass": true,
    "detail": "python 0.08809122908940265, rust 0.08809122908940265, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
    "info": true
   }
  ],
@@ -430,6 +539,528 @@
    "check": "error text",
    "pass": true,
    "detail": "python: 1 TF(s) without data: Z9ZZT4 (no series; targets Z9ZZG4). Add their series, or set tf_data_fallback to drop or drop_targets; rust: 1 TF(s) without data: Z9ZZT4 (no series; targets Z9ZZG4). Add their series, or set tf_data_fallback to drop or drop_targets"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "entities",
+   "pass": false,
+   "detail": "11 python, 11 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, linear_fc, replicates, unused row, blank value, site without id",
+   "check": "study record",
+   "pass": true,
+   "detail": "python {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"92ad1ae9c273f640dc3d5c542c67d3e3f7df333076179f79a64c1b8906d50dba\", \"ptm/metadata.json\": \"55915e8bebee74049755fb0e5473088c1eba8f3da1e1309eed44a83349d7bd6e\", \"ptm/observations.csv\": \"07163ef2448342b86b27043e151c8ed6b18b0bb7f9db8486eb0f3eb985fea0fc\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": null, \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 115, \"rows_layer\": 113, \"rows_used\": 114, \"site_ids_without_id\": [\"TFA_S99\"], \"tech_replicates\": false}, \"replicates\": [\"1\", \"2\"], \"series\": 4, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"f3\", \"network_storage\": \"copy\"}; rust {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"92ad1ae9c273f640dc3d5c542c67d3e3f7df333076179f79a64c1b8906d50dba\", \"ptm/metadata.json\": \"55915e8bebee74049755fb0e5473088c1eba8f3da1e1309eed44a83349d7bd6e\", \"ptm/observations.csv\": \"07163ef2448342b86b27043e151c8ed6b18b0bb7f9db8486eb0f3eb985fea0fc\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": null, \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 115, \"rows_layer\": 113, \"rows_used\": 114, \"site_ids_without_id\": [\"TFA_S99\"], \"tech_replicates\": false}, \"replicates\": [\"1\", \"2\"], \"series\": 4, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"f3\", \"network_storage\": \"copy\"}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': None, 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "entities",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, protein layer, intensity, contrasts.csv one ref_time",
+   "check": "study record",
+   "pass": true,
+   "detail": "python {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"54748f94d3698b21ad49f40c0dab64122451a5d3a9c1170c4ae0c996acee9987\", \"mechanism.toml\": \"a8ae0950dd48b3105f30e6023f773f27a9dd621955439f82beb73f1fe514f709\", \"prot/contrasts.csv\": \"33cf3524284f7a2d27b55c928d88edc3cfe0db95a0ee8b822355ecac86becf79\", \"prot/metadata.json\": \"c2bf1fb20ba1b29119aeaf54348fff3640ae7dd80ade70c7643b8b45d4657336\", \"prot/observations.csv\": \"a390163273296a04eb00ffa19fd0ce8a491fdbb47d0144211234d619fcca20e3\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": null, \"replicates\": [], \"series\": 4, \"sheet\": \"phospho\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"protein\": {\"baseline\": 0.0, \"bundle\": \"prot\", \"ptmcurve\": {\"bundle\": \"prot\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\", \"contrasts.csv\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 56, \"rows_layer\": 56, \"rows_used\": 56, \"site_ids_without_id\": [], \"tech_replicates\": false}, \"replicates\": [\"1\", \"2\"], \"series\": 2, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"intensity\"}}, \"name\": \"prot\", \"network_storage\": \"copy\"}; rust {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"54748f94d3698b21ad49f40c0dab64122451a5d3a9c1170c4ae0c996acee9987\", \"mechanism.toml\": \"a8ae0950dd48b3105f30e6023f773f27a9dd621955439f82beb73f1fe514f709\", \"prot/contrasts.csv\": \"33cf3524284f7a2d27b55c928d88edc3cfe0db95a0ee8b822355ecac86becf79\", \"prot/metadata.json\": \"c2bf1fb20ba1b29119aeaf54348fff3640ae7dd80ade70c7643b8b45d4657336\", \"prot/observations.csv\": \"a390163273296a04eb00ffa19fd0ce8a491fdbb47d0144211234d619fcca20e3\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": null, \"replicates\": [], \"series\": 4, \"sheet\": \"phospho\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"protein\": {\"baseline\": 0.0, \"bundle\": \"prot\", \"ptmcurve\": {\"bundle\": \"prot\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\", \"contrasts.csv\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 56, \"rows_layer\": 56, \"rows_used\": 56, \"site_ids_without_id\": [], \"tech_replicates\": false}, \"replicates\": [\"1\", \"2\"], \"series\": 2, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"intensity\"}}, \"name\": \"prot\", \"network_storage\": \"copy\"}"
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "entities",
+   "pass": false,
+   "detail": "9 python, 9 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 2, ids.csv (ok, unknown, numbered isoform), log2_fc",
+   "check": "study record",
+   "pass": true,
+   "detail": "python {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"92ad1ae9c273f640dc3d5c542c67d3e3f7df333076179f79a64c1b8906d50dba\", \"ptm/ids.csv\": \"d09c2e7fe3b4e9c63c0e43de793e1e5315758a567e0e449bd027c6381be07a45\", \"ptm/metadata.json\": \"e5a3c3fbaa20132c02508cb90b26f5b2e88eddcd842f974c7b0c2463795cd37b\", \"ptm/observations.csv\": \"ca09e952e6174f87ee3fc9f857c3563239572e3cf0262ab7d4e1baecae1c4e55\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": null, \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\", \"ids.csv\"], \"format_version\": 2, \"ids_from\": \"ids.csv\", \"package_version\": \"0.5.0\", \"rows\": 112, \"rows_layer\": 112, \"rows_used\": 112, \"site_ids_without_id\": [\"TFA_T20\", \"TFC_Y7\"], \"tech_replicates\": false}, \"replicates\": [\"1\", \"2\"], \"series\": 2, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"log2_fc\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"f2\", \"network_storage\": \"copy\"}; rust {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"92ad1ae9c273f640dc3d5c542c67d3e3f7df333076179f79a64c1b8906d50dba\", \"ptm/ids.csv\": \"d09c2e7fe3b4e9c63c0e43de793e1e5315758a567e0e449bd027c6381be07a45\", \"ptm/metadata.json\": \"e5a3c3fbaa20132c02508cb90b26f5b2e88eddcd842f974c7b0c2463795cd37b\", \"ptm/observations.csv\": \"ca09e952e6174f87ee3fc9f857c3563239572e3cf0262ab7d4e1baecae1c4e55\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": null, \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\", \"ids.csv\"], \"format_version\": 2, \"ids_from\": \"ids.csv\", \"package_version\": \"0.5.0\", \"rows\": 112, \"rows_layer\": 112, \"rows_used\": 112, \"site_ids_without_id\": [\"TFA_T20\", \"TFC_Y7\"], \"tech_replicates\": false}, \"replicates\": [\"1\", \"2\"], \"series\": 2, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"log2_fc\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"f2\", \"network_storage\": \"copy\"}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "entities",
+   "pass": false,
+   "detail": "11 python, 11 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, log2_intensity, ref_time per series",
+   "check": "study record",
+   "pass": true,
+   "detail": "python {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"92ad1ae9c273f640dc3d5c542c67d3e3f7df333076179f79a64c1b8906d50dba\", \"ptm/contrasts.csv\": \"91ddda082b61daff5c778e0f0f2029f85c0ab708d4ee74824eee0073e2ceb855\", \"ptm/metadata.json\": \"8d64fe6372396a14afa874045d9859329b866f87ca398dd61472e3972eea7911\", \"ptm/observations.csv\": \"1014c86d567191cddcd0609d68654e046a0d5fb680216fe19ed1eb334ba9aa1e\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": {\"Z9ZZT1-S-10-phospho|default\": 0.0, \"Z9ZZT1-T-20-phospho|default\": 1.0, \"Z9ZZT3-S-5-phospho|default\": 0.0, \"Z9ZZT3-Y-7-phospho|default\": 2.0}, \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\", \"contrasts.csv\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 112, \"rows_layer\": 112, \"rows_used\": 112, \"site_ids_without_id\": [], \"tech_replicates\": false}, \"replicates\": [\"1\", \"2\"], \"series\": 4, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"log2_intensity\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"per\", \"network_storage\": \"copy\"}; rust {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"92ad1ae9c273f640dc3d5c542c67d3e3f7df333076179f79a64c1b8906d50dba\", \"ptm/contrasts.csv\": \"91ddda082b61daff5c778e0f0f2029f85c0ab708d4ee74824eee0073e2ceb855\", \"ptm/metadata.json\": \"8d64fe6372396a14afa874045d9859329b866f87ca398dd61472e3972eea7911\", \"ptm/observations.csv\": \"1014c86d567191cddcd0609d68654e046a0d5fb680216fe19ed1eb334ba9aa1e\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": {\"Z9ZZT1-S-10-phospho|default\": 0.0, \"Z9ZZT1-T-20-phospho|default\": 1.0, \"Z9ZZT3-S-5-phospho|default\": 0.0, \"Z9ZZT3-Y-7-phospho|default\": 2.0}, \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\", \"contrasts.csv\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 112, \"rows_layer\": 112, \"rows_used\": 112, \"site_ids_without_id\": [], \"tech_replicates\": false}, \"replicates\": [\"1\", \"2\"], \"series\": 4, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"log2_intensity\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"per\", \"network_storage\": \"copy\"}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "entities",
+   "pass": false,
+   "detail": "11 python, 11 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time null, technical replicates",
+   "check": "study record",
+   "pass": true,
+   "detail": "python {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"92ad1ae9c273f640dc3d5c542c67d3e3f7df333076179f79a64c1b8906d50dba\", \"ptm/metadata.json\": \"a3115310ed9e1c42ff8f238145025e1867c5092e194edfe51b59e31b7eae3a5e\", \"ptm/observations.csv\": \"2ae6a7f84dba2e83889a45458e0e467c8404b241dfe90c7403f073bb71f7d4c0\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": \"first\", \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 112, \"rows_layer\": 112, \"rows_used\": 112, \"site_ids_without_id\": [], \"tech_replicates\": true}, \"replicates\": [\"1.a\", \"2.a\"], \"series\": 4, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"intensity\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"first\", \"network_storage\": \"copy\"}; rust {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"92ad1ae9c273f640dc3d5c542c67d3e3f7df333076179f79a64c1b8906d50dba\", \"ptm/metadata.json\": \"a3115310ed9e1c42ff8f238145025e1867c5092e194edfe51b59e31b7eae3a5e\", \"ptm/observations.csv\": \"2ae6a7f84dba2e83889a45458e0e467c8404b241dfe90c7403f073bb71f7d4c0\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": \"first\", \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 112, \"rows_layer\": 112, \"rows_used\": 112, \"site_ids_without_id\": [], \"tech_replicates\": true}, \"replicates\": [\"1.a\", \"2.a\"], \"series\": 4, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"intensity\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"first\", \"network_storage\": \"copy\"}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "times",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "targets (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "observed (bits)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "regulators (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "edges per target (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "components per TF (bits, incl. PCHIP-aligned)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "component labels (order)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "penalty_scale (bits; not in A0's rule: a scale of the objective, checked by A1)",
+   "pass": true,
+   "detail": "python 0.07934991504438879, rust 0.07934991504438879, relative 0",
+   "info": true
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "tf_data record",
+   "pass": false,
+   "detail": "python {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': nan, 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}; rust {'fallback': 'drop', 'has_data': \"the TF's input1 protein row, its input3 mRNA or any of its own input1 phosphosites has a series\", 'tfs_with_data': [{'tf': 'Z9ZZT1', 'gene': 'TFA', 'series': 'protein'}, {'tf': 'Z9ZZT2', 'gene': 'TFB', 'series': 'protein'}, {'tf': 'Z9ZZT3', 'gene': 'TFC', 'series': 'mrna'}], 'tfs_without_data': [{'tf': 'Z9ZZT4', 'gene': None, 'reason': 'no series', 'lost_targets': ['Z9ZZG4']}], 'dropped_edges': [{'source_id': 'Z9ZZT4', 'target_id': 'Z9ZZG4'}], 'conditional_targets': [{'target_id': 'Z9ZZG4', 'lost_tfs': ['Z9ZZT4'], 'remaining_tfs': ['Z9ZZT1', 'Z9ZZT2']}], 'targets_without_tf': [], 'targets_dropped': [], 'conditional_weights': 'the alpha of a target that lost a TF without data are conditional on the drop: they still sum to 1 over the remaining TFs, so they can contain the share of the dropped ones. Do not compare them with weights fitted to all TFs', 'own_gene_edges': []}"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "entities",
+   "pass": false,
+   "detail": "11 python, 11 rust; first differing: (0, ['input1', 'Z9ZZT1', 'Z9ZZT1', None], ['input1', 'Z9ZZT1', 'Z9ZZT1', 'TFA'])"
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "unresolved",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "case": "ptmcurve bundle, format 3, intensity, statistics.ref_time 5, where replicate, [study.sources]",
+   "check": "study record",
+   "pass": true,
+   "detail": "python {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"config.toml\": \"b5ac8a6744e8d72d1ce52081128b4c831c74c5e2ba96d89c3a6dd342558e3d35\", \"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"96611ec6fb6c122aaa10234dd2ee86bc04a05f5edfd1339a2ff6d5c603106595\", \"ptm/metadata.json\": \"c883ef4acef40c1031204e5b55a14f1a629d0f350fb7319f56041ea26131eabc\", \"ptm/observations.csv\": \"282ead08a921bc24da8571057de353b6c32fde3f121c9a4b55877baf2e080b8f\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": 5.0, \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 168, \"rows_layer\": 112, \"rows_used\": 168, \"site_ids_without_id\": [], \"tech_replicates\": false}, \"replicates\": [\"1\", \"3\"], \"series\": 4, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"intensity\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"where\", \"network_storage\": \"copy\"}; rust {\"condition\": \"default\", \"conditions\": [\"default\"], \"files_sha256\": {\"config.toml\": \"b5ac8a6744e8d72d1ce52081128b4c831c74c5e2ba96d89c3a6dd342558e3d35\", \"data.xlsx\": \"381f84979edbcddd52a815e0e0b27ca1b2bef7ab597c9dc4c234a78de1fb7996\", \"mechanism.toml\": \"96611ec6fb6c122aaa10234dd2ee86bc04a05f5edfd1339a2ff6d5c603106595\", \"ptm/metadata.json\": \"c883ef4acef40c1031204e5b55a14f1a629d0f350fb7319f56041ea26131eabc\", \"ptm/observations.csv\": \"282ead08a921bc24da8571057de353b6c32fde3f121c9a4b55877baf2e080b8f\"}, \"layers\": {\"mrna\": {\"baseline\": null, \"replicates\": [], \"series\": 5, \"sheet\": \"mrna\", \"time_unit\": \"min\", \"times\": [5.0, 15.0, 30.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}, \"phospho\": {\"baseline\": 5.0, \"bundle\": \"ptm\", \"ptmcurve\": {\"bundle\": \"ptm\", \"curves_read\": false, \"files\": [\"observations.csv\", \"metadata.json\"], \"format_version\": 3, \"ids_from\": \"ptm_id\", \"package_version\": \"0.5.0\", \"rows\": 168, \"rows_layer\": 112, \"rows_used\": 168, \"site_ids_without_id\": [], \"tech_replicates\": false}, \"replicates\": [\"1\", \"3\"], \"series\": 4, \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"intensity\"}, \"protein\": {\"baseline\": null, \"replicates\": [], \"series\": 2, \"sheet\": \"protein\", \"time_unit\": \"min\", \"times\": [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0, 180.0, 240.0, 360.0], \"value_type\": \"linear_fc\"}}, \"name\": \"where\", \"network_storage\": \"copy\"}"
+  },
+  {
+   "case": "ptmcurve bundle, refused: format_version 4",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: format_version 4; TFOpt reads ptmcurve bundle formats 2, 3 (ptmcurve 0.4.0 to 0.5.x); rust: ptmcurve bundle ptm: format_version 4; TFOpt reads ptmcurve bundle formats 2, 3 (ptmcurve 0.4.0 to 0.5.x)"
+  },
+  {
+   "case": "ptmcurve bundle, refused: no observations.csv",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: observations.csv not found; rust: ptmcurve bundle ptm: observations.csv not found"
+  },
+  {
+   "case": "ptmcurve bundle, refused: observations.csv without used",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: observations.csv lacks ['used']; rust: ptmcurve bundle ptm: observations.csv lacks ['used']"
+  },
+  {
+   "case": "ptmcurve bundle, refused: protein ids in a site layer",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: the id 'TFA_T20' (from site_id) is not a canonical id; TFOpt joins only on PROTEIN-RESIDUE-POSITION-PTM; rust: ptmcurve bundle ptm: the id 'TFA_T20' (from site_id) is not a canonical id; TFOpt joins only on PROTEIN-RESIDUE-POSITION-PTM"
+  },
+  {
+   "case": "ptmcurve bundle, refused: two values at one time",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: site_id 'TFA_S10' has two values at one time in condition 'default', replicate '1'; rust: ptmcurve bundle ptm: site_id 'TFA_S10' has two values at one time in condition 'default', replicate '1'"
+  },
+  {
+   "case": "ptmcurve bundle, refused: a site_id with two ptm_ids",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: site_id 'TFA_S10' has several ptm_id values ['Z9ZZT1-S-10-phospho', 'Z9ZZT1-S-11-phospho']; rust: ptmcurve bundle ptm: site_id 'TFA_S10' has several ptm_id values ['Z9ZZT1-S-10-phospho', 'Z9ZZT1-S-11-phospho']"
+  },
+  {
+   "case": "ptmcurve bundle, refused: ids.csv without a site_id",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: ids.csv must list every site_id of observations.csv once (1 missing, 0 not in the data, 0 repeated; e.g. 'TFC_Y7'); rust: ptmcurve bundle ptm: ids.csv must list every site_id of observations.csv once (1 missing, 0 not in the data, 0 repeated; e.g. 'TFC_Y7')"
+  },
+  {
+   "case": "ptmcurve bundle, refused: intensity without a reference time",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: value_type intensity needs a baseline (the reference time, or \"first\"); rust: ptmcurve bundle ptm: value_type intensity needs a baseline (the reference time, or \"first\")"
+  },
+  {
+   "case": "ptmcurve bundle, refused: no value_type",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: no value_type declared. Give it in the meta sheet (columns sheet, time_unit, value_type, baseline); nothing is assumed; rust: ptmcurve bundle ptm: no value_type declared. Give it in the meta sheet (columns sheet, time_unit, value_type, baseline); nothing is assumed"
+  },
+  {
+   "case": "ptmcurve bundle, refused: contrasts.csv with two ref_times for a series",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: contrasts.csv gives a series several ref_time values; rust: ptmcurve bundle ptm: contrasts.csv gives a series several ref_time values"
+  },
+  {
+   "case": "ptmcurve bundle, refused: where names a column the bundle lacks",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: where names the column 'batch', which the bundle does not have; rust: ptmcurve bundle ptm: where names the column 'batch', which the bundle does not have"
+  },
+  {
+   "case": "ptmcurve bundle, refused: [study.sources] time_unit disagrees",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: ptmcurve bundle ptm: time_unit is 'min' in metadata.json and 'h' in [study.sources.ptm]; rust: ptmcurve bundle ptm: time_unit is 'min' in metadata.json and 'h' in [study.sources.ptm]"
+  },
+  {
+   "case": "ptmcurve bundle, refused: a bundle and a sheet for one layer",
+   "check": "error text",
+   "pass": true,
+   "detail": "python: layer 'phospho': bundle 'ptm' and a sheet 'phospho' in data.xlsx; one source per layer (rename or remove the sheet); rust: layer 'phospho': bundle 'ptm' and a sheet 'phospho' in data.xlsx; one source per layer (rename or remove the sheet)"
+  },
+  {
+   "case": "ptmcurve bundle",
+   "check": "every refused case is refused by TFOpt",
+   "pass": true,
+   "detail": ""
   }
  ],
  "tfopt": "0.4.0",

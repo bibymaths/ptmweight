@@ -306,3 +306,94 @@ fn declarations_must_be_given() {
          names), meta and conditions"
     );
 }
+
+/// mrna and protein sheets (log2 fold changes) and the phospho layer from a ptmcurve bundle `ptm/` with the given
+/// metadata.json.
+fn bundle_study(name: &str, metadata: &str, observations: &str) -> PathBuf {
+    let mut s = sheets(vec![vec![S("Z9ZZT1"), N(0.0), N(1.0), N(1.0), N(0.0)]]);
+    s.retain(|(n, _)| *n != "phospho");
+    let m = s.iter_mut().find(|(n, _)| *n == "meta").unwrap();
+    m.1.retain(|r| !matches!(r.first(), Some(S("phospho"))));
+    let dir = study(
+        name,
+        &s,
+        &[(
+            "mechanism.toml",
+            "[[observables]]\nlayer = \"mrna\"\n[[observables]]\nlayer = \"protein\"\n[[observables]]\n\
+             layer = \"phospho\"\nbundle = \"ptm\"\n",
+        )],
+    );
+    std::fs::create_dir_all(dir.join("ptm")).unwrap();
+    std::fs::write(dir.join("ptm/metadata.json"), metadata).unwrap();
+    std::fs::write(dir.join("ptm/observations.csv"), observations).unwrap();
+    dir
+}
+
+const OBSERVATIONS: &str = "site_id,condition,replicate,time,value,used,ptm_id,protein\n\
+    TFA_S15,,1,0,1.0,true,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S15,,1,5,2.0,true,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S15,,1,10,3.0,true,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S15,,1,20,2.0,true,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S15,,2,0,1.0,true,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S15,,2,5,4.0,true,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S15,,2,10,5.0,true,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S15,,2,20,x,true,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S15,,2,20,9.0,false,Z9ZZT1-S-15-phospho,Z9ZZT1\n\
+    TFA_S99,,1,0,1.0,true,,Z9ZZT1\n";
+
+/// TFOpt 0.4.0 (checked on the same folder, and by gate A0 part 4): the raw observations with `used = true`,
+/// replicates averaged (a value that is not a number dropped), a site_id without ptm_id left out and listed.
+#[test]
+fn a_layer_is_read_from_a_ptmcurve_bundle() {
+    let dir = bundle_study(
+        "bundle3",
+        r#"{"format_version": 3, "version": "0.5.0", "dataset": {"time_unit": "min", "value_type": "linear_fc"},
+            "identifiers": {"unresolved": {"no_match": 1}}}"#,
+        OBSERVATIONS,
+    );
+    let x = read(&dir, None, "").unwrap();
+    assert_eq!(x.tfs[0].psites, vec!["", "S_15"]);
+    assert_eq!(x.layer.components[0][1].1, vec![1.0, 3.0, 4.0, 2.0]);
+    let u = x.unresolved.iter().find(|u| u.input == "TFA_S99").unwrap();
+    assert_eq!(
+        (u.status.as_str(), u.reason.as_str()),
+        (
+            "unresolved",
+            "no ptm_id in the bundle (metadata.json identifiers.unresolved: no_match 1)"
+        )
+    );
+    let p = &x.record["study"]["layers"]["phospho"];
+    assert_eq!(p["bundle"], "ptm");
+    assert_eq!(
+        (
+            &p["ptmcurve"]["rows"],
+            &p["ptmcurve"]["rows_used"],
+            &p["ptmcurve"]["rows_layer"]
+        ),
+        (
+            &serde_json::json!(10),
+            &serde_json::json!(9),
+            &serde_json::json!(8)
+        )
+    );
+    assert_eq!(
+        p["ptmcurve"]["site_ids_without_id"],
+        serde_json::json!(["TFA_S99"])
+    );
+    assert!(x.record["study"]["files_sha256"]
+        .get("ptm/observations.csv")
+        .is_some());
+}
+
+#[test]
+fn a_bundle_of_an_unknown_format_is_refused() {
+    let dir = bundle_study(
+        "bundle4",
+        r#"{"format_version": 4, "dataset": {"time_unit": "min", "value_type": "linear_fc"}}"#,
+        OBSERVATIONS,
+    );
+    assert_eq!(
+        read(&dir, None, "").unwrap_err().0,
+        "ptmcurve bundle ptm: format_version 4; TFOpt reads ptmcurve bundle formats 2, 3 (ptmcurve 0.4.0 to 0.5.x)"
+    );
+}

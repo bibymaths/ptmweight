@@ -128,7 +128,10 @@ fn checks(prepared: Result<Prepared, InputError>, cfg: &KinoptConfig) -> Vec<Che
         "values",
         Status::Ok,
         0,
-        format!("{}, fitted as linear fold changes", py_str(&values["value_type"])),
+        format!(
+            "{}, fitted as linear fold changes",
+            py_str(&values["value_type"])
+        ),
     );
     let lost = strs(&values["series_without_baseline"]);
     add(
@@ -161,7 +164,10 @@ fn checks(prepared: Result<Prepared, InputError>, cfg: &KinoptConfig) -> Vec<Che
         len(unmapped),
         first(unmapped, "entity", 10),
     );
-    let left = prov["edges_left_out"].as_object().cloned().unwrap_or_default();
+    let left = prov["edges_left_out"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
     let count = |v: &Value| v.as_u64().unwrap_or(0) as usize;
     let n = left.get("phosphatase").map_or(0, count);
     add(
@@ -241,7 +247,9 @@ fn checks(prepared: Result<Prepared, InputError>, cfg: &KinoptConfig) -> Vec<Che
                 "kinase without series",
                 Status::Error,
                 p.missing_kinases.len(),
-                format!("{names}; add their series, or set kinase_data_fallback to drop or drop_sites"),
+                format!(
+                    "{names}; add their series, or set kinase_data_fallback to drop or drop_sites"
+                ),
             );
         } else {
             let what = if fallback == "drop" {
@@ -295,7 +303,12 @@ fn checks(prepared: Result<Prepared, InputError>, cfg: &KinoptConfig) -> Vec<Che
             unused.len(),
             format!(
                 "measured, so the data are used here, but PhosKinTime uses the drive: {}",
-                unused.iter().take(10).cloned().collect::<Vec<_>>().join(", ")
+                unused
+                    .iter()
+                    .take(10)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         );
     }

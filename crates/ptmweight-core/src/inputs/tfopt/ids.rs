@@ -408,7 +408,13 @@ pub const KEY: &str = "key";
 pub fn ids_input(paths: &[&Path]) -> Result<crate::out::table::Table, String> {
     use crate::out::table::{Col, Table};
     let na = |s: &str| super::prepare::NA_STRINGS.contains(&s);
-    let name = |s: &str| if na(s) { "nan".to_string() } else { s.to_string() };
+    let name = |s: &str| {
+        if na(s) {
+            "nan".to_string()
+        } else {
+            s.to_string()
+        }
+    };
     let mut rows: Vec<[String; 5]> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     for path in paths {
@@ -457,7 +463,10 @@ pub fn ids_input(paths: &[&Path]) -> Result<crate::out::table::Table, String> {
         }
     }
     let mut table = Table::new();
-    for (j, c) in [KEY, "protein", "residue", "position", "ptm"].iter().enumerate() {
+    for (j, c) in [KEY, "protein", "residue", "position", "ptm"]
+        .iter()
+        .enumerate()
+    {
         table.set(c, Col::str(rows.iter().map(|r| r[j].clone())));
     }
     Ok(table)

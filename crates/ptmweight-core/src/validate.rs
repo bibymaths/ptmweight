@@ -92,7 +92,8 @@ pub fn validate_kinopt(path: &Path, condition: Option<&str>) -> Result<Vec<Check
             Ok(s) => s.unwrap_or_default(),
             Err(e) => return Ok(vec![kinopt::study_unreadable(&e)]),
         };
-        let (cfg, _) = KinoptConfig::from_toml_table(&settings).map_err(|e| RunError::Input(e.0))?;
+        let (cfg, _) =
+            KinoptConfig::from_toml_table(&settings).map_err(|e| RunError::Input(e.0))?;
         return Ok(kinopt::validate_study(&folder, condition, &cfg));
     }
     let plan = run::kinopt_plan(path, condition)?;
@@ -113,5 +114,6 @@ pub fn validate_tfopt(path: &Path, condition: Option<&str>) -> Result<Vec<Check>
     let data_dir = match &plan.source {
         Source::Files { data_dir } | Source::Study { folder: data_dir } => data_dir,
     };
-    tfopt::validate(&cfg, data_dir).map_err(|e| RunError::Input(e.0))
+    // TFOpt does not catch this failure (a traceback, exit 1): not a refused input
+    tfopt::validate(&cfg, data_dir).map_err(|e| RunError::Failed(e.0))
 }

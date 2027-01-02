@@ -22,7 +22,12 @@ fn non_finite(rows: &[Row]) -> Vec<bool> {
 
 fn strs(v: &Value) -> Vec<String> {
     v.as_array()
-        .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(String::from)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -88,28 +93,23 @@ pub fn validate(cfg: &TfoptConfig, base_dir: &Path) -> Result<Vec<Check>, InputE
     }
     for (name, frame, site) in [("input1", &p.input1, true), ("input3", &p.input3, false)] {
         let bad = non_finite(frame);
-        let labels = frame
-            .iter()
-            .zip(&bad)
-            .filter(|(_, b)| **b)
-            .map(|(r, _)| {
-                if site {
-                    format!("{} {}", r.gene_id, r.psite)
-                } else {
-                    r.gene_id.clone()
-                }
-            });
+        let labels = frame.iter().zip(&bad).filter(|(_, b)| **b).map(|(r, _)| {
+            if site {
+                format!("{} {}", r.gene_id, r.psite)
+            } else {
+                r.gene_id.clone()
+            }
+        });
         let count = bad.iter().filter(|b| **b).count();
         add(
             &format!("{name} time series values"),
-            if count > 0 {
-                Status::Error
-            } else {
-                Status::Ok
-            },
+            if count > 0 { Status::Error } else { Status::Ok },
             count,
             if count > 0 {
-                format!("rows with missing or non-numeric values: {}", head(labels, ", "))
+                format!(
+                    "rows with missing or non-numeric values: {}",
+                    head(labels, ", ")
+                )
             } else {
                 String::new()
             },
@@ -270,7 +270,10 @@ pub fn validate(cfg: &TfoptConfig, base_dir: &Path) -> Result<Vec<Check>, InputE
             String::new()
         },
     );
-    let own = record["own_gene_edges"].as_array().cloned().unwrap_or_default();
+    let own = record["own_gene_edges"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     add(
         "TFs regulating their own gene",
         Status::warn_if(!own.is_empty()),

@@ -1,7 +1,8 @@
 //! `ptmweight`: the static mode of KinOpt 0.14.0 and TFOpt 0.4.0 from the command line (spec §9).
 //!
 //! `ptmweight kinopt run <config.toml | study folder>`, `ptmweight tfopt run ...`, `ptmweight kinopt example <dir>`,
-//! `ptmweight tfopt example <dir>`, `ptmweight check-bundle <zip | folder>`. Exit codes follow the Python tools:
+//! `ptmweight tfopt example <dir>`, `ptmweight kinopt|tfopt validate <config.toml | study folder>`,
+//! `ptmweight kinopt entities`, `ptmweight tfopt ids-input`, `ptmweight check-bundle <zip | folder>`. Exit codes follow the Python tools:
 //! 0 done; KinOpt 1 for a refused input, TFOpt 2 (1 when the selected fit did not succeed); `check-bundle` 1 for
 //! an invalid bundle; 2 for a command line clap cannot read.
 //!
@@ -12,8 +13,10 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
 use indicatif::{ProgressBar, ProgressStyle};
+use ptmweight_core::inputs::{kinopt, tfopt};
 use ptmweight_core::kernels::Kernel;
 use ptmweight_core::out::check::check_bundle;
+use ptmweight_core::out::table::{Col, Table};
 use ptmweight_core::out::WriteOptions;
 use ptmweight_core::progress::ProgressEvent;
 use ptmweight_core::run::{self, Plan, RunError, RunOutcome};
@@ -36,12 +39,12 @@ enum Command {
     /// KinOpt: kinase -> phosphosite weights.
     Kinopt {
         #[command(subcommand)]
-        command: ToolCommand,
+        command: KinoptCommand,
     },
     /// TFOpt: TF -> mRNA weights.
     Tfopt {
         #[command(subcommand)]
-        command: ToolCommand,
+        command: TfoptCommand,
     },
     /// Check a run bundle (zip or folder) against its contract (1.2, or 1.3 for a smooth run) and its manifest's hashes.
     CheckBundle {
@@ -51,9 +54,56 @@ enum Command {
 }
 
 #[derive(Subcommand)]
+enum KinoptCommand {
+    #[command(flatten)]
+    Common(ToolCommand),
+    /// List the names of old input files for `ptmweave map --key entity` (KinOpt `entities`).
+    Entities {
+        /// input1 with GeneID and Psite columns.
+        #[arg(long)]
+        input1: Option<PathBuf>,
+        /// Legacy input2 (GeneID, Psite, Kinase).
+        #[arg(long)]
+        input2: Option<PathBuf>,
+        /// The table to write.
+        #[arg(short, long, default_value = "entities.csv")]
+        out: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+enum TfoptCommand {
+    #[command(flatten)]
+    Common(ToolCommand),
+    /// Write the entity table for `ptmweave map` from a study folder or data files (TFOpt `ids-input`).
+    IdsInput {
+        /// Study folder: writes its ids_input.csv.
+        study: Option<PathBuf>,
+        #[arg(long)]
+        input1: Option<PathBuf>,
+        #[arg(long)]
+        input3: Option<PathBuf>,
+        /// A legacy edge table whose names need ids too.
+        #[arg(long)]
+        input4: Option<PathBuf>,
+        /// Default: ids_input.csv, in the study folder if one is given.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
 enum ToolCommand {
     /// Fit the model: a config.toml (its [paths] and inputs) or a study folder.
     Run(RunArgs),
+    /// Read and check the inputs as `run` does, without fitting (the Python tool's `validate`).
+    Validate {
+        /// The tool's config.toml, or a study folder.
+        path: PathBuf,
+        /// The study's condition to check, if it has several.
+        #[arg(long)]
+        condition: Option<String>,
+    },
     /// Write the invented example project of the Python tool's `example` command.
     Example {
         folder: PathBuf,
@@ -109,8 +159,30 @@ impl Tool {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
-        Command::Kinopt { command } => tool(Tool::Kinopt, command),
-        Command::Tfopt { command } => tool(Tool::Tfopt, command),
+        Command::Kinopt { command } => match command {
+            KinoptCommand::Common(c) => tool(Tool::Kinopt, c),
+            KinoptCommand::Entities {
+                input1,
+                input2,
+                out,
+            } => entities(input1.as_deref(), input2.as_deref(), &out),
+        },
+        Command::Tfopt { command } => match command {
+            TfoptCommand::Common(c) => tool(Tool::Tfopt, c),
+            TfoptCommand::IdsInput {
+                study,
+                input1,
+                input3,
+                input4,
+                out,
+            } => {
+                let files: Vec<&Path> = [&input1, &input3, &input4]
+                    .into_iter()
+                    .filter_map(|p| p.as_deref())
+                    .collect();
+                ids_input(study.as_deref(), &files, out)
+            }
+        },
         Command::CheckBundle { path } => check(&path),
     }
 }
@@ -132,12 +204,105 @@ fn created_utc() -> Result<String, String> {
 fn tool(t: Tool, command: ToolCommand) -> ExitCode {
     match command {
         ToolCommand::Run(args) => run_command(t, &args),
+        ToolCommand::Validate { path, condition } => validate(t, &path, condition.as_deref()),
         ToolCommand::Example {
             folder,
             n_starts,
             separate_files,
         } => example(t, &folder, n_starts, separate_files),
     }
+}
+
+fn validate(t: Tool, path: &Path, condition: Option<&str>) -> ExitCode {
+    let checks = match t {
+        Tool::Kinopt => ptmweight_core::validate::validate_kinopt(path, condition),
+        Tool::Tfopt => ptmweight_core::validate::validate_tfopt(path, condition),
+    };
+    let checks = match checks {
+        Ok(c) => c,
+        Err(RunError::Input(e)) => return error(e, t.input_code()),
+        Err(RunError::Failed(e)) => return error(e, 1),
+    };
+    for c in &checks {
+        println!("{}", c.line());
+    }
+    if ptmweight_core::validate::passed(&checks) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
+/// `kinopt entities`.
+fn entities(input1: Option<&Path>, input2: Option<&Path>, out: &Path) -> ExitCode {
+    let e = match kinopt::entities(input1, input2) {
+        Ok(e) => e,
+        Err(e) => return error(e.0, 1),
+    };
+    if let Err(err) = std::fs::write(out, e.table.csv()) {
+        return error(format!("{}: {err}", out.display()), 1);
+    }
+    for label in &e.left_out {
+        println!("left out: {label} (not one residue and position)");
+    }
+    println!(
+        "{} entities in {out}; next: ptmweave map {out} --key entity -o ids.csv",
+        e.table.rows(),
+        out = out.display()
+    );
+    ExitCode::SUCCESS
+}
+
+/// `tfopt ids-input`: of a study folder (the other files are then not read, as in TFOpt), or of the data files.
+fn ids_input(study: Option<&Path>, files: &[&Path], out: Option<PathBuf>) -> ExitCode {
+    if let Some(folder) = study {
+        let found = tfopt::study::study_root(folder)
+            .and_then(|root| Ok((root, tfopt::study::entities(folder)?)));
+        let (root, rows) = match found {
+            Ok(f) => f,
+            Err(e) => return error(e, 2),
+        };
+        let mut table = Table::new();
+        for (j, name) in tfopt::study::IDS_COLUMNS.iter().enumerate() {
+            table.set(name, Col::str(rows.iter().map(|r| r[j].clone())));
+        }
+        let out = out.unwrap_or_else(|| root.join(tfopt::study::IDS_INPUT));
+        if let Err(e) = std::fs::write(&out, table.csv()) {
+            return error(format!("{}: {e}", out.display()), 1);
+        }
+        let ids = out
+            .parent()
+            .map_or_else(PathBuf::new, Path::to_path_buf)
+            .join(tfopt::study::IDS);
+        println!(
+            "{} entities in {out}; next: ptmweave map {out} -o {}",
+            rows.len(),
+            ids.display(),
+            out = out.display()
+        );
+        return ExitCode::SUCCESS;
+    }
+    if files.is_empty() {
+        return error(
+            "name a study folder, or at least one of --input1, --input3 and --input4",
+            2,
+        );
+    }
+    let out = out.unwrap_or_else(|| "ids_input.csv".into());
+    let table = match tfopt::ids::ids_input(files) {
+        Ok(t) => t,
+        Err(e) => return error(e, 1),
+    };
+    if let Err(e) = std::fs::write(&out, table.csv()) {
+        return error(format!("{}: {e}", out.display()), 1);
+    }
+    println!(
+        "{} entities in {out}; next: ptmweave map {out} --key {} -o ids.csv",
+        table.rows(),
+        tfopt::ids::KEY,
+        out = out.display()
+    );
+    ExitCode::SUCCESS
 }
 
 fn example(t: Tool, folder: &Path, n_starts: i64, separate_files: bool) -> ExitCode {

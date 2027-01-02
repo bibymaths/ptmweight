@@ -551,9 +551,15 @@ Task 10: CLI (R37-R44; A6 checker and A13 pass), Python wheel and wasm (A5 wasm 
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
-- (open, 2027-01-02, R120) Gene symbols: TFOpt 0.4.0 replaces an accession's gene symbol with NaN when a later row
+- (resolved 2027-01-02: keep the correction; A0 gets a written known-difference rule, R120) Gene symbols: TFOpt 0.4.0 replaces an accession's gene symbol with NaN when a later row
   of the same accession has none (every ptmcurve bundle row; a sheet's site row with an empty gene cell). ptmweight
   keeps the symbol. Keep the correction (and A0 records it as a known difference) or reproduce TFOpt?
+- (resolved 2027-01-02, owner) Item 4: build `validate` and `entities`/`ids-input`, and TFOpt's 10 readout figures
+  (all four groups), drawn during a TFOpt run with the other plots, for static runs and for smooth runs at the
+  selected point. Spec text shown and approved 2027-01-02 with two changes: top-N configurable (`[plots] top_n`),
+  and the figures keep TFOpt's logic and purpose in ptmweight's own, better layout and style (no figure matching).
+  Up to 2 subagents allowed for this build. Other subcommands: not built.
+- (resolved 2027-01-02, owner) A14 refined, L1 and refined-L1 reruns with the selected-point part: not now.
 - (resolved 2026-12-29: added, ACCEPTANCE amendment 4) Gate A13 in ACCEPTANCE.
 - (resolved 2026-12-29: R45 gap trigger, ACCEPTANCE amendment 5 floor) A9 on Pinto2023 tfopt.
 - (resolved 2026-12-28: correct it, R32) TFOpt's Goodness_of_Fit labels outliers wrongly.

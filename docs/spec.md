@@ -441,6 +441,21 @@ conditions included: TFOpt `prepare`/`tfseries` and KinOpt `drive` use it; A1 ch
     `example` commands);
   - `ptmweight check-bundle <zip>`;
   - `--threads`, `--kernel`, `--no-plots`, `--no-bundle`.
+  - `ptmweight kinopt validate <config.toml>` / `ptmweight tfopt validate <config.toml>` (owner's decision
+    2027-01-02): read and check the inputs as `run` does, without fitting; print the Python tool's `validate` checks
+    in its order, with its statuses and wording (`[status ] check (count): detail`); exit 0 when no check is an
+    error, 1 otherwise;
+  - `ptmweight kinopt entities [--input1] [--input2] [-o entities.csv]` and `ptmweight tfopt ids-input [study]
+    [--input1] [--input3] [--input4] [--out]` (owner's decision 2027-01-02): the entity table for `ptmweave map`,
+    with the rows, columns and next-step line of KinOpt's `entities` and TFOpt's `ids-input`.
+- **TFOpt readout figures** (feature `plots`; owner's decision 2027-01-02): a TFOpt run with plots on also draws the
+  ten figures of TFOpt's `tfopt figures`, with their logic and purpose, from the run's own readout tables
+  (regulatory_load, target_dominant_regulators, knockout_effects, edge_contributions, fit_quality): TF regulatory
+  load ranking, breadth versus load, β bound pressure versus load, activating and suppressing components, target
+  dominance distribution, target sensitivity, knockout distribution, observed versus estimated AUC, and the TF →
+  target networks by contribution sign and by knockout sign. Layout and style are ptmweight's own (not a copy of
+  TFOpt's matplotlib figures). Ranked figures show the top `[plots] top_n` entries (default 25, at least 1). A
+  smooth run draws them at its selected point and says so in each title; `--no-plots` turns them off.
 - **Progress:** one `ProgressEvent` stream (stage, start i/n, front point i/n), shown with indicatif in the CLI and
   forwarded to Python callbacks and the wasm worker.
 - **Python** `ptmweight`: `KinOpt.from_config(path).run()`, `TFOpt.from_study(path).run()`, returning a result

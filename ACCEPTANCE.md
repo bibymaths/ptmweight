@@ -126,3 +126,10 @@ Constants: `ACCEPT_RESIDUAL = 1e-10` and the KKT tolerances come from the source
    - **A8-L1.** Reported, no pass rule (the R104 layer was designed for the L2 penalty, R105).
    The design's "dense active-set QP" check of the prox is replaced by (iii) above (same purpose, an independent
    method on the same problem).
+11. 2027-01-02, A0 TFOpt gene symbols (owner decision, R120; written before it was applied). TFOpt 0.4.0 replaces an
+    accession's gene symbol with NaN when a later row of the same accession has none (`assemble`, pandas NaN is
+    truthy); ptmweight keeps the symbol. A gene field where TFOpt has NaN and the same accession carries a symbol in
+    an earlier row is this known difference: the gate lists every such field, and every other field must match
+    exactly, as before. Measured before the amendment (`gates/results/a0_tfopt.json`, commit a9ae580): fail, 138 of
+    151 checks pass, 11 fail (all in the ptmcurve bundle cases of part 4), 2 info; with that one TFOpt line patched
+    in a scratch copy, 151 of 151.

@@ -74,6 +74,45 @@ def g16(x):
     return float(f"{x:.16G}")
 
 
+def _nan(g):
+    return isinstance(g, float) and np.isnan(g)
+
+
+def corrected_genes(folder, settings):
+    """ACCEPTANCE amendment 11 (R120): the gene symbols of TFOpt with its one NaN line corrected (``if g`` in
+    ``prepare.assemble`` skips NaN), built in this process only; TFOpt's files are not changed."""
+    import inspect
+    import types
+    import tfopt.processing.prepare as prep
+    import tfopt.processing.study as study
+    src = inspect.getsource(prep)
+    line = 'genes = {i.split("-")[0]: g for i, g in zip(entities["id"], entities["gene"]) if g}'
+    assert src.count(line) == 1, "TFOpt's assemble line moved: amendment 11 cannot be applied"
+    mod = types.ModuleType("tfopt.processing._a0_corrected_prepare")
+    mod.__package__ = "tfopt.processing"
+    sys.modules[mod.__name__] = mod  # dataclasses look their module up here
+    exec(compile(src.replace(line, line[:-1] + " and not (isinstance(g, float) and g != g)}"), prep.__file__, "exec"),
+         mod.__dict__)
+    original = study.assemble
+    study.assemble = mod.assemble
+    try:
+        fixed = prepare_study(folder, settings.get("condition"), bool(settings.get("fill_gaps", False)))
+    finally:
+        study.assemble = original
+    return fixed.genes
+
+
+known_differences = []
+
+
+def known_gene(case, where, acc, python, rust, fixed):
+    """Amendment 11: TFOpt's NaN where the accession carries a symbol in an earlier row, and ptmweight has it."""
+    if _nan(python) and isinstance(fixed.get(acc), str) and rust == fixed[acc]:
+        known_differences.append({"case": case, "field": where, "accession": acc, "tfopt": "NaN", "ptmweight": rust})
+        return rust
+    return python
+
+
 def in_memory(case, folder, settings, d, study_record=False):
     """Compare the dump with the arrays TFOpt builds for the fit (api.run's calls); with ``study_record`` also the
     study record (run_config.json ``study``)."""
@@ -122,12 +161,19 @@ def in_memory(case, folder, settings, d, study_record=False):
           bits(d["penalty_scale"]) == bits(ps), f"python {ps!r}, rust {d['penalty_scale']!r}, relative {rel:.3g}",
           info=True)
     rec = d["record"]["tf_data"]
+    fixed = corrected_genes(folder, settings)
+    got = {e["tf"]: e["gene"] for e in (*rec["tfs_with_data"], *rec["tfs_without_data"])}
     for entry in (*tf_data["tfs_with_data"], *tf_data["tfs_without_data"]):
-        entry["gene"] = prepared.genes.get(entry["tf"])
+        entry["gene"] = known_gene(case, f"tf_data gene of {entry['tf']}", entry["tf"],
+                                   prepared.genes.get(entry["tf"]), got.get(entry["tf"]), fixed)
     want = json.loads(json.dumps(tf_data))
     check(case, "tf_data record", rec == want, "" if rec == want else f"python {want}; rust {rec}")
     ents = [list(r) for r in prepared.entities.itertuples(index=False)]
-    want = [[a, b, c, None if g is None or (isinstance(g, float) and np.isnan(g)) else g] for a, b, c, g in ents]
+    want = []
+    for i, (a, b, c, g) in enumerate(ents):
+        rust = d["entities"][i][3] if i < len(d["entities"]) else None
+        g = known_gene(case, f"entities row {i} gene", c.split("-")[0], g, rust, fixed)
+        want.append([a, b, c, None if g is None or _nan(g) else g])
     diff = next(((i, w, g) for i, (w, g) in enumerate(zip(want, d["entities"])) if w != g), None)
     check(case, "entities", d["entities"] == want,
           "" if d["entities"] == want else f"{len(want)} python, {len(d['entities'])} rust; first differing: {diff}")
@@ -343,9 +389,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
 failed = [c for c in checks if not c["pass"] and not c.get("info")]
 info = [c for c in checks if c.get("info")]
-result = {"gate": "A0-tfopt", "status": "pass" if not failed else "fail", "rule": "exact equality (ACCEPTANCE A0)",
+result = {"gate": "A0-tfopt", "status": "pass" if not failed else "fail", "rule": "exact equality (ACCEPTANCE A0), except the known gene-symbol difference of amendment 11 (R120)",
           "study": str(study), "ref_run": str(ref), "checks": len(checks), "failed": failed,
-          "info_outside_rule": info, "details": checks,
+          "info_outside_rule": info, "known_differences": known_differences, "details": checks,
           "tfopt": tfopt.__version__, "numpy": np.__version__, "pandas": pd.__version__, "jax": jax.__version__,
           "not_compared": ["inputs/input1.csv, input3.csv, input4.csv and their sha256 (ptmweight writes no model "
                            "input files; their contents are compared through the arrays TFOpt reads from them)"]}

@@ -7,8 +7,9 @@
 //! layer with no time-varying direction gives the static point alone with its Warning. Writes
 //! gates/results/a14_scale_free.json.
 //!
-//! The selection rule (cv / knee, task 9d) is not built yet: the α(t), β(t) part is `not run` (amendment 7). Points
-//! failing A9 in either run are reported with their differences, not compared.
+//! The selected point is the run path's (`smooth::select::select` with the config's `weight_time_select`, default
+//! cv); its Θ is α(t), β(t) in the smooth layout, compared elementwise. Points failing A9 in either run are reported
+//! with their differences, not compared.
 #![cfg(not(target_arch = "wasm32"))]
 
 use std::path::{Path, PathBuf};
@@ -21,6 +22,7 @@ use ptmweight_core::smooth::front::{
 };
 use ptmweight_core::smooth::newton::{free_set, sensitivity};
 use ptmweight_core::smooth::objective::{SmoothObjective, Variation, Vary};
+use ptmweight_core::smooth::select::{select, SelectRule};
 use ptmweight_core::smooth::shift::solve_phi;
 use ptmweight_core::solve::solve_static;
 
@@ -117,6 +119,12 @@ struct Run {
     a9: Vec<bool>,
     /// Per point: the amendment 8 tolerances [u, v_α, v_β] and whether its curvature is certified.
     tol: Vec<([f64; 3], bool)>,
+    /// The selected point (the run path's selection): its index, its Θ, the rule used, and the CV refits of that
+    /// point that did not pass their KKT test.
+    selected: usize,
+    selected_theta: Vec<f64>,
+    select_rule: &'static str,
+    selected_refits_not_kkt: usize,
 }
 
 /// Amendment 8 (R88): a point's own first-order tolerances on u, v_α, v_β. ρ = max(SPG_PG_TOL·max(S, ‖∇Φ‖∞),
@@ -193,7 +201,23 @@ fn smooth(fit: StaticFit, wt: &ptmweight_core::config::WeightTimeConfig, s: Fron
         .iter()
         .map(|p| tolerances(&so, &front, p))
         .collect();
-    Run { front, a9, tol }
+    let sel = select(
+        &so,
+        &front,
+        SelectRule::parse(&wt.select),
+        &fit.geometry,
+        &fit.rule,
+        &sol,
+    );
+    Run {
+        selected_theta: front.points[sel.index].theta.clone(),
+        selected: sel.index,
+        select_rule: sel.rule.as_str(),
+        selected_refits_not_kkt: sel.cv.get(sel.index).map_or(0, |c| c.refits_not_kkt),
+        front,
+        a9,
+        tol,
+    }
 }
 
 fn kinopt_front(extra: &str, v: Variant, tag: &str) -> Run {
@@ -318,7 +342,7 @@ fn diff(a: f64, b: f64) -> f64 {
 
 /// The comparison of two fronts (amendment 7): the same count; max |Δλ̂| over every point; max |Δu|, |Δv| over the
 /// points passing A9 in both runs; the points failing A9 in either run, with their differences (reported, not
-/// compared); α(t), β(t) at the selected point: not run (no selection yet).
+/// compared); α(t), β(t) at each run's selected point within 1e-6 absolute, elementwise.
 fn compare(a: &Run, b: &Run) -> serde_json::Value {
     let (fa, fb) = (&a.front, &b.front);
     let same = fa.points.len() == fb.points.len();
@@ -364,14 +388,31 @@ fn compare(a: &Run, b: &Run) -> serde_json::Value {
             }
         }
     }
-    let pass = same && dl <= TOL && over_uv == 0;
+    let d_sel = if a.selected_theta.len() == b.selected_theta.len() {
+        a.selected_theta
+            .iter()
+            .zip(&b.selected_theta)
+            .fold(0.0f64, |m, (x, y)| m.max(diff(*x, *y)))
+    } else {
+        f64::INFINITY
+    };
+    let sel_pass = d_sel <= TOL;
+    let pass = same && dl <= TOL && over_uv == 0 && sel_pass;
     serde_json::json!({
         "points": [fa.points.len(), fb.points.len()], "same_number_of_points": same,
         "max_abs_lambda_hat": dl, "points_compared_u_v": compared, "max_abs_u": du, "max_abs_v": dv,
         "points_over_tol": over.len(), "points_over_tol_u_v": over_uv,
         "points_curvature_not_certified": uncertified, "over_tol": over,
         "points_failing_a9_reported": not_a9.len(), "failing_a9": not_a9,
-        "selected_point_theta": "not run (selection, task 9d)", "pass": pass,
+        "selected_point": {
+            "rule": [a.select_rule, b.select_rule], "index": [a.selected, b.selected],
+            "lambda_hat": [[fa.points[a.selected].lambda_hat_alpha, fa.points[a.selected].lambda_hat_beta],
+                           [fb.points[b.selected].lambda_hat_alpha, fb.points[b.selected].lambda_hat_beta]],
+            "cv_refits_not_kkt": [a.selected_refits_not_kkt, b.selected_refits_not_kkt],
+            "max_abs_alpha_beta": if d_sel.is_finite() { serde_json::json!(d_sel) } else { serde_json::json!("different lengths") },
+            "pass": sel_pass,
+        },
+        "pass": pass,
     })
 }
 
@@ -452,7 +493,7 @@ fn run_a14(mode: &str, file: &str) {
                 fails.push(format!("{preset} [{settings}] {}", v.name));
             }
             eprintln!(
-                "{} {} [{}]: points {}, compared {}, over tol {}, failing A9 {}, max |Δλ̂| {:e}, |Δu| {:e}, |Δv| {:e}",
+                "{} {} [{}]: points {}, compared {}, over tol {}, failing A9 {}, max |Δλ̂| {:e}, |Δu| {:e}, |Δv| {:e}, selected {} {}, |Δα,β| {}",
                 r["preset"],
                 r["variant"],
                 settings.replace('\n', " "),
@@ -462,7 +503,10 @@ fn run_a14(mode: &str, file: &str) {
                 r["points_failing_a9_reported"],
                 r["max_abs_lambda_hat"].as_f64().unwrap(),
                 r["max_abs_u"].as_f64().unwrap(),
-                r["max_abs_v"].as_f64().unwrap()
+                r["max_abs_v"].as_f64().unwrap(),
+                r["selected_point"]["rule"],
+                r["selected_point"]["index"],
+                r["selected_point"]["max_abs_alpha_beta"]
             );
             rows.push(r);
         }
@@ -510,9 +554,8 @@ fn run_a14(mode: &str, file: &str) {
                  max(1e-6, tol(run 1) + tol(run 2)) at every point passing A9 in both runs (others reported), tol \
                  the point's first-order tolerance of amendment 8 (rho ||w_c||_1, w_c = H^-1 P_N grad F_c, rho = \
                  max(SPG_PG_TOL, PG_FLOOR); 0 where the curvature is not certified); the selected point's \
-                 alpha(t), beta(t) within 1e-6 absolute: not run until selection (task 9d); a layer with no \
-                 time-varying direction gives the static point alone with its Warning",
-        "selected_point_theta": "not run",
+                 alpha(t), beta(t) (the run path's selection, weight_time_select) within 1e-6 absolute; a layer \
+                 with no time-varying direction gives the static point alone with its Warning",
         "cases": rows, "failures": fails,
     });
     let path = format!("{}/../../gates/results/{file}", env!("CARGO_MANIFEST_DIR"));

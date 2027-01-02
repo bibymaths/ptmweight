@@ -320,20 +320,37 @@ fn solve_l1(
         still = if same { still + 1 } else { 0 };
         x = f.x;
         if f.converged || total >= max_iter || still >= L1_STILL_ROUNDS {
-            // the verdict at x: SPG's test (no iteration); rounds that no longer move x end as a failed line search
+            // the verdict at x: SPG's test (no iteration)
             let mut r = smooth_solve(so, dom, &x, so.merit(lam), 0, stop, sw);
-            if r.status != SpgStatus::Converged {
-                r.status = if still >= L1_STILL_ROUNDS {
-                    SpgStatus::LineSearch
-                } else {
-                    SpgStatus::MaxIter
-                };
+            match l1_round_end(
+                r.status == SpgStatus::Converged,
+                total >= max_iter,
+                still >= L1_STILL_ROUNDS,
+            ) {
+                Some(st) => r.status = st,
+                None => continue,
             }
             r.iterations = total;
             r.evaluations += evaluations;
             r.newton_iterations = newton;
             return r;
         }
+    }
+}
+
+/// The end of an L1 round that stopped on Newton's test, the budget or `L1_STILL_ROUNDS`: the status to return
+/// from SPG's verdict at x, or `None` to go on. SPG's verdict passed: converged. Otherwise rounds that no longer move x
+/// end as a failed line search and a spent budget as the iteration limit; a Newton test that passed where SPG's does
+/// not (the inexact prox's warm start differs between them) goes on, the budget not spent.
+fn l1_round_end(spg_converged: bool, spent: bool, still: bool) -> Option<SpgStatus> {
+    if spg_converged {
+        Some(SpgStatus::Converged)
+    } else if still {
+        Some(SpgStatus::LineSearch)
+    } else if spent {
+        Some(SpgStatus::MaxIter)
+    } else {
+        None
     }
 }
 
@@ -351,5 +368,23 @@ impl SmoothObjective {
     /// The smooth solve of Φ_λ from x0 (`solve_phi`, SPG_MAXITER, the A9 stop).
     pub fn solve(&self, x0: &[f64], lam: (f64, f64), sw: &mut SmoothWorkspace) -> SpgResult {
         solve_phi(self, x0, lam, crate::smooth::spg::SPG_MAXITER, None, sw)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_newton_pass_that_spg_does_not_confirm_goes_on_while_budget_is_left() {
+        assert_eq!(l1_round_end(false, false, false), None);
+        assert_eq!(l1_round_end(true, false, false), Some(SpgStatus::Converged));
+        assert_eq!(l1_round_end(true, true, true), Some(SpgStatus::Converged));
+        assert_eq!(l1_round_end(false, true, false), Some(SpgStatus::MaxIter));
+        assert_eq!(
+            l1_round_end(false, false, true),
+            Some(SpgStatus::LineSearch)
+        );
+        assert_eq!(l1_round_end(false, true, true), Some(SpgStatus::LineSearch));
     }
 }

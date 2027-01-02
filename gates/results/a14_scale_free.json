@@ -4,8 +4,7 @@
   "variation": "l2",
   "status": "fail",
   "cpu": "AMD EPYC 7451 24-Core Processor",
-  "rule": "amendments 7, 8: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within max(1e-6, tol(run 1) + tol(run 2)) at every point passing A9 in both runs (others reported), tol the point's first-order tolerance of amendment 8 (rho ||w_c||_1, w_c = H^-1 P_N grad F_c, rho = max(SPG_PG_TOL, PG_FLOOR); 0 where the curvature is not certified); the selected point's alpha(t), beta(t) within 1e-6 absolute: not run until selection (task 9d); a layer with no time-varying direction gives the static point alone with its Warning",
-  "selected_point_theta": "not run",
+  "rule": "amendments 7, 8: same number of points; every point's lambda_hat within 1e-6 absolute; u, v within max(1e-6, tol(run 1) + tol(run 2)) at every point passing A9 in both runs (others reported), tol the point's first-order tolerance of amendment 8 (rho ||w_c||_1, w_c = H^-1 P_N grad F_c, rho = max(SPG_PG_TOL, PG_FLOOR); 0 where the curvature is not certified); the selected point's alpha(t), beta(t) (the run path's selection, weight_time_select) within 1e-6 absolute; a layer with no time-varying direction gives the static point alone with its Warning",
   "cases": [
     {
       "points": [
@@ -23,12 +22,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          0,
+          0
+        ],
+        "lambda_hat": [
+          [
+            null,
+            0.0
+          ],
+          [
+            null,
+            0.0
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 0.0,
+        "pass": true
+      },
       "pass": true,
       "preset": "kinopt",
       "settings": "",
       "variant": "minutes to hours",
-      "wall_s_info": 1.8625005369999998
+      "wall_s_info": 1.777855717
     },
     {
       "points": [
@@ -46,12 +70,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          0,
+          0
+        ],
+        "lambda_hat": [
+          [
+            null,
+            0.0
+          ],
+          [
+            null,
+            0.0
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 0.0,
+        "pass": true
+      },
       "pass": true,
       "preset": "kinopt",
       "settings": "",
       "variant": "time design x3",
-      "wall_s_info": 0.902428695
+      "wall_s_info": 0.875123327
     },
     {
       "points": [
@@ -69,12 +118,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          0,
+          0
+        ],
+        "lambda_hat": [
+          [
+            null,
+            0.0
+          ],
+          [
+            null,
+            0.0
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 1.5543122344752192e-15,
+        "pass": true
+      },
       "pass": true,
       "preset": "kinopt",
       "settings": "\nloss_type = \"base\"",
       "variant": "data x10",
-      "wall_s_info": 0.448083569
+      "wall_s_info": 0.427260521
     },
     {
       "points": [
@@ -92,12 +166,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          76,
+          76
+        ],
+        "lambda_hat": [
+          [
+            1000.0,
+            1e-6
+          ],
+          [
+            1000.0,
+            1e-6
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 0.0,
+        "pass": true
+      },
       "pass": true,
       "preset": "kinopt",
       "settings": "weight_time_vary = \"alpha_beta\"",
       "variant": "minutes to hours",
-      "wall_s_info": 83.946824105
+      "wall_s_info": 51.495827671
     },
     {
       "points": [
@@ -115,12 +214,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          76,
+          76
+        ],
+        "lambda_hat": [
+          [
+            1000.0,
+            1e-6
+          ],
+          [
+            1000.0,
+            1e-6
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 0.0,
+        "pass": true
+      },
       "pass": true,
       "preset": "kinopt",
       "settings": "weight_time_vary = \"alpha_beta\"",
       "variant": "time design x3",
-      "wall_s_info": 68.553123811
+      "wall_s_info": 26.074891354
     },
     {
       "points": [
@@ -138,12 +262,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          0,
+          0
+        ],
+        "lambda_hat": [
+          [
+            null,
+            null
+          ],
+          [
+            null,
+            null
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 1.5543122344752192e-15,
+        "pass": true
+      },
       "pass": true,
       "preset": "kinopt",
       "settings": "weight_time_vary = \"alpha_beta\"\nloss_type = \"base\"",
       "variant": "data x10",
-      "wall_s_info": 249.195162437
+      "wall_s_info": 65.778299846
     },
     {
       "points": [
@@ -161,12 +310,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          124,
+          124
+        ],
+        "lambda_hat": [
+          [
+            1e-6,
+            0.0
+          ],
+          [
+            1e-6,
+            0.0
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 0.0,
+        "pass": true
+      },
       "pass": true,
       "preset": "tfopt",
       "settings": "",
       "variant": "minutes to hours",
-      "wall_s_info": 24.084534204
+      "wall_s_info": 4.363012158
     },
     {
       "points": [
@@ -184,12 +358,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          124,
+          124
+        ],
+        "lambda_hat": [
+          [
+            1e-6,
+            0.0
+          ],
+          [
+            1e-6,
+            0.0
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 2.549529476425505e-10,
+        "pass": true
+      },
       "pass": true,
       "preset": "tfopt",
       "settings": "",
       "variant": "time design x3",
-      "wall_s_info": 13.758883715
+      "wall_s_info": 2.42698703
     },
     {
       "points": [
@@ -3131,12 +3330,37 @@
       ],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          0,
+          0
+        ],
+        "lambda_hat": [
+          [
+            null,
+            0.0
+          ],
+          [
+            null,
+            0.0
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 4.406265194600856e-6,
+        "pass": false
+      },
       "pass": false,
       "preset": "tfopt",
       "settings": "\nloss_type = 0\nprediction_transform = \"none\"",
       "variant": "data x10",
-      "wall_s_info": 37.014941535
+      "wall_s_info": 8.22005442
     },
     {
       "points": [
@@ -3154,12 +3378,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          148,
+          148
+        ],
+        "lambda_hat": [
+          [
+            100.0,
+            1.5399265260594928e-6
+          ],
+          [
+            100.0,
+            1.5399265260594928e-6
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          2,
+          2
+        ],
+        "max_abs_alpha_beta": 0.0,
+        "pass": true
+      },
       "pass": true,
       "preset": "tfopt",
       "settings": "weight_time_vary = \"alpha_beta\"",
       "variant": "minutes to hours",
-      "wall_s_info": 1935.065924116
+      "wall_s_info": 806.507987568
     },
     {
       "points": [
@@ -4807,12 +5056,37 @@
           ]
         }
       ],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          148,
+          72
+        ],
+        "lambda_hat": [
+          [
+            100.0,
+            1.5399265260594928e-6
+          ],
+          [
+            1000.0,
+            2.3713737056616565e-6
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          2,
+          1
+        ],
+        "max_abs_alpha_beta": 0.09694240191018155,
+        "pass": false
+      },
       "pass": false,
       "preset": "tfopt",
       "settings": "weight_time_vary = \"alpha_beta\"",
       "variant": "time design x3",
-      "wall_s_info": 950.684637444
+      "wall_s_info": 404.561612488
     },
     {
       "points": [
@@ -4830,12 +5104,37 @@
       "over_tol": [],
       "points_failing_a9_reported": 0,
       "failing_a9": [],
-      "selected_point_theta": "not run (selection, task 9d)",
+      "selected_point": {
+        "rule": [
+          "cv",
+          "cv"
+        ],
+        "index": [
+          24,
+          24
+        ],
+        "lambda_hat": [
+          [
+            1000.0,
+            5.623413251903492
+          ],
+          [
+            1000.0,
+            5.623413251903492
+          ]
+        ],
+        "cv_refits_not_kkt": [
+          0,
+          0
+        ],
+        "max_abs_alpha_beta": 6.032008348366702e-8,
+        "pass": true
+      },
       "pass": false,
       "preset": "tfopt",
       "settings": "weight_time_vary = \"alpha_beta\"\nloss_type = 0\nprediction_transform = \"none\"",
       "variant": "data x10",
-      "wall_s_info": 691.498914777
+      "wall_s_info": 703.423257518
     },
     {
       "preset": "kinopt",

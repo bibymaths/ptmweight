@@ -47,6 +47,11 @@ jobs:
           target: ${{ matrix.target }}
           args: --release --out dist
           manylinux: auto
+      # The runner's own rustup fails to add rust-toolchain.toml's components (cargo-fmt conflict, v0.1.0 run 1).
+      - if: matrix.os == 'ubuntu-latest' && matrix.target == 'x86_64'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
       - name: test the wheel (native x86_64 Linux)
         if: matrix.os == 'ubuntu-latest' && matrix.target == 'x86_64'
         run: |

@@ -141,7 +141,12 @@ pub fn beta_panels(d: &SmoothPlotData) -> Vec<Panel> {
     let mut out: Vec<Panel> = Vec::new();
     for b in &d.selected.beta {
         let line = Line {
-            name: b.component.clone(),
+            // TFOpt's protein series has no site name
+            name: if b.component.is_empty() {
+                "(protein)".into()
+            } else {
+                b.component.clone()
+            },
             values: b.beta.clone(),
             lo: b.lo.clone(),
             hi: b.hi.clone(),

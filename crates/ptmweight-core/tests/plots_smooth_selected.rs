@@ -106,6 +106,10 @@ fn beta_panels_are_one_per_regulator() {
     assert_eq!(p[0].lines.len(), 2);
     assert_eq!(p[0].lines[1].name, "S2");
     assert_eq!(p[0].lines[1].reference, None);
+    // TFOpt's protein series has no site name
+    let mut d = data();
+    d.selected.beta[0].component = String::new();
+    assert_eq!(beta_panels(&d)[0].lines[0].name, "(protein)");
 }
 
 #[test]

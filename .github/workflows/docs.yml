@@ -24,7 +24,7 @@ jobs:
       - run: cargo doc --no-deps -p ptmweight-core --all-features
         env:
           RUSTDOCFLAGS: -D warnings
-      - run: cp -r target/doc site/rust
+      - run: cp -r target/doc/. site/rust/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

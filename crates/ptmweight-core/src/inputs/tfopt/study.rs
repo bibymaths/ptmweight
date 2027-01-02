@@ -24,11 +24,14 @@ const DATA: &str = "data.xlsx";
 const NETWORK: &str = "network";
 const MECHANISM: &str = "mechanism.toml";
 const CONFIG: &str = "config.toml";
-const IDS_INPUT: &str = "ids_input.csv";
-const IDS: &str = "ids.csv";
+/// The study's entity table, the input of `ptmweave map` (`IDS_INPUT`).
+pub const IDS_INPUT: &str = "ids_input.csv";
+/// `ptmweave map`'s answer for it (`IDS`).
+pub const IDS: &str = "ids.csv";
 const SETTINGS: &str = "tfopt.toml";
 const REFERENCE: &str = "network_reference.json";
-const IDS_COLUMNS: [&str; 5] = ["protein", "gene", "residue", "position", "ptm"];
+/// The columns of `IDS_INPUT`.
+pub const IDS_COLUMNS: [&str; 5] = ["protein", "gene", "residue", "position", "ptm"];
 /// Layers of a study, whether their rows are sites, and the model's table they go to.
 const LAYERS: [(&str, bool, &str); 3] = [
     ("mrna", false, "input3"),
@@ -881,6 +884,19 @@ fn rows(l: &Layout, layer: &str) -> Result<LayerRows, String> {
             .push(tcols.iter().map(|&c| r[c].clone()).collect());
     }
     Ok(out)
+}
+
+/// `entities(path)` (`tfopt ids-input STUDY`): the entities of a study's sheet rows without a `ptm_id`, sorted, as
+/// rows of `IDS_COLUMNS` (ids_input.csv, the input of `ptmweave map`).
+pub fn entities(path: &Path) -> Result<Vec<Vec<String>>, String> {
+    let l = layout(&study_root(path)?)?;
+    let mut all: HashMap<String, LayerRows> = HashMap::new();
+    for (layer, src) in &l.layers {
+        if matches!(src, Source::Sheet { .. }) {
+            all.insert(layer.clone(), rows(&l, layer)?);
+        }
+    }
+    Ok(entities_of(&l, &all))
 }
 
 /// `_entities`: the entities of the rows without a `ptm_id` (the input of `ptmweave map`), sorted.

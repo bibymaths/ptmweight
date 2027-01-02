@@ -13,6 +13,9 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
   in ptmweight's own layout; `[plots] top_n` (default 25) sets how many entries the ranked figures show. A smooth
   run does not draw them yet.
 - Gate A14 checks the selected point's α(t), β(t) (the run path's selection) within 1e-6 absolute.
+- `ptmweight kinopt validate`, `ptmweight tfopt validate`, `ptmweight kinopt entities` and `ptmweight tfopt
+  ids-input`, with the checks, tables, printed lines and exit codes of KinOpt's and TFOpt's commands (gate A0
+  validate).
 
 ### Fixed
 

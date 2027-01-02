@@ -60,7 +60,7 @@ pub fn format_time(t: f64) -> String {
 
 /// `check_header`: refuse a CSV whose header names a column twice (cells stripped, BOM ignored).
 pub fn check_header(path: &Path) -> Result<(), String> {
-    let text = crate::vfs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = crate::vfs::read_to_string(path).map_err(|e| crate::vfs::py_os_error(&e, path))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let mut rdr = csv::ReaderBuilder::new()
         .has_headers(false)

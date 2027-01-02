@@ -132,6 +132,20 @@ pub fn read(p: impl AsRef<Path>) -> io::Result<Vec<u8>> {
     }
 }
 
+/// An error of reading `path` as Python's `str(OSError)` words it (`[Errno 2] No such file or directory: 'p'`), which
+/// the tools' messages quote; an error that is not the system's keeps its own text.
+pub fn py_os_error(e: &io::Error, path: &Path) -> String {
+    let errno = match e.raw_os_error() {
+        Some(n) => n,
+        None if e.kind() == io::ErrorKind::NotFound => 2,
+        None => return e.to_string(),
+    };
+    let text = io::Error::from_raw_os_error(errno).to_string();
+    let reason = text.split(" (os error ").next().unwrap_or(&text);
+    let path = crate::inputs::tfopt::py::repr_str(&path.display().to_string());
+    format!("[Errno {errno}] {reason}: {path}")
+}
+
 /// Read a UTF-8 file (the tree, or the disk).
 pub fn read_to_string(p: impl AsRef<Path>) -> io::Result<String> {
     let p = p.as_ref();

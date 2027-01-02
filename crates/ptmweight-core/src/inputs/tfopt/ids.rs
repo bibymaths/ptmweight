@@ -397,3 +397,68 @@ pub fn resolve(
         reason: String::new(),
     })
 }
+
+/// The key column `tfopt ids-input` writes (`KEY`).
+pub const KEY: &str = "key";
+
+/// `ids_input(*tables)`: the entity table for `ptmweave map --key key` of input1 (`GeneID`, `Psite`), input3
+/// (`GeneID`) and legacy input4 (`Source`, `Target`) files, read as `pd.read_csv(path, dtype=str)` (pandas' NA
+/// strings are missing: a missing name is `nan`, a missing Psite empty). Columns `key, protein, residue, position,
+/// ptm`; one row per entity, first appearance first; rows whose Psite is not S_/T_/Y_<position> are not listed.
+pub fn ids_input(paths: &[&Path]) -> Result<crate::out::table::Table, String> {
+    use crate::out::table::{Col, Table};
+    let na = |s: &str| super::prepare::NA_STRINGS.contains(&s);
+    let name = |s: &str| if na(s) { "nan".to_string() } else { s.to_string() };
+    let mut rows: Vec<[String; 5]> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for path in paths {
+        let (header, records) = read_text_csv(path)?;
+        let col = |c: &str| header.iter().position(|h| h == c);
+        let pairs: Vec<(String, String)> = if let Some(g) = col("GeneID") {
+            let p = col("Psite");
+            records
+                .iter()
+                .map(|r| {
+                    let psite = p.map_or(String::new(), |p| {
+                        if na(&r[p]) {
+                            String::new()
+                        } else {
+                            r[p].clone()
+                        }
+                    });
+                    (name(&r[g]), psite)
+                })
+                .collect()
+        } else {
+            let mut v = Vec::new();
+            for c in ["Source", "Target"] {
+                let j = col(c).ok_or_else(|| {
+                    format!("{}: no column GeneID, and no column {c}", path.display())
+                })?;
+                v.extend(records.iter().map(|r| (name(&r[j]), String::new())));
+            }
+            v
+        };
+        for (gene, psite) in pairs {
+            let (gene, psite) = (gene.trim().to_string(), psite.trim().to_string());
+            let m = psite_parts(&psite);
+            if !psite.is_empty() && m.is_none() {
+                continue;
+            }
+            let key = entity_key(&gene, &psite);
+            if !seen.insert(key.clone()) {
+                continue;
+            }
+            let (residue, position, ptm) = match m {
+                Some((r, n)) => (r.to_string(), n.to_string(), "phospho".to_string()),
+                None => (String::new(), String::new(), String::new()),
+            };
+            rows.push([key, gene, residue, position, ptm]);
+        }
+    }
+    let mut table = Table::new();
+    for (j, c) in [KEY, "protein", "residue", "position", "ptm"].iter().enumerate() {
+        table.set(c, Col::str(rows.iter().map(|r| r[j].clone())));
+    }
+    Ok(table)
+}

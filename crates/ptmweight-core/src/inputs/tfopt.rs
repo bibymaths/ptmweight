@@ -22,8 +22,10 @@ pub mod py;
 pub mod series;
 pub mod study;
 pub mod timecols;
+mod validate;
 
 pub use prepare::{Entity, Gap, Prepared, Unresolved};
+pub use validate::validate;
 
 /// An input that cannot be read as declared. The text is the Python tool's.
 #[derive(Debug, Clone, PartialEq)]
@@ -138,6 +140,12 @@ const FILE_SETTINGS: [&str; 7] = [
 /// Read the separate files of `cfg.inputs` (paths relative to `base_dir`, as `[paths] data_dir` of a TFOpt
 /// config.toml), or the study folder its `study` key names.
 pub fn read_files(cfg: &TfoptConfig, base_dir: &Path) -> Result<TfoptInputs, InputError> {
+    from_prepared(prepare_files(cfg, base_dir)?, cfg)
+}
+
+/// The tables of `cfg.inputs` (`_prepare`): the study folder its `study` key names (`prepare_study`), or its
+/// separate files (`prepare_inputs`), relative to `base_dir`.
+fn prepare_files(cfg: &TfoptConfig, base_dir: &Path) -> Result<Prepared, InputError> {
     let t = &cfg.inputs;
     let text = |k: &str| t.get(k).map(|v| py::Val::from_toml(v).py_str());
     if let Some(study) = text("study") {
@@ -152,7 +160,12 @@ pub fn read_files(cfg: &TfoptConfig, base_dir: &Path) -> Result<TfoptInputs, Inp
                 also.join(", ")
             )));
         }
-        return read_study(&base_dir.join(study), text("condition").as_deref(), cfg);
+        return study::prepare_study(
+            &base_dir.join(study),
+            text("condition").as_deref(),
+            cfg.fill_gaps,
+        )
+        .map_err(InputError);
     }
     if t.contains_key("condition") {
         return Err(InputError(
@@ -172,7 +185,7 @@ pub fn read_files(cfg: &TfoptConfig, base_dir: &Path) -> Result<TfoptInputs, Inp
     let path = |k: &str, default: &str| base_dir.join(text(k).unwrap_or_else(|| default.into()));
     let network = path("network", "");
     let ids = text("ids").map(|s| base_dir.join(s));
-    let p = prepare::prepare_inputs(
+    prepare::prepare_inputs(
         &path("input1", "input1.csv"),
         &path("input3", "input3.csv"),
         Some(&network),
@@ -181,12 +194,12 @@ pub fn read_files(cfg: &TfoptConfig, base_dir: &Path) -> Result<TfoptInputs, Inp
         t.get("value_type"),
         t.get("baseline"),
         cfg.fill_gaps,
-    )?;
-    from_prepared(p, cfg)
+    )
+    .map_err(InputError)
 }
 
 /// `_grid_errors`: how the configured grids differ from the times the files name.
-fn grid_errors(p: &Prepared, cfg: &TfoptConfig) -> Vec<String> {
+pub(crate) fn grid_errors(p: &Prepared, cfg: &TfoptConfig) -> Vec<String> {
     let mut out = Vec::new();
     for (name, grid, times) in [
         ("input1", &cfg.ms_time_points, &p.ms_time_points),

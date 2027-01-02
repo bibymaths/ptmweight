@@ -18,6 +18,7 @@ mod bundle;
 mod drive;
 mod frame;
 mod ids;
+mod legacy;
 mod network;
 mod prepare;
 mod prior;
@@ -25,14 +26,17 @@ mod scale;
 mod study;
 pub(crate) mod text;
 mod timecols;
+mod validate;
 mod values;
 
 pub use drive::np_interp;
 pub use ids::{parse_id, parse_psite, site_id};
+pub use legacy::{entities, Entities};
 pub use prepare::DroppedEdge;
 pub use study::resolve;
 pub use text::{fmt_g, py_json_dumps, py_json_dumps_sorted};
 pub use timecols::{format_time, parse_time_header, time_columns};
+pub use validate::{study_unreadable, validate_files, validate_study};
 
 use ids::read_text_table;
 use prepare::{prepare_inputs, Declared, Prepared};
@@ -150,9 +154,12 @@ fn missing_input(cfg: &KinoptConfig, key: &str) -> Option<String> {
     }
 }
 
-/// Read the separate files of `[kinopt]` (`input1`, `network`, `ids`, `time_unit`, `value_type`, `baseline`);
-/// relative paths are taken from `base_dir` (KinOpt's `[paths] data_dir`).
-pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, InputError> {
+/// The files of `[kinopt]` (`input1`, `network`, `ids`) taken from `base_dir`, and `prepare_inputs` on them: what
+/// `read_files` fits and `validate` checks.
+fn prepare_files(
+    cfg: &KinoptConfig,
+    base_dir: &Path,
+) -> Result<(Prepared, [PathBuf; 3]), InputError> {
     let path = |key: &str, default: &str| {
         base_dir.join(missing_input(cfg, key).unwrap_or_else(|| default.into()))
     };
@@ -183,10 +190,6 @@ pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, I
             repr: text::py_toml_repr(v),
         },
     };
-    let mut inputs_used = Vec::new();
-    for (name, p) in [("input1", &input1), ("ids", &ids)] {
-        inputs_used.push((name.to_string(), p.clone()));
-    }
     let t1 = read_text_table(&input1, "input1")?;
     let tid = read_text_table(&ids, "ids")?;
     let d = Declared {
@@ -198,6 +201,17 @@ pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, I
         drive: None,
     };
     let prepared = prepare_inputs(&t1, &network, &tid, &d)?;
+    Ok((prepared, [input1, network, ids]))
+}
+
+/// Read the separate files of `[kinopt]` (`input1`, `network`, `ids`, `time_unit`, `value_type`, `baseline`);
+/// relative paths are taken from `base_dir` (KinOpt's `[paths] data_dir`).
+pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, InputError> {
+    let (prepared, [input1, network, ids]) = prepare_files(cfg, base_dir)?;
+    let mut inputs_used = Vec::new();
+    for (name, p) in [("input1", &input1), ("ids", &ids)] {
+        inputs_used.push((name.to_string(), p.clone()));
+    }
     for (name, p) in &prepared.network.files {
         inputs_used.push((format!("network_{name}"), p.clone()));
     }
@@ -232,14 +246,8 @@ pub fn read_files(cfg: &KinoptConfig, base_dir: &Path) -> Result<KinoptInputs, I
     )
 }
 
-/// Read a PhosKinTime study folder (or its config.toml); `condition` is needed when the data have several.
-/// A relative `alpha_prior` is taken from `<study>/data`, as KinOpt reads a study's `kinopt.toml`.
-pub fn read_study(
-    folder: &Path,
-    condition: Option<&str>,
-    cfg: &KinoptConfig,
-) -> Result<KinoptInputs, InputError> {
-    let st = study::read_study(folder, condition)?;
+/// `prepare_inputs` on a study's tables (minutes, linear fold changes, its declared drive).
+fn prepare_study(st: &study::Study, cfg: &KinoptConfig) -> Result<Prepared, InputError> {
     let d = Declared {
         time_unit: "min",
         value_type: "linear_fc",
@@ -248,7 +256,18 @@ pub fn read_study(
         fallback: &cfg.kinase_data_fallback,
         drive: st.drive.as_ref(),
     };
-    let prepared = prepare_inputs(&st.input1, &st.network, &st.ids, &d)?;
+    prepare_inputs(&st.input1, &st.network, &st.ids, &d)
+}
+
+/// Read a PhosKinTime study folder (or its config.toml); `condition` is needed when the data have several.
+/// A relative `alpha_prior` is taken from `<study>/data`, as KinOpt reads a study's `kinopt.toml`.
+pub fn read_study(
+    folder: &Path,
+    condition: Option<&str>,
+    cfg: &KinoptConfig,
+) -> Result<KinoptInputs, InputError> {
+    let st = study::read_study(folder, condition)?;
+    let prepared = prepare_study(&st, cfg)?;
     let mut record = Map::new();
     // the files read: the study's own (as its record names them), then the network's
     let mut files = Vec::new();

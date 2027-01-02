@@ -78,5 +78,6 @@ pub mod run;
 pub mod smooth;
 pub mod solve;
 pub mod synthetic;
+pub mod validate;
 pub mod vfs;
 pub mod warning;

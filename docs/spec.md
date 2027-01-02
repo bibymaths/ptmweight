@@ -364,6 +364,28 @@ UMAP (`raso-pca`, `raso-tsne`, `raso-umap`, without rayon, seeded with 0), next 
 - `<target>_alpha_path_pca`: per target with two or more edges, its α vector at each time on its first two
   principal components, a time-ordered path, the static α marked (PCA only: about T points per target).
 
+**Direct smooth figures (feature `plots`; owner's decision 2027-01-02):** next to the embeddings, both presets,
+drawn from the smooth output tables; ptmweight's own layout and style; `[plots] top_n` caps ranked figures:
+
+- `smooth_front_tradeoff`: 1-D front: F_fit against the roughness (F_α, or F_β when only β varies), one point per
+  front point, the selected and static points marked; 2-D front: the points on λ̂_α × λ̂_β (log scale, λ = ∞ at the
+  edge), coloured by F_fit;
+- `smooth_selection`: `cv_score` against λ̂ with the selected point marked and the rule (`select`) in the title; a
+  2-D front: a heat map of `cv_score` over the λ grid; no cross-validation gives "no data";
+- `smooth_front_variation`: per front point the number of edges whose α(t) varies and their total variation, against
+  λ̂, the selected point marked;
+- `<target>_alpha_t`: per target, a panel with one line per regulator's α(t) at the selected point, its band
+  shaded, the static α dashed (small multiples over targets in `smooth_alpha_t_panels`);
+- `smooth_alpha_t_heatmap`: edges (grouped by target) × time, colour α(t) − static α on a diverging scale;
+- `smooth_beta_t`: per regulator component its β(t) at the selected point, with the β bounds shaded;
+- `smooth_top_varying_edges`: the top_n edges by total variation of α(t);
+- `<target>_smooth_fit`: per target the observed series and the static and selected estimates over time;
+- `smooth_fit_gain`: the top_n targets by fit-error drop from static to selected;
+- `smooth_obs_vs_est`: observed against estimated for the static and selected fits, in two colours, with y = x.
+
+A TFOpt smooth run also draws the ten TFOpt readout figures (§9) from the static fit (λ = ∞), each titled "static
+fit (λ = ∞)": readout tables at the selected point are not defined.
+
 Data that do not vary (max − min ≤ 1e-9·max(1, max|v|) in every column) give the figure "no variation"; too few
 rows (PCA 3, t-SNE and UMAP 5) or a failed embedding give "no data". KinOpt targets are labelled `<gene>_<psite>`
 and filed by `organize_output_files`; TFOpt's are flat.
@@ -455,7 +477,8 @@ conditions included: TFOpt `prepare`/`tfseries` and KinOpt `drive` use it; A1 ch
   dominance distribution, target sensitivity, knockout distribution, observed versus estimated AUC, and the TF →
   target networks by contribution sign and by knockout sign. Layout and style are ptmweight's own (not a copy of
   TFOpt's matplotlib figures). Ranked figures show the top `[plots] top_n` entries (default 25, at least 1). A
-  smooth run draws them at its selected point and says so in each title; `--no-plots` turns them off.
+  smooth run draws them from its static fit (λ = ∞) and says so in each title (owner 2027-01-02: readout tables at
+  the selected point are not defined); `--no-plots` turns them off.
 - **Progress:** one `ProgressEvent` stream (stage, start i/n, front point i/n), shown with indicatif in the CLI and
   forwarded to Python callbacks and the wasm worker.
 - **Python** `ptmweight`: `KinOpt.from_config(path).run()`, `TFOpt.from_study(path).run()`, returning a result

@@ -551,6 +551,10 @@ Task 10: CLI (R37-R44; A6 checker and A13 pass), Python wheel and wasm (A5 wasm 
    TFOpt's name (`tf_data_fallback`). The source wins: ptmweight uses `drop_sites` for kinopt.
 
 ## Open questions for the owner
+- (resolved 2027-01-02, owner) Smooth figures: the coordinator's earlier statement that readout tables exist at the
+  selected point was wrong (they are static only). Owner chose: the 10 readout figures from the static fit, labelled;
+  and direct smooth figures (front trade-off, selection curve, variation along front, keep embeddings; α(t) panels,
+  edge × time heat map, β(t) with bounds, top-N varying edges; per-target fit lines, fit gain, both-fit scatter).
 - (resolved 2027-01-02: widened, amendment 11) A0 tfopt under amendment 11: 150 of 151. The one left: a TF with no gene symbol in any
   row (its protein row from a bundle), where TFOpt's tf_data record has NaN and ptmweight null. Amendment 11 covers
   only a symbol from an earlier row. Widen it to "TFOpt NaN, ptmweight null, no symbol in any row"?

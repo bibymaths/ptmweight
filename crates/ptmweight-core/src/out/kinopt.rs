@@ -943,7 +943,8 @@ pub fn write_smooth_plots(
         .zip(&sheets.psite)
         .map(|(g, p)| format!("{g}_{p}"))
         .collect();
-    let data = crate::out::smooth::plot_data(sf, fit, labels, sheets.a_kinase.clone());
+    let data =
+        crate::out::smooth::plot_data(sf, fit, labels, sheets.a_kinase.clone(), cfg.plot.top_n);
     let path = crate::plots::kinopt::figure_path(cfg, &sheets);
     crate::out::write_files(
         dir,

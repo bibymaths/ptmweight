@@ -55,6 +55,8 @@ pub struct SmoothPlotData {
     pub two_d: bool,
     /// The embeddings' seed (0).
     pub seed: u64,
+    /// What the selected-point figures draw besides (`plots::smooth_selected`).
+    pub selected: super::smooth_selected::Selected,
 }
 
 /// An embedding method.
@@ -471,7 +473,7 @@ pub fn smooth_plots(
     path: &dyn Fn(&str) -> String,
     fmts: &[PlotFormat],
 ) -> Result<PlotSet> {
-    let mut set = PlotSet::default();
+    let mut set = super::smooth_selected::selected_plots(d, path, fmts)?;
     for m in METHODS {
         set.extend(edge_trajectories(
             &path(&format!("smooth_edge_trajectories_{}", m.name())),

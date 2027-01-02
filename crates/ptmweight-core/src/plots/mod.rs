@@ -17,6 +17,7 @@
 pub mod common;
 pub mod kinopt;
 pub mod smooth;
+pub mod smooth_selected;
 pub mod style;
 pub mod tfopt;
 pub mod tfopt_readout;

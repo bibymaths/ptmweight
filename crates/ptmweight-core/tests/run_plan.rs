@@ -208,3 +208,31 @@ fn tfopt_plots_table_next_to_tfopt() {
     assert_eq!(p.settings["loss_type"], Value::Integer(0));
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+/// `[plots]` is read from a KinOpt config.toml and from a study's kinopt.toml too (spec §9, direct smooth figures).
+#[test]
+fn kinopt_plots_table_next_to_kinopt() {
+    let d = tmp("kp");
+    let cfg = d.join("config.toml");
+    let kin = "[kinopt]\nnetwork = \"n\"\ntime_unit = \"min\"\nvalue_type = \"linear_fc\"\n";
+    write(&cfg, &format!("{kin}[plots]\ntop_n = 7\n"));
+    let p = kinopt_plan(&cfg, None).unwrap();
+    assert_eq!(p.plots["top_n"], Value::Integer(7));
+    assert!(!p.settings.contains_key("top_n"));
+    write(&cfg, kin);
+    assert!(kinopt_plan(&cfg, None).unwrap().plots.is_empty());
+    write(&cfg, &format!("plots = 3\n{kin}"));
+    assert_eq!(
+        input_error(kinopt_plan(&cfg, None)),
+        format!("{}: [plots] must be a table", cfg.display())
+    );
+    let study = d.join("study");
+    write(
+        &study.join("kinopt.toml"),
+        "[kinopt]\nn_starts = 2\n[plots]\ntop_n = 3\n",
+    );
+    let p = kinopt_plan(&study, None).unwrap();
+    assert_eq!(p.plots["top_n"], Value::Integer(3));
+    assert_eq!(p.settings["n_starts"], Value::Integer(2));
+    std::fs::remove_dir_all(&d).unwrap();
+}

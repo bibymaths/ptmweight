@@ -47,6 +47,7 @@ fn data() -> SmoothPlotData {
         front_selected: 5,
         two_d: false,
         seed: 0,
+        selected: Default::default(),
     }
 }
 

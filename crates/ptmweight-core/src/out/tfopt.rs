@@ -890,7 +890,8 @@ pub fn write_results(
                 }
             };
             let labels = l.targets.clone();
-            let data = crate::out::smooth::plot_data(sf, fit, labels, col("Alpha Values", "TF"));
+            let regulators = col("Alpha Values", "TF");
+            let data = crate::out::smooth::plot_data(sf, fit, labels, regulators, cfg.plot.top_n);
             let files =
                 crate::plots::smooth::smooth_plots(&data, &|n: &str| n.to_string(), &fmts)?.files;
             crate::out::write_files(dir, files)?;

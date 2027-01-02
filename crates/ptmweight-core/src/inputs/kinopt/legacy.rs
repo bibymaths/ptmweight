@@ -51,8 +51,8 @@ fn pairs_of(t: &TextTable) -> impl Iterator<Item = (String, String)> + '_ {
 
 /// `write_entities(out, input1, input2)`: the entity table of input1, input2 or both.
 pub fn entities(input1: Option<&Path>, input2: Option<&Path>) -> Result<Entities, InputError> {
-    let (mut pairs, mut seen): (Vec<(String, String)>, HashSet<(String, String)>) =
-        (Vec::new(), HashSet::new());
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut push = |pair: (String, String)| {
         if seen.insert(pair.clone()) {
             pairs.push(pair);

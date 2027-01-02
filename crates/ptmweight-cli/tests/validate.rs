@@ -119,9 +119,24 @@ fn tfopt_validate_of_both_examples_and_of_a_broken_copy() {
     let (code, out, _) = got(&d, &["tfopt", "validate", "f/config.toml"]);
     assert_eq!(code, 1);
     assert!(out.starts_with("[error  ] inputs (1): "), "{out}");
+    // TFOpt's `validate` ends with exit 1 on a config.toml that does not exist, 2 on one it refuses
     let (code, out, err) = got(&d, &["tfopt", "validate", "nothing.toml"]);
-    assert_eq!((code, out.as_str()), (2, ""));
+    assert_eq!((code, out.as_str()), (1, ""));
     assert!(err.starts_with("error: "), "{err}");
+    // a file that cannot be read is worded as the Python tool words it
+    std::fs::remove_file(d.join("f/data/input3.csv")).unwrap();
+    let (code, out, _) = got(&d, &["tfopt", "validate", "f/config.toml"]);
+    let file = d.canonicalize().unwrap().join("f/data/input3.csv");
+    assert_eq!(
+        (code, out),
+        (
+            1,
+            format!(
+                "[error  ] inputs (1): [Errno 2] No such file or directory: '{}'\n",
+                file.display()
+            )
+        )
+    );
 }
 
 #[test]

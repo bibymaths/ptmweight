@@ -10,6 +10,9 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - TFOpt study folders read a layer from a ptmcurve bundle (`[[observables]] bundle = "<folder>"`, formats 2 and 3),
   as TFOpt 0.4.0 does (gate A0 part 4).
 - Gate A14 checks the selected point's α(t), β(t) (the run path's selection) within 1e-6 absolute.
+- `ptmweight kinopt validate`, `ptmweight tfopt validate`, `ptmweight kinopt entities` and `ptmweight tfopt
+  ids-input`, with the checks, tables, printed lines and exit codes of KinOpt's and TFOpt's commands (gate A0
+  validate).
 
 ### Fixed
 

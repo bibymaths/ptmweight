@@ -180,7 +180,7 @@ pub struct IdRec {
 
 /// A CSV read as pandas `read_csv(dtype=str, keep_default_na=False)` does: (header, rows of text).
 pub fn read_text_csv(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
-    let text = crate::vfs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = crate::vfs::read_to_string(path).map_err(|e| crate::vfs::py_os_error(&e, path))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let mut rdr = csv::ReaderBuilder::new()
         .has_headers(true)

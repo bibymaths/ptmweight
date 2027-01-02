@@ -220,6 +220,8 @@ fn validate(t: Tool, path: &Path, condition: Option<&str>) -> ExitCode {
     };
     let checks = match checks {
         Ok(c) => c,
+        // a path that does not exist: a failed check for both tools (TFOpt's `validate` ends with exit 1 there)
+        Err(RunError::Input(e)) if !path.exists() => return error(e, 1),
         Err(RunError::Input(e)) => return error(e, t.input_code()),
         Err(RunError::Failed(e)) => return error(e, 1),
     };

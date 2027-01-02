@@ -174,7 +174,7 @@ pub fn read_csv_records(path: &Path) -> Result<Vec<Vec<String>>, String> {
     let mut rdr = csv::ReaderBuilder::new()
         .has_headers(false)
         .flexible(true)
-        .from_reader(crate::vfs::open(path).map_err(|e| e.to_string())?);
+        .from_reader(crate::vfs::open(path).map_err(|e| crate::vfs::py_os_error(&e, path))?);
     let mut out = Vec::new();
     for rec in rdr.records() {
         let rec = rec.map_err(|e| e.to_string())?;

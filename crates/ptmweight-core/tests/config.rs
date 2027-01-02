@@ -1,8 +1,8 @@
 //! Task 1: settings of both presets, their defaults (`RunConfig` of kinopt 0.14.0 / tfopt 0.4.0) and validation
 //! messages (the Python `ValueError` texts), and the refusals of spec §0.
 use ptmweight_core::config::{
-    FitMode, InitStrategy, KinoptConfig, KinoptLoss, TfoptConfig, TfoptLoss, Transform,
-    WeightTimeConfig,
+    FitMode, InitStrategy, KinoptConfig, KinoptLoss, PlotSettings, TfoptConfig, TfoptLoss,
+    Transform, WeightTimeConfig,
 };
 
 fn kin(src: &str) -> Result<KinoptConfig, String> {
@@ -252,4 +252,35 @@ fn smooth_settings_and_refusals() {
         kin("weight_time_mode = 'ode'").unwrap_err(),
         "weight_time_mode 'ode' is not supported; choose from static, smooth"
     );
+}
+
+fn plot_settings(src: &str) -> Result<(PlotSettings, Vec<String>), String> {
+    PlotSettings::from_toml_table(&src.parse::<toml::Table>().unwrap())
+        .map(|(c, w)| (c, w.into_iter().map(|w| w.message).collect()))
+        .map_err(|e| e.to_string())
+}
+
+/// `[plots] top_n` (spec §9, TFOpt readout figures): default 25, an integer of at least 1, else refused.
+#[test]
+fn plots_top_n_default_valid_and_refused() {
+    assert_eq!(tf("").unwrap().plot, PlotSettings { top_n: 25 });
+    assert_eq!(plot_settings("").unwrap(), (PlotSettings { top_n: 25 }, vec![]));
+    assert_eq!(plot_settings("top_n = 1").unwrap().0.top_n, 1);
+    assert_eq!(plot_settings("top_n = 60").unwrap().0.top_n, 60);
+    for (src, got) in [
+        ("top_n = 0", "0"),
+        ("top_n = -3", "-3"),
+        ("top_n = 2.5", "2.5"),
+        ("top_n = 10.0", "10.0"),
+        ("top_n = '10'", "'10'"),
+        ("top_n = true", "True"),
+    ] {
+        assert_eq!(
+            plot_settings(src).unwrap_err(),
+            format!("[plots] top_n must be an integer of at least 1, got {got}"),
+            "{src}"
+        );
+    }
+    let (_, w) = plot_settings("top_n = 5\ndpi = 300").unwrap();
+    assert_eq!(w, vec!["[plots] dpi is not a setting of [plots]; it is not used".to_string()]);
 }

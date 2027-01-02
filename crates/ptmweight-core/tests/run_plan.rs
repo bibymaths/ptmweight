@@ -180,3 +180,31 @@ fn created_utc_fixed_or_clock() {
     );
     assert!(created_utc(Some("2026-12-28 00:00:00"), 0).is_err());
 }
+
+/// `[plots]` is read from a TFOpt config.toml and from a study's tfopt.toml, next to `[tfopt]`.
+#[test]
+fn tfopt_plots_table_next_to_tfopt() {
+    let d = tmp("tp");
+    let cfg = d.join("config.toml");
+    let tf = "[tfopt]\nnetwork = \"n\"\ntime_unit = \"min\"\nvalue_type = \"linear_fc\"\n";
+    write(&cfg, &format!("{tf}[plots]\ntop_n = 7\n"));
+    let p = tfopt_plan(&cfg, None).unwrap();
+    assert_eq!(p.plots["top_n"], Value::Integer(7));
+    assert!(!p.settings.contains_key("top_n"));
+    write(&cfg, tf);
+    assert!(tfopt_plan(&cfg, None).unwrap().plots.is_empty());
+    write(&cfg, &format!("plots = 3\n{tf}"));
+    assert_eq!(
+        input_error(tfopt_plan(&cfg, None)),
+        format!("{}: [plots] must be a table", cfg.display())
+    );
+    let study = d.join("study");
+    write(
+        &study.join("tfopt.toml"),
+        "[tfopt]\nloss_type = 0\n[plots]\ntop_n = 3\n",
+    );
+    let p = tfopt_plan(&study, None).unwrap();
+    assert_eq!(p.plots["top_n"], Value::Integer(3));
+    assert_eq!(p.settings["loss_type"], Value::Integer(0));
+    std::fs::remove_dir_all(&d).unwrap();
+}

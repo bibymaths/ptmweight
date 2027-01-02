@@ -1,0 +1,616 @@
+{
+ "gate": "A0 validate, entities, ids-input",
+ "status": "pass",
+ "command": ".ref-env/bin/python -I gates/a0_validate.py",
+ "date": "2027-01-02",
+ "python": "3.13.18",
+ "reference": {
+  "kinopt": "0.14.0",
+  "tfopt": "0.4.0"
+ },
+ "rule": "exit code, stdout, stderr and CSV equal byte for byte (stderr not compared where the Python tool ends in a traceback)",
+ "passed": 85,
+ "total": 85,
+ "failed": [],
+ "cases": [
+  {
+   "case": "py kinopt example",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 12
+  },
+  {
+   "case": "py tfopt example study",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 0,
+   "lines": 15
+  },
+  {
+   "case": "py tfopt example files",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 15
+  },
+  {
+   "case": "py ids-input study --out",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "py ids-input study default",
+   "command": "tfopt ids-input s",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "py ids-input files",
+   "command": "tfopt ids-input --input1 f/data/input1.csv --input3 f/data/input3.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "rs kinopt example",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 12
+  },
+  {
+   "case": "rs tfopt example study",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 0,
+   "lines": 15
+  },
+  {
+   "case": "rs tfopt example files",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 15
+  },
+  {
+   "case": "rs ids-input study --out",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "rs ids-input study default",
+   "command": "tfopt ids-input s",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "rs ids-input files",
+   "command": "tfopt ids-input --input1 f/data/input1.csv --input3 f/data/input3.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "kinopt invented 0 inv/inv_replicates_drive",
+   "command": "kinopt validate inv/inv_replicates_drive",
+   "status": "pass",
+   "exit": 0,
+   "lines": 17
+  },
+  {
+   "case": "kinopt invented 1 inv/inv_intensity_pchip",
+   "command": "kinopt validate inv/inv_intensity_pchip",
+   "status": "pass",
+   "exit": 0,
+   "lines": 16
+  },
+  {
+   "case": "kinopt invented 2 inv/inv_bundle_egf egf",
+   "command": "kinopt validate inv/inv_bundle_egf --condition egf",
+   "status": "pass",
+   "exit": 0,
+   "lines": 16
+  },
+  {
+   "case": "kinopt invented 3 inv/inv_bundle_None",
+   "command": "kinopt validate inv/inv_bundle_None",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt invented 4 inv/example/config.toml",
+   "command": "kinopt validate --config inv/example/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 12
+  },
+  {
+   "case": "kinopt invented 5 inv/example_prior/config.toml",
+   "command": "kinopt validate --config inv/example_prior/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 12
+  },
+  {
+   "case": "kinopt invented 6 inv/example_bad/config.toml",
+   "command": "kinopt validate --config inv/example_bad/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt time header is not a time",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt no input1",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt no network",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt ids without its columns",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt unresolved row",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 12
+  },
+  {
+   "case": "kinopt missing value",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt intensity without its baseline value",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt time_points differ",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "kinopt kinase without series",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 13
+  },
+  {
+   "case": "kinopt kinase without series drop",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 13
+  },
+  {
+   "case": "kinopt kinase without series drop_sites",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 12
+  },
+  {
+   "case": "kinopt kinase without series error",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 12
+  },
+  {
+   "case": "kinopt no time_unit",
+   "command": "kinopt validate --config k/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 0,
+   "python_traceback": "kinopt.api.UndeclaredInputError: /tmp/tmps5dz4e93/kv/no time_unit/k/config.toml does not declare [kinopt] time_unit: time_unit is min, h or s; value_type is linear_fc, log2_fc, intensity or log2_intensity"
+  },
+  {
+   "case": "kinopt empty study folder",
+   "command": "kinopt validate study",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt input3 value is not a number",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 8
+  },
+  {
+   "case": "tfopt input1 value is blank",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 8
+  },
+  {
+   "case": "tfopt input1 value is inf",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 8
+  },
+  {
+   "case": "tfopt duplicated input1 row",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 8
+  },
+  {
+   "case": "tfopt duplicated input3 row",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 15
+  },
+  {
+   "case": "tfopt time grid differs",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 4
+  },
+  {
+   "case": "tfopt ms time grid differs",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 4
+  },
+  {
+   "case": "tfopt input4 given",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 2,
+   "lines": 0
+  },
+  {
+   "case": "tfopt no input3",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt no network",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt no time_unit",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 2,
+   "lines": 0
+  },
+  {
+   "case": "tfopt unknown setting",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 2,
+   "lines": 0
+  },
+  {
+   "case": "tfopt a name that is not an accession",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 15
+  },
+  {
+   "case": "tfopt TF without series",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 15
+  },
+  {
+   "case": "tfopt TF without series drop_targets",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 0,
+   "lines": 15
+  },
+  {
+   "case": "tfopt TF without series error",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 15
+  },
+  {
+   "case": "tfopt no target left",
+   "command": "tfopt validate --config f/config.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study value is text",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study value is text: ids-input",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study blank value",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study blank value: ids-input",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study gap in a site series",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study gap in a site series: ids-input",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study duplicated row",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study duplicated row: ids-input",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study protein that is no accession",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study protein that is no accession: ids-input",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study site row without a gene",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study site row without a gene: ids-input",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study no meta sheet",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study no meta sheet: ids-input",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study no mrna sheet",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt study no mrna sheet: ids-input",
+   "command": "tfopt ids-input s --out e.csv",
+   "status": "pass",
+   "exit": 2,
+   "lines": 0
+  },
+  {
+   "case": "tfopt empty study folder",
+   "command": "tfopt validate s",
+   "status": "pass",
+   "exit": 1,
+   "lines": 1
+  },
+  {
+   "case": "tfopt empty study folder: ids-input",
+   "command": "tfopt ids-input s",
+   "status": "pass",
+   "exit": 2,
+   "lines": 0
+  },
+  {
+   "case": "ids-input no folder",
+   "command": "tfopt ids-input nothing",
+   "status": "pass",
+   "exit": 2,
+   "lines": 0
+  },
+  {
+   "case": "ids-input nothing named",
+   "command": "tfopt ids-input",
+   "status": "pass",
+   "exit": 2,
+   "lines": 0
+  },
+  {
+   "case": "tfopt no config.toml",
+   "command": "tfopt validate --config nothing.toml",
+   "status": "pass",
+   "exit": 1,
+   "lines": 0,
+   "python_traceback": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmps5dz4e93/sv/empty/nothing.toml'"
+  },
+  {
+   "case": "entities input1",
+   "command": "kinopt entities --input1 input1.csv -o entities.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 4
+  },
+  {
+   "case": "entities input2",
+   "command": "kinopt entities --input2 input2.csv -o entities.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "entities both",
+   "command": "kinopt entities --input1 input1.csv --input2 input2.csv -o entities.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 4
+  },
+  {
+   "case": "entities neither",
+   "command": "kinopt entities -o entities.csv",
+   "status": "pass",
+   "exit": 1,
+   "lines": 0
+  },
+  {
+   "case": "entities wrong columns",
+   "command": "kinopt entities --input1 other.csv -o entities.csv",
+   "status": "pass",
+   "exit": 1,
+   "lines": 0
+  },
+  {
+   "case": "entities input2 without Kinase",
+   "command": "kinopt entities --input2 input1.csv -o entities.csv",
+   "status": "pass",
+   "exit": 1,
+   "lines": 0
+  },
+  {
+   "case": "entities no such file",
+   "command": "kinopt entities --input1 nothing.csv -o entities.csv",
+   "status": "pass",
+   "exit": 1,
+   "lines": 0
+  },
+  {
+   "case": "entities default name",
+   "command": "kinopt entities --input1 input1.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 4
+  },
+  {
+   "case": "ids-input sites",
+   "command": "tfopt ids-input --input1 sites.csv --out ids.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "ids-input input3",
+   "command": "tfopt ids-input --input3 input3.csv --out ids.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "ids-input input4",
+   "command": "tfopt ids-input --input4 input4.csv --out ids.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "ids-input all",
+   "command": "tfopt ids-input --input1 sites.csv --input3 input3.csv --input4 input4.csv --out ids.csv",
+   "status": "pass",
+   "exit": 0,
+   "lines": 1
+  },
+  {
+   "case": "ids-input wrong columns",
+   "command": "tfopt ids-input --input1 other.csv --out ids.csv",
+   "status": "pass",
+   "exit": 1,
+   "lines": 0,
+   "python_traceback": "KeyError: 'Source'"
+  },
+  {
+   "case": "ids-input no such file",
+   "command": "tfopt ids-input --input3 nothing.csv --out ids.csv",
+   "status": "pass",
+   "exit": 1,
+   "lines": 0,
+   "python_traceback": "FileNotFoundError: [Errno 2] No such file or directory: 'nothing.csv'"
+  }
+ ]
+}
